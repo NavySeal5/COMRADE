@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(AdvancedMapGenerator VERSION 0.3.2 LANGUAGES CXX)
+project(AdvancedMapGenerator VERSION 0.3.3 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR
    NOT MSVC_CXX_ARCHITECTURE_ID STREQUAL "x64")
@@ -34,7 +34,7 @@ target_include_directories(map_generator PUBLIC src/generator)
 add_library(AdvancedMapGenerator MODULE src/plugin.cpp src/map_menu.cpp src/terrain_panel.cpp src/test_map_handoff.cpp)
 target_include_directories(AdvancedMapGenerator PRIVATE third_party/tesmio)
 target_compile_definitions(AdvancedMapGenerator PRIVATE AMG_VERSION="${PROJECT_VERSION}")
-target_link_libraries(AdvancedMapGenerator PRIVATE map_generator map_overlay_imgui d3d11 dxgi d3dcompiler comctl32)
+target_link_libraries(AdvancedMapGenerator PRIVATE map_generator map_overlay_imgui d3d11 dxgi d3dcompiler comctl32 ole32 windowscodecs)
 
 add_executable(make_test_heightmap tools/make_test_heightmap.cpp)
 target_link_libraries(make_test_heightmap PRIVATE map_generator)

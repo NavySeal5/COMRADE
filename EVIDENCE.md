@@ -264,11 +264,26 @@ The user reported that the game cursor was hidden behind the generator panel. Th
 
 `./build.cmd` passed. The staged DLL in `build/tesmio-cursor/plugins` matches the build output and has SHA-256 `fd20e83501ae45ed316f56595d5fdc50c724926bdb3a17934f48aaae4f550ea3`.
 
-The game check is pending. Move the pointer over the launcher and the generator controls. Check that the cursor stays visible. Close the panel with **Back** or **Escape** and move the pointer over a stock control. Check that the stock cursor appears there.
+The user reported that the pointer was visible with the default overlay shape. The test log is `build/tesmio-cursor/step3-0.3.2-game-check.log`. It shows version 0.3.2 and the panel opening.
 
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
 $runtime = (Resolve-Path '.\build\tesmio-cursor').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+### Game cursor image in 0.3.3
+
+The overlay loads `media_soviet/editor/cursor.png` from the installed game. It draws the image above the generator panel and its launch button. If the image cannot load, the default overlay pointer stays available.
+
+`./build.cmd` passed. The installed image is 128 × 128 pixels and contains transparency. The staged DLL in `build/tesmio-game-cursor/plugins` matches the build output and has SHA-256 `2e44daf8b79300577bebc779fcbc01473aca28ff68c53ac257218095cbf6700a`.
+
+The game check is pending. On **Random Map Settings**, compare the pointer over a stock control with the pointer over **Advanced Map Generator**. Open the panel, move the pointer over the seed field, and drag a slider. Check that one game-style pointer stays visible. Close the panel and check the pointer over a stock control again. The log reports `loaded the game cursor image` when the load succeeds.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-game-cursor').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```

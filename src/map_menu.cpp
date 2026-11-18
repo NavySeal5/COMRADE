@@ -5,11 +5,14 @@
 #include <d3d11.h>
 #include <dxgi.h>
 #include <intrin.h>
+#include <wincodec.h>
 #include <wrl/client.h>
 
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <string>
+#include <vector>
 
 #include "backends/imgui_impl_dx11.h"
 #include "backends/imgui_impl_win32.h"
@@ -63,6 +66,9 @@ DisplayFunction originalDisplay = nullptr;
 IDXGISwapChain** gameChain = nullptr;
 ComPtr<ID3D11Device> device;
 ComPtr<ID3D11DeviceContext> context;
+ComPtr<ID3D11ShaderResourceView> cursorTexture;
+float cursorHeight = 0.0f;
+HWND gameWindow = nullptr;
 ImGuiContext* gui = nullptr;
 std::recursive_mutex guiMutex;
 std::atomic<bool> enabled = false;
@@ -76,6 +82,63 @@ bool settingsVisible = false;
 bool panelOpen = false;
 bool escapePressed = false;
 bool drainInput = false;
+
+constexpr float cursorWidth = 32.0f;
+
+bool LoadCursorTexture()
+{
+    wchar_t executable[MAX_PATH];
+    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+    if (!length || length >= MAX_PATH) {
+        return false;
+    }
+    std::wstring path(executable, length);
+    const auto separator = path.find_last_of(L"\\/");
+    if (separator == std::wstring::npos) {
+        return false;
+    }
+    path.resize(separator + 1);
+    path += L"media_soviet\\editor\\cursor.png";
+
+    ComPtr<IWICImagingFactory> factory;
+    ComPtr<IWICBitmapDecoder> decoder;
+    ComPtr<IWICBitmapFrameDecode> frame;
+    ComPtr<IWICFormatConverter> image;
+    UINT width = 0;
+    UINT height = 0;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory))) ||
+        FAILED(factory->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder)) ||
+        FAILED(decoder->GetFrame(0, &frame)) || FAILED(factory->CreateFormatConverter(&image)) ||
+        FAILED(image->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
+                                 WICBitmapPaletteTypeCustom)) ||
+        FAILED(image->GetSize(&width, &height)) || !width || !height || width > 512 || height > 512) {
+        return false;
+    }
+
+    const UINT stride = width * 4;
+    std::vector<BYTE> pixels(stride * height);
+    if (FAILED(image->CopyPixels(nullptr, stride, static_cast<UINT>(pixels.size()), pixels.data()))) {
+        return false;
+    }
+
+    D3D11_TEXTURE2D_DESC description{};
+    description.Width = width;
+    description.Height = height;
+    description.MipLevels = 1;
+    description.ArraySize = 1;
+    description.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+    description.SampleDesc.Count = 1;
+    description.Usage = D3D11_USAGE_IMMUTABLE;
+    description.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+    D3D11_SUBRESOURCE_DATA data{pixels.data(), stride, 0};
+    ComPtr<ID3D11Texture2D> texture;
+    if (FAILED(device->CreateTexture2D(&description, &data, &texture)) ||
+        FAILED(device->CreateShaderResourceView(texture.Get(), nullptr, &cursorTexture))) {
+        return false;
+    }
+    cursorHeight = cursorWidth * static_cast<float>(height) / static_cast<float>(width);
+    return true;
+}
 
 wchar_t* ObserveText(void* language, int id)
 {
@@ -112,6 +175,8 @@ LRESULT CALLBACK WindowInput(HWND window, UINT message, WPARAM key, LPARAM value
     std::unique_lock lock(guiMutex);
     if (message == WM_NCDESTROY) {
         RemoveWindowSubclass(window, WindowInput, subclassId);
+        cursorTexture.Reset();
+        gameWindow = nullptr;
         captureInput = false;
         enabled = false;
     }
@@ -150,6 +215,11 @@ bool InitGui(IDXGISwapChain* swap)
     const bool windowReady = ImGui_ImplWin32_Init(description.OutputWindow);
     const bool graphicsReady = windowReady && ImGui_ImplDX11_Init(device.Get(), context.Get());
     if (graphicsReady && SetWindowSubclass(description.OutputWindow, WindowInput, 1, 0)) {
+        gameWindow = description.OutputWindow;
+        const HRESULT apartment = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        const bool loaded = (SUCCEEDED(apartment) || apartment == RPC_E_CHANGED_MODE) && LoadCursorTexture();
+        if (SUCCEEDED(apartment)) CoUninitialize();
+        host->log("advanced-map-generator %s.", loaded ? "loaded the game cursor image" : "will use the default overlay cursor");
         return true;
     }
     if (graphicsReady) {
@@ -189,7 +259,15 @@ void DrawMenu()
         ImGui::PopStyleColor();
         ImGui::End();
     }
-    io.MouseDrawCursor = panelOpen || launcherHovered;
+    const bool showCursor = (panelOpen || launcherHovered) && GetForegroundWindow() == gameWindow &&
+                            ImGui::IsMousePosValid();
+    io.MouseDrawCursor = showCursor && !cursorTexture;
+    if (showCursor && cursorTexture) {
+        constexpr float hotspot = 2.0f;
+        const ImVec2 origin{io.MousePos.x - hotspot, io.MousePos.y - hotspot};
+        const ImTextureID texture = reinterpret_cast<ImTextureID>(cursorTexture.Get());
+        ImGui::GetForegroundDrawList()->AddImage(texture, origin, {origin.x + cursorWidth, origin.y + cursorHeight});
+    }
     if (panelOpen) {
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, display, IM_COL32(0, 0, 0, 125));
         ImGui::SetNextWindowPos({display.x * 0.5f, display.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
