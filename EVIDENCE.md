@@ -295,7 +295,8 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | --- | --- | --- |
 | Stock customs houses on generated terrain | Pass in 0.3.3 | The user reported that the stock customs houses work normally on the generated map. |
 | Base-game house types and connections | Pass offline | The installed building definition files give the road and rail counts below. |
-| Placement inputs | Pending in game | Version 0.3.4 failed to identify the stock houses. Version 0.3.5 checks asset names before terrain generation and after city generation. Direction, faction, and the placement call still need proof. |
+| Stock land house placement | Pass in 0.3.5 | The stock new-game path added 18 land customs houses on the four borders of the default generated map. |
+| Placement inputs | Pending | The log confirms asset types and positions. Direction, faction, and the exact placement call still need proof. |
 | Per-faction trade and road-and-rail save and reload | Pending | Check both factions, the trade currencies, and the road and rail connections after reload. |
 
 ### Stock house types
@@ -320,7 +321,9 @@ The map loaded and both readings ran. Each reported zero houses and zero unreada
 
 ### Asset name check in 0.3.5
 
-The probe matches the stock `zoll_` and `DLC3_customs_` asset names, including mirrored forms. It logs the raw category for each match and the total number of building slots at each checkpoint. `./build.cmd` passed. The staged DLL in `build/tesmio-customs-names/plugins` matches the build output. Its SHA-256 is `e4b5291f7e9d0619740ccab05e7673108e435f696ae6c5fb8ecb317877585526`. The in-game check is pending.
+The probe matches the stock `zoll_` and `DLC3_customs_` asset names, including mirrored forms. It logs the raw category for each match and the total number of building slots at each checkpoint. `./build.cmd` passed. The staged DLL in `build/tesmio-customs-names/plugins` matches the build output. Its SHA-256 is `e4b5291f7e9d0619740ccab05e7673108e435f696ae6c5fb8ecb317877585526`.
+
+The in-game check passed on the default map with seed 1. The log is `build/tesmio-customs-names/step4-0.3.5-game-check.log`. Before terrain generation it showed two air customs houses. After city generation it showed the same two air houses and 18 land houses. The land houses were five `zoll_sahy`, four `zoll_siatre`, and nine `zoll_milhost`. There were four on each X border and five on each Z border, at ±8,000 m. All 18 had an origin height of 32.25 m. All 20 houses reported category 20. Both readings had zero unreadable entries, and the game completed initialization.
 
 Launch the test build. On **Random Map Settings**, use **Don't build anything**. Open **Advanced Map Generator**, select **Generate** with its default values, then select **Create new default map**. After the user reports that the map loaded, read the `before terrain` and `after city generation` lines in the local loader log.
 
