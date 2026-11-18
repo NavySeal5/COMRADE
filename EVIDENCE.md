@@ -212,7 +212,8 @@ Advanced Map Generator 0.3.0 builds on Windows x64. The DLL in `build/tesmio-ter
 | Limits and conflicting settings | Pass offline | The tool accepted both endpoints of the seed range and rejected an overflow and 101% water. A request for 0% water and 100% coastal border gave 1.94% water and 100% coastal border. The 440 m hills at 2° did not fit. |
 | Preview and map launch | Pass in game | The user's inland and coastal screenshots show the same lake, coast, and hill positions in the previews and loaded maps. The log shows two inland launches and one coastal launch. The heightmap was applied before collision rebuilt in all three runs. |
 | Topography view on flat land | Pass in 0.3.1 | The user confirmed that the 32.25 m flat land fixed the white areas seen in 0.3.0. |
-| Collision, placement, and difficulty | Pending in game | Check a road preview and building placement on the generated map. Check the difficulty selected on the stock gameplay screen. |
+| Collision and placement | Pass in 0.3.3 | The user confirmed road and building placement on the generated map. The log shows that the plugin applied the heightmap before the stock collision rebuild and that the game initialized. See `build/tesmio-game-cursor/step3-0.3.3-terrain-placement-check.log`. |
+| Difficulty | Pending in game | Check that the game uses the difficulty selected on the stock gameplay screen. |
 
 The playable area estimate uses the stock 20 km world and an approximately 2 km inset. The stock new-game generator sets the terrain scale to 600 m and the vertical offset to −120 m before the collision rebuild. The installed executable contains those values at `0x90AFAC` and `0x90B61C`. The DDS conversion uses those values and treats 0 m as water level. Verify the water line and heights in the loaded game. The reported hill slope estimates use the final grid after shaping and account for bilinear interpolation within each cell.
 
