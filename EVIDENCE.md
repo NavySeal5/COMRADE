@@ -279,7 +279,7 @@ The overlay loads `media_soviet/editor/cursor.png` from the installed game. It d
 
 `./build.cmd` passed. The installed image is 128 × 128 pixels and contains transparency. The staged DLL in `build/tesmio-game-cursor/plugins` matches the build output and has SHA-256 `2e44daf8b79300577bebc779fcbc01473aca28ff68c53ac257218095cbf6700a`.
 
-The game check is pending. On **Random Map Settings**, compare the pointer over a stock control with the pointer over **Advanced Map Generator**. Open the panel, move the pointer over the seed field, and drag a slider. Check that one game-style pointer stays visible. Close the panel and check the pointer over a stock control again. The log reports `loaded the game cursor image` when the load succeeds.
+The user confirmed that the cursor works in game. The test log is `build/tesmio-game-cursor/step3-0.3.3-game-check.log`. It shows version 0.3.3, `loaded the game cursor image`, and the panel opening.
 
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
