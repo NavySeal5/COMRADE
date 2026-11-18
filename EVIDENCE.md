@@ -295,7 +295,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | --- | --- | --- |
 | Stock customs houses on generated terrain | Pass in 0.3.3 | The user reported that the stock customs houses work normally on the generated map. |
 | Base-game house types and connections | Pass offline | The installed building definition files give the road and rail counts below. |
-| Placement inputs | Pending in game | Version 0.3.4 logs the stock house types and positions before terrain generation and after city generation. Direction, faction, and the placement call still need proof. |
+| Placement inputs | Pending in game | Version 0.3.4 failed to identify the stock houses. Version 0.3.5 checks asset names before terrain generation and after city generation. Direction, faction, and the placement call still need proof. |
 | Per-faction trade and road-and-rail save and reload | Pending | Check both factions, the trade currencies, and the road and rail connections after reload. |
 
 ### Stock house types
@@ -314,17 +314,19 @@ The stock `terrainblank/buildings.bin` starts with a count of two and contains t
 
 On WRSR 1.1.1.13, Steam build 24922914, the new-game path calls the city generator at `0x437D40`. The loading pause at `0x437D61` follows that call and uses the same `Sleep` import as the terrain pause. The native building loop at `0x437DA8` reads the list at `0x9E6A18` and `0x9E6A20`, the type pointer at building offset `0x318`, and category 2 at type offset `0x360`. The check uses these locations and the origin at building offset `0x350`, also recorded in the local Earthworks native bindings. It reads the building list on the loading thread and logs the type and origin. It makes no changes to houses or their connections.
 
-`./build.cmd` passed. The staged DLL in `build/tesmio-customs/plugins` matches the build output. Its SHA-256 is `a22c01159a19a57854fee88201b601d102f8da07f04a583e918a61bee060ccd7`. The runtime check is pending.
+`./build.cmd` passed. The staged DLL in `build/tesmio-customs/plugins` matches the build output. Its SHA-256 is `a22c01159a19a57854fee88201b601d102f8da07f04a583e918a61bee060ccd7`.
 
-Launch the test build. On **Random Map Settings**, use **Don't build anything**. Open **Advanced Map Generator**, select **Generate** with its default values, then select **Create new default map**. Once the map loads, compare the `before terrain` and `after city generation` lines in the loader log. Check one house on each faction's border and record its type, currency, and the direction of its road entrance. Use a separate test save for the road and rail connection check.
+The map loaded and both readings ran. Each reported zero houses and zero unreadable entries. The test log is `build/tesmio-customs/step4-0.3.4-game-check.log`. The native parser compares `$TYPE_CUSTOMHOUSE` at `0x10F0B4` and writes category `0x14` at `0x10F0CB`. The category 2 filter used in 0.3.4 makes the zero counts inconclusive.
+
+### Asset name check in 0.3.5
+
+The probe matches the stock `zoll_` and `DLC3_customs_` asset names, including mirrored forms. It logs the raw category for each match and the total number of building slots at each checkpoint. `./build.cmd` passed. The staged DLL in `build/tesmio-customs-names/plugins` matches the build output. Its SHA-256 is `e4b5291f7e9d0619740ccab05e7673108e435f696ae6c5fb8ecb317877585526`. The in-game check is pending.
+
+Launch the test build. On **Random Map Settings**, use **Don't build anything**. Open **Advanced Map Generator**, select **Generate** with its default values, then select **Create new default map**. After the user reports that the map loaded, read the `before terrain` and `after city generation` lines in the local loader log.
 
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
-$runtime = (Resolve-Path '.\build\tesmio-customs').Path
+$runtime = (Resolve-Path '.\build\tesmio-customs-names').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
-```
-
-```powershell
-Select-String -LiteralPath 'D:\dev\wrsr-advanced-map-generator\build\tesmio-customs\tesmioloader.log' -Pattern 'customs placement check|advanced-map-generator customs|Game initialized'
 ```

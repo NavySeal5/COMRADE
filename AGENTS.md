@@ -31,3 +31,5 @@ MSVC, CMake, and Ninja are installed in Visual Studio Community 2022. Use its x6
 ## Record evidence
 
 Record a pass, a failure, or a pending result for each completed step. Record the tested build and evidence for each result. Treat the menu handoff, in-game map import, and automatic customs placement as open technical questions until their checks pass. If a game check is blocked, continue with the independent work in the plan and record the blocker.
+
+Give the user the full PowerShell launch command and the actions to do in the game. The user does the in-game setup and tests. Read the local logs and other available output yourself after the user reports the result.

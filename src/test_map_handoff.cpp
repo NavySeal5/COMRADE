@@ -8,6 +8,7 @@
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <string_view>
 #include <utility>
 
 #include "default_terrain.h"
@@ -148,7 +149,6 @@ void LogCustomsHouses(const char* phase)
     constexpr std::size_t typeOffset = 0x318;
     constexpr std::size_t originOffset = 0x350;
     constexpr std::size_t categoryOffset = 0x360;
-    constexpr int customsCategory = 2;
     constexpr std::size_t maxBuildings = 262144;
     constexpr unsigned maxLoggedHouses = 128;
     struct BuildingRange { std::uintptr_t begin, end; };
@@ -169,14 +169,18 @@ void LogCustomsHouses(const char* phase)
     for (auto slot = buildings.begin; slot < buildings.end; slot += sizeof(std::uintptr_t)) {
         std::uintptr_t building = 0;
         std::uintptr_t type = 0;
-        int category = 0;
+        char name[64]{};
         if (!ReadCustomsData(slot, building) ||
             (building && !ReadCustomsData(building + typeOffset, type)) ||
-            (type && !ReadCustomsData(type + categoryOffset, category))) {
+            (type && (!ReadCustomsData(type, name) || !std::memchr(name, '\0', sizeof(name))))) {
             ++unreadable;
             continue;
         }
-        if (category != customsCategory) {
+        std::string_view asset{name};
+        const auto separator = asset.find_last_of("/\\");
+        if (separator != std::string_view::npos) asset.remove_prefix(separator + 1);
+        if (asset.starts_with("MIRRORZ_")) asset.remove_prefix(sizeof("MIRRORZ_") - 1);
+        if (!asset.starts_with("zoll_") && !asset.starts_with("DLC3_customs_")) {
             continue;
         }
         ++houses;
@@ -185,18 +189,19 @@ void LogCustomsHouses(const char* phase)
         }
 
         Origin origin{};
-        char name[64]{};
-        if (!ReadCustomsData(type, name) || !std::memchr(name, '\0', sizeof(name)) ||
-            !ReadCustomsData(building + originOffset, origin) ||
+        int category = 0;
+        if (!ReadCustomsData(building + originOffset, origin) ||
+            !ReadCustomsData(type + categoryOffset, category) ||
             !std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z)) {
             ++unreadable;
             continue;
         }
-        host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f.",
-                  phase, name, origin.x, origin.y, origin.z);
+        host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f (category %d).",
+                  phase, name, origin.x, origin.y, origin.z, category);
     }
-    host->log("advanced-map-generator customs %s: %u houses, %u unreadable entries, at most %u houses listed.",
-              phase, houses, unreadable, maxLoggedHouses);
+    const auto slots = static_cast<unsigned>((buildings.end - buildings.begin) / sizeof(std::uintptr_t));
+    host->log("advanced-map-generator customs %s: %u houses in %u building slots, %u unreadable entries.",
+              phase, houses, slots, unreadable);
 }
 
 void BeginTerrainPass()
