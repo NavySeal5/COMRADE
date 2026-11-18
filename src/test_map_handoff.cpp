@@ -3,6 +3,7 @@
 #include <intrin.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -29,6 +30,7 @@ constexpr char collisionSymbol[] = "?RegenerateCollisionDataSoviet@C3D_TERRAIN@@
 constexpr std::size_t newGameCallRva = 0x437CB7;
 constexpr std::size_t terrainPauseRva = 0x437C9C;
 constexpr std::size_t resourcesPauseRva = 0x437CD2;
+constexpr std::size_t buildingsPauseRva = 0x437D61;
 constexpr std::size_t collisionCallRva = 0x24C4FD;
 constexpr std::size_t mapNameRva = 0x9962B0;
 constexpr std::size_t defaultHeightScaleRva = 0x90AFAC;
@@ -38,9 +40,12 @@ constexpr char defaultMap[] = "terrainblank";
 constexpr unsigned char newGameCall[] = {0xE8, 0x64, 0xFC, 0xE0, 0xFF};
 constexpr unsigned char terrainPauseCall[] = {0xFF, 0x15, 0x3E, 0x5B, 0x43, 0x00};
 constexpr unsigned char resourcesPauseCall[] = {0xFF, 0x15, 0x08, 0x5B, 0x43, 0x00};
+constexpr unsigned char buildingsPauseCall[] = {0xFF, 0x15, 0x79, 0x5A, 0x43, 0x00};
 constexpr unsigned char collisionCall[] = {0xFF, 0x15, 0xC5, 0x0B, 0x62, 0x00};
 
 const TsmHost* host = nullptr;
+bool customsProbeAvailable = false;
+thread_local bool customsProbeActive = false;
 Pause originalPause = nullptr;
 Action originalCollision = nullptr;
 GetTexture getTexture = nullptr;
@@ -126,6 +131,74 @@ void RebuildCollision(void* terrain)
     originalCollision(terrain);
 }
 
+template<class T>
+bool ReadCustomsData(std::uintptr_t address, T& value)
+{
+    const auto* bytes = reinterpret_cast<const void*>(address);
+    if (!address || !host->readablePtr(bytes, sizeof(value))) {
+        return false;
+    }
+    std::memcpy(&value, bytes, sizeof(value));
+    return true;
+}
+
+void LogCustomsHouses(const char* phase)
+{
+    constexpr std::size_t buildingsRva = 0x9E6A18;
+    constexpr std::size_t typeOffset = 0x318;
+    constexpr std::size_t originOffset = 0x350;
+    constexpr std::size_t categoryOffset = 0x360;
+    constexpr int customsCategory = 2;
+    constexpr std::size_t maxBuildings = 262144;
+    constexpr unsigned maxLoggedHouses = 128;
+    struct BuildingRange { std::uintptr_t begin, end; };
+    struct Origin { float x, y, z; };
+
+    BuildingRange buildings{};
+    const auto list = reinterpret_cast<std::uintptr_t>(host->exeBase + buildingsRva);
+    if (!ReadCustomsData(list, buildings) || buildings.end < buildings.begin ||
+        buildings.begin % alignof(std::uintptr_t) || buildings.end % alignof(std::uintptr_t) ||
+        (buildings.end - buildings.begin) / sizeof(std::uintptr_t) > maxBuildings ||
+        (!buildings.begin && buildings.end)) {
+        host->log("advanced-map-generator customs %s: building list unavailable.", phase);
+        return;
+    }
+
+    unsigned houses = 0;
+    unsigned unreadable = 0;
+    for (auto slot = buildings.begin; slot < buildings.end; slot += sizeof(std::uintptr_t)) {
+        std::uintptr_t building = 0;
+        std::uintptr_t type = 0;
+        int category = 0;
+        if (!ReadCustomsData(slot, building) ||
+            (building && !ReadCustomsData(building + typeOffset, type)) ||
+            (type && !ReadCustomsData(type + categoryOffset, category))) {
+            ++unreadable;
+            continue;
+        }
+        if (category != customsCategory) {
+            continue;
+        }
+        ++houses;
+        if (houses > maxLoggedHouses) {
+            continue;
+        }
+
+        Origin origin{};
+        char name[64]{};
+        if (!ReadCustomsData(type, name) || !std::memchr(name, '\0', sizeof(name)) ||
+            !ReadCustomsData(building + originOffset, origin) ||
+            !std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z)) {
+            ++unreadable;
+            continue;
+        }
+        host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f.",
+                  phase, name, origin.x, origin.y, origin.z);
+    }
+    host->log("advanced-map-generator customs %s: %u houses, %u unreadable entries, at most %u houses listed.",
+              phase, houses, unreadable, maxLoggedHouses);
+}
+
 void BeginTerrainPass()
 {
     std::unique_ptr<HeightmapDds> input;
@@ -142,6 +215,10 @@ void BeginTerrainPass()
         activeHeightmap = std::move(input);
         applied = false;
         host->log("advanced-map-generator started the default map test.");
+        if (customsProbeAvailable) {
+            customsProbeActive = true;
+            LogCustomsHouses("before terrain");
+        }
     } else {
         host->log("advanced-map-generator test heightmap skipped. Select Create new default map for this test.");
     }
@@ -152,12 +229,16 @@ void WINAPI ObserveLoadingPause(DWORD duration)
     const auto* caller = _ReturnAddress();
     // Keep the stock generator call and its arguments intact. The game calls
     // Sleep on this thread immediately before terrain and before resources.
-    if (armed && caller == host->exeBase + terrainPauseRva + sizeof(terrainPauseCall)) {
-        BeginTerrainPass();
+    if (caller == host->exeBase + terrainPauseRva + sizeof(terrainPauseCall)) {
+        customsProbeActive = false;
+        if (armed) BeginTerrainPass();
     } else if (activeHeightmap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
         activeHeightmap.reset();
         host->log("advanced-map-generator %s.", applied ? "finished the test terrain pass" :
                   "test heightmap skipped. The game kept the stock terrain");
+    } else if (customsProbeActive && caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
+        customsProbeActive = false;
+        LogCustomsHouses("after city generation");
     }
     originalPause(duration);
 }
@@ -195,6 +276,9 @@ void Install(const TsmHost& services)
                 host->patchIat(host->exeModule, kernelName, "Sleep", reinterpret_cast<void*>(ObserveLoadingPause),
                                reinterpret_cast<void**>(&originalPause), "Advanced Map Generator loading phase");
     host->log("advanced-map-generator test map handoff %s.", installed ? "available" : "disabled");
+    customsProbeAvailable = installed &&
+        std::memcmp(host->exeBase + buildingsPauseRva, buildingsPauseCall, sizeof(buildingsPauseCall)) == 0;
+    host->log("advanced-map-generator customs placement check %s.", customsProbeAvailable ? "available" : "disabled");
 }
 
 bool Available()

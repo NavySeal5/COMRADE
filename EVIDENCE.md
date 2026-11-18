@@ -294,5 +294,37 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Stock customs houses on generated terrain | Pass in 0.3.3 | The user reported that the stock customs houses work normally on the generated map. |
-| Placement inputs | Pending | Identify the inputs for house type, position, direction, and faction. |
+| Base-game house types and connections | Pass offline | The installed building definition files give the road and rail counts below. |
+| Placement inputs | Pending in game | Version 0.3.4 logs the stock house types and positions before terrain generation and after city generation. Direction, faction, and the placement call still need proof. |
 | Per-faction trade and road-and-rail save and reload | Pending | Check both factions, the trade currencies, and the road and rail connections after reload. |
+
+### Stock house types
+
+The files in `media_soviet/buildings_types` give these base-game types. Each also has the same number of connections of each kind on the border side.
+
+| File | Name ID | Road | Rail |
+| --- | --- | --- | --- |
+| `zoll_sahy.ini` | 6400 | 1 | 0 |
+| `zoll_siatre.ini` | 6401 | 1 | 1 |
+| `zoll_milhost.ini` | 6402 | 3 | 3 |
+
+The stock `terrainblank/buildings.bin` starts with a count of two and contains the air customs entries `zoll_air_west` and `zoll_air_soviet`. A baseline test log shows that the game imports buildings before it generates terrain. Compare the two runtime readings to find when land customs houses first appear.
+
+### Read-only check in 0.3.4
+
+On WRSR 1.1.1.13, Steam build 24922914, the new-game path calls the city generator at `0x437D40`. The loading pause at `0x437D61` follows that call and uses the same `Sleep` import as the terrain pause. The native building loop at `0x437DA8` reads the list at `0x9E6A18` and `0x9E6A20`, the type pointer at building offset `0x318`, and category 2 at type offset `0x360`. The check uses these locations and the origin at building offset `0x350`, also recorded in the local Earthworks native bindings. It reads the building list on the loading thread and logs the type and origin. It makes no changes to houses or their connections.
+
+`./build.cmd` passed. The staged DLL in `build/tesmio-customs/plugins` matches the build output. Its SHA-256 is `a22c01159a19a57854fee88201b601d102f8da07f04a583e918a61bee060ccd7`. The runtime check is pending.
+
+Launch the test build. On **Random Map Settings**, use **Don't build anything**. Open **Advanced Map Generator**, select **Generate** with its default values, then select **Create new default map**. Once the map loads, compare the `before terrain` and `after city generation` lines in the loader log. Check one house on each faction's border and record its type, currency, and the direction of its road entrance. Use a separate test save for the road and rail connection check.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-customs').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+```powershell
+Select-String -LiteralPath 'D:\dev\wrsr-advanced-map-generator\build\tesmio-customs\tesmioloader.log' -Pattern 'customs placement check|advanced-map-generator customs|Game initialized'
+```
