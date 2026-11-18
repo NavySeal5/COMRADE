@@ -288,3 +288,11 @@ $runtime = (Resolve-Path '.\build\tesmio-game-cursor').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
+
+## Step 4. Customs house placement
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Stock customs houses on generated terrain | Pass in 0.3.3 | The user reported that the stock customs houses work normally on the generated map. |
+| Placement inputs | Pending | Identify the inputs for house type, position, direction, and faction. |
+| Per-faction trade and road-and-rail save and reload | Pending | Check both factions, the trade currencies, and the road and rail connections after reload. |
