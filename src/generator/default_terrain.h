@@ -1,0 +1,37 @@
+#pragma once
+
+#include <cstdint>
+#include <string_view>
+#include <vector>
+
+namespace map_generator {
+struct TerrainSetup {
+    static constexpr int maxHillHeight = 440;
+    std::uint64_t seed = 1;
+    int waterPercent = 18;
+    int coastPercent = 0;
+    int hillCount = 5;
+    int hillHeight = 160;
+    int hillSlope = 15;
+
+    bool operator==(const TerrainSetup&) const = default;
+};
+
+struct TerrainLayout {
+    static constexpr int size = 257;
+    static constexpr int playableMin = 26;
+    static constexpr int playableMax = 230;
+    static constexpr float gameHeightScale = 600.0f;
+    static constexpr float gameHeightOffset = -120.0f;
+    std::vector<float> elevation;
+    float waterPercent = 0;
+    float coastPercent = 0;
+    int hillCount = 0;
+    float maxHillSlope = 0;
+};
+
+bool ParseSeed(std::string_view text, std::uint64_t& value);
+bool IsValid(const TerrainSetup& setup);
+TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup);
+std::vector<float> MakeGameHeightmap(const TerrainLayout& layout);
+}

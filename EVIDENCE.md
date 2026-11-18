@@ -1,0 +1,274 @@
+# Project test record
+
+## Step 1
+
+Test date 2026-11-18. Advanced Map Generator 0.1.0.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | MSVC 19.38.33130.0, CMake 3.27.2-msvc1, and Ninja 1.11.0 built the DLL, generator library, and heightmap tool. |
+| Plugin initialization in the game | Pass | WRSR 1.1.1.13, Steam build 24922914, and TesmioLoader b0.3.7. The loader called the plugin with API 4. The plugin log shows a baseline pass. |
+| Stock Random Map menu | Pass | The stock setup opened from Custom Game. A later screenshot from the user shows that its check mark opens Random Map Settings before a world loads. |
+| Test landscape files | Pass | The heightmap contains one hill. A second run gave the same SHA-256. |
+| New-game flow reads the test landscape | Pending | The Step 1 test ended at the stock menu. See Step 2 for the separate Terrain Editor import. |
+| Map inputs and mod menu handoff | Pending | The stock controls are known. The map inputs to world creation and the method to load the test landscape need the Step 2 check. |
+| Automatic customs placement | Pending | Use the Step 4 check. |
+
+## Build
+
+Run this command from the project folder in PowerShell.
+
+```powershell
+.\build.cmd
+```
+
+The script runs these commands in the x64 developer environment.
+
+```bat
+call "%ProgramFiles%\Microsoft Visual Studio\2022\Community\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64
+cmake --preset windows-x64
+cmake --build --preset windows-x64
+```
+
+Before the preset used Release for its compiler check, the Debug check stopped with MSVC error C1902 from the program database manager. With `CMAKE_TRY_COMPILE_CONFIGURATION=Release`, configuration and all six Ninja build actions passed. A second run passed with no work to do.
+
+Use `dumpbin` from the x64 developer environment to check the DLL.
+
+```bat
+dumpbin /headers /exports /dependents build\windows-x64\AdvancedMapGenerator.dll
+```
+
+The DLL has machine type `8664` and exports `TsmPluginApiVersion` and `TsmPluginInit`. Its SHA-256 for this test was `953a0b411f18565ea1f477666a0f66f5be38b4851198945e1c9974fbdeb6e909`.
+
+The build uses the TesmioLoader b0.3.7 API 4 header, tag `tesmioloader0.3.7`, commit `44503399c85586b07feb53e98ee8556c5aa32f2f`. The copy in `third_party/tesmio` has SHA-256 `33c9fae4acb1041708c7b1b4675b0eb4740f0af737e7a1968c0acb0c325fff3c`. The upstream license file is in the same folder. [Release](https://github.com/MaxLegend/TesmioLoader/releases/tag/tesmioloader0.3.7) · [Pinned header](https://github.com/MaxLegend/TesmioLoader/blob/44503399c85586b07feb53e98ee8556c5aa32f2f/src/tesmio_api.h)
+
+```powershell
+$rev = '44503399c85586b07feb53e98ee8556c5aa32f2f'
+$base = "https://raw.githubusercontent.com/MaxLegend/TesmioLoader/$rev"
+New-Item -ItemType Directory -Force -Path 'third_party/tesmio' | Out-Null
+Invoke-WebRequest -Uri "$base/src/tesmio_api.h" -OutFile 'third_party/tesmio/tesmio_api.h' -TimeoutSec 15
+Invoke-WebRequest -Uri "$base/LICENSE" -OutFile 'third_party/tesmio/LICENSE' -TimeoutSec 15
+Get-FileHash -LiteralPath 'third_party/tesmio/tesmio_api.h', 'third_party/tesmio/LICENSE'
+```
+
+## Game session
+
+The Steam app manifest `appmanifest_784150.acf` shows build `24922914`. The launcher and game menu show `1.1.1.13`. The executable has PE timestamp `6A8D4087`, image size `00A9D000`, and SHA-256 `4df5fbecc75300e3b843ae4e6426761c84ae2e989321c011c6f560be79122125`. The plugin checks the loaded executable name, x64 machine type, PE timestamp, image size, and host API.
+
+Stage a copy of the installed launcher and loader in the project. Use a test configuration with the Advanced Map Generator DLL as the only plugin and with VFS off. Start Steam before the game check. Close any running game session before the launch.
+
+```powershell
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic'
+$installed = Join-Path $game 'tesmioloader\build'
+$plugins = New-Item -ItemType Directory -Force -Path 'build/tesmio-smoke/plugins'
+$runtime = $plugins.Parent.FullName
+Copy-Item -LiteralPath "$installed\tesmiolauncher.exe", "$installed\tesmioloader.dll" -Destination $runtime
+Copy-Item -LiteralPath 'build/windows-x64/AdvancedMapGenerator.dll' -Destination $plugins.FullName
+@('[tesmioloader]', 'version=b0.3.7', 'version_check=1', 'trace_reads=0', 'log_game=1',
+  'vfs=0', 'probe_map=0', 'probe_texel=0', 'plugins=1', 'menu_patch=1') |
+    Set-Content -Encoding ascii -LiteralPath "$runtime\tesmioloader.ini"
+
+$launcherArgs = @('--game', "$game\SOVIET64.exe", '--dll', "$runtime\tesmioloader.dll")
+$find = Start-Process -FilePath "$runtime\tesmiolauncher.exe" -WorkingDirectory $runtime `
+    -ArgumentList ($launcherArgs + '--find') -WindowStyle Hidden -PassThru -Wait `
+    -RedirectStandardOutput "$runtime\launcher-find.log" -RedirectStandardError "$runtime\launcher-find.err"
+$find.ExitCode
+
+$session = Start-Process -FilePath "$runtime\tesmiolauncher.exe" -WorkingDirectory $runtime `
+    -ArgumentList ($launcherArgs + '--nogui') -WindowStyle Hidden -PassThru `
+    -RedirectStandardOutput "$runtime\launcher.log" -RedirectStandardError "$runtime\launcher.err"
+if ($session.WaitForExit(10000)) { $session.ExitCode }
+Select-String -LiteralPath "$runtime\tesmioloader.log" -SimpleMatch 'advanced-map-generator'
+```
+
+Both launcher commands returned `0`. The release check stayed on. The launcher used the installed game executable. The game wrote its normal log and configuration in the game folder. The test kept the DLL, test loader configuration, and loader logs in the workspace. The test did not open or start a republic.
+
+| Staged file | SHA-256 |
+| --- | --- |
+| `tesmiolauncher.exe` | `6174cebb109e0708591622dea408e7808336adaf75e09c53dd4e046268d243bf` |
+| `tesmioloader.dll` | `6573a6d6c0db7b43d5ac5567d6b9944f37374a26bf76e75191fa6c4fe79d348a` |
+
+`build/tesmio-smoke/tesmioloader.log` contains these lines.
+
+```text
+[20:44:17.200] advanced-map-generator 0.1.0 initialized. Host API 4. WRSR 1.1.1.13 baseline check passed.
+[20:44:17.200] plugin   Advanced Map Generator 0.1.0    from AdvancedMapGenerator.dll
+```
+
+## Stock menu
+
+1. From **Main Menu**, select **Custom Game**.
+2. Select the **Random map** tile. Select the check mark at the bottom right.
+3. The **Random Map** screen opens. Set the game options here. The check mark has the tooltip **Start a new game**.
+4. Select that check mark. The user's screenshot shows that it opens **Random Map Settings**.
+
+The **Random Map** screen shows overall difficulty, population, money amount, realistic mode, unsatisfied citizens reaction, energy management, water management, waste management, maintenance, seasons, building fires, global events, pollution, education simulation, crime and justice, traffic simulation, research, day and night cycle, vehicle availability, and year of start. The Step 1 game session showed **Easy** and **1970** and ended on this screen.
+
+**Random Map Settings** shows lake amount, hill amount, terrain height, tree density, forest amount, rivers, and initial buildings. **Don't build anything** was selected in the screenshot. The screen has a **«** button at the top left and four illustrated buttons at the bottom right. The actions of the four buttons and the final new-game handoff still need a game check.
+
+The plugin entry point is **Random Map Settings**. The stock game manages the preceding gameplay screen and applies its settings when the world starts.
+
+## Test landscape
+
+The stock heightmap is 2048 × 2048, with a 128-byte DDS header and R32F samples. The two stock resource maps are 1024 × 1024. Their DDS headers specify 32 bits per pixel and R, G, B, and A masks of `000000FF`, `0000FF00`, `00FF0000`, and `FF000000`. Check the resource types and coordinate directions in the game before use.
+
+Run these commands to prepare the disposable landscape in a new folder.
+
+```powershell
+$blank = 'D:/SteamLibrary/steamapps/common/SovietRepublic/media_soviet/terrainblank'
+$fixture = Join-Path $PWD 'build/fixtures/step1-hill'
+if (Test-Path -LiteralPath $fixture) { throw 'The test landscape already exists.' }
+New-Item -ItemType Directory -Path $fixture -Force | Out-Null
+.\build\windows-x64\make_test_heightmap.exe "$blank/heightmap.dds" "$fixture/heightmap.dds"
+if ($LASTEXITCODE -ne 0) { throw 'The heightmap tool failed.' }
+Get-ChildItem -LiteralPath $blank | Where-Object Name -ne 'heightmap.dds' |
+    Copy-Item -Destination $fixture -Recurse
+Get-FileHash -LiteralPath "$fixture/heightmap.dds"
+```
+
+The fixture has 37 files. Its DDS header and length match the stock heightmap. The hill center is at sample `(640, 896)`. Its radius is 320 samples. The center sample increased from `0.22222222` to `0.5422222`. Samples at `(960, 896)` and `(0, 0)` kept their stock values. The heightmap SHA-256 is `c61547a6ea9d9440b45a0cf1762e3dcaa962b3ec757262a46bc438aec1a9baa7`.
+
+The tool returned `1` for an existing destination and for a stock resource map as input. The existing file kept its hash. The resource map test produced no output. The fixture still has the blank landscape's collision, quadtree, and preview files. Use the heightmap as input to a terrain initialization or import test before using the fixture as a playable map.
+
+## Step 2. Map settings panel and editor import
+
+Test date 2026-11-18. WRSR 1.1.1.13, Steam build 24922914, TesmioLoader b0.3.7, API 4, and Advanced Map Generator 0.2.0.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | `./build.cmd` built the 0.2.0 DLL. |
+| Panel entry | Pass | **Advanced Map Generator** appeared on **Random Map Settings** before a world loaded. The preceding gameplay screen showed its stock controls. |
+| Mouse, keyboard, and stock input | Pass | The panel opened by mouse and closed with **Back** and **Escape**. A click at the stock Back button position had no effect while the panel was open. The stock Back button worked again after the panel closed. |
+| Return from a world | Pass | The panel opened again after **Quit to menu** from a disposable Terrain Editor world. |
+| Terrain Editor import | Pass | The DDS file imported from the workspace. The minimap showed one hill. The terrain cursor read 375.46 m near the peak. |
+| New-game handoff | Pass | Version 0.2.2 loaded the test hill through the stock new-game flow twice in one session. The user confirmed roads and the selected start years. |
+
+### Build and test setup
+
+Run `./build.cmd` and use the launcher commands in [Game session](#game-session) with the rebuilt DLL. The DLL used for the editor and return test had SHA-256 `22f40212368789eea629482541329276fb61c41a8111159a3d59cdfb2a08218d`. The loader log for that run is `build/tesmio-smoke/step2-editor-session.log`. The final DLL passed the panel entry and Escape checks after a restart. It has SHA-256 `88f21be79640421c1942f19f396ec0b11a86df2af9fa5ca1758d5564b37dc724`. See `build/tesmio-smoke/tesmioloader.log`.
+
+The overlay uses Dear ImGui 1.92.8 from the local RepublicMP checkout at commit `630775724abd5e3346eb59f9c66e2873128d74a4`. The Dear ImGui license is in `third_party/imgui/LICENSE.txt`. [Source revision](https://github.com/E3418/RepublicMP/tree/630775724abd5e3346eb59f9c66e2873128d74a4/third_party/imgui)
+
+The plugin checks the executable bytes for the map settings title call and menu routine. It also checks the engine display function and its table entry. The overlay shows its entry button only after the map settings title draws. While the panel has focus, the stock map settings routine pauses so its direct mouse input has no effect.
+
+One intermediate build crashed in the loader's display trampoline at offset `0x6`. The copied instruction read a bad address. The current build calls the original display function through its validated table entry. A separate intermediate build let a click reach the stock Back button. The current build pauses the stock routine while the panel is open. The test log for the display failure is `build/tesmio-smoke/step2-display-trampoline-failure.log`.
+
+### Repeat the editor import
+
+1. From **Main Menu**, select **Workshop**, then **Terrain Editor**. Start a new disposable terrain.
+2. Open **Terrain** in the left sidebar. Select the icon beside **Replace heightmap DDS**.
+3. In the file picker, select `D:\dev\wrsr-advanced-map-generator\build\fixtures\step1-hill\heightmap.dds`.
+4. Check the minimap for a single hill. In the test, the terrain scale was 700 m and the offset was −4 m. The cursor value near the peak agrees with about 375.56 m from the DDS sample.
+5. Open **Settings**, select **Quit to menu**, and confirm. The test exited without a save. No file in the game folder is necessary for DDS import.
+
+The minimap placed the hill left of and below center. This agrees with increasing sample columns to the right and increasing sample rows toward the top of the minimap. A road and building collision check remains open.
+
+### New-game handoff test build
+
+Advanced Map Generator 0.2.2 builds on Windows x64. Both in-game launches passed. The DLL has SHA-256 `3ffd2f4f784e3628eebb44aa491e64c27073729e93ee27e9b4402ad5d2e005be`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Build and DLL exports | Pass | `./build.cmd` built the DLL. `dumpbin /headers /exports` showed x64 and all three TesmioLoader exports. |
+| Native target checks against installed files | Pass | The two loading calls refer to the same `KERNEL32.dll` `Sleep` import. The new-game call between them refers to the stock terrain generator. The collision call and the three DirectX 11 texture table entries match the installed files. |
+| Test DDS | Pass | A repeat produced the same SHA-256. The shared DDS reader rejected the resource-map format. Sample validation rejected an added NaN. The tool replaced the stock blank map's one NaN at `(1280, 208)` with the adjacent flat height before it generated the new fixture. |
+| Runtime handoff and world startup | Pass | The 0.2.2 log shows that the plugin applied the test heightmap before the stock collision rebuild. Resource generation followed and the game completed initialization. The user's screenshot shows one hill left of and below the minimap center and a population of zero. |
+| Roads and start years | Pass | The user confirmed road behavior and that the game used the selected start years. The first screenshot shows 1 January 1970. |
+| Repeat launch | Pass | The same loader session shows two heightmap applications and two completed world initializations. |
+| Difficulty | Pending | Check that the game uses the difficulty selected on the stock gameplay screen. |
+
+The test replaces samples after the stock terrain generator fills the heightmap. The stock path then rebuilds collision and updates the quadtree. The stock code generates resources and places objects after this terrain pass. The plugin supplies the height samples for one default map launch. The stock game applies its own gameplay options.
+
+The 0.2.1 loader log reached **Generating random terrain** and reported an access violation while reading address `0x10`. The 0.2.1 wrapper forwarded only one argument. The stock call supplies three floating-point arguments and a fifth byte argument that controls the branch at the crash site. The 0.2.2 build removes the generator wrapper. It uses the two verified loading calls to mark the terrain pass and leaves the stock generator call intact. The saved failure log is `build/tesmio-handoff/step2-0.2.1-crash.log`.
+
+The staged runtime is `build/tesmio-handoff`. It has the same test loader settings as Step 1 and contains only the 0.2.2 plugin. The file `amg-test-heightmap.dds` next to the loader has SHA-256 `286f09b2b02cc62a71aabae2a84934268afadac18efa17e41f2495fd85a855e7`.
+
+The first successful run on 2026-11-18 is in `build/tesmio-handoff/step2-0.2.2-first-pass.log`. The plugin applied the heightmap at `21:34:02.655`. The game completed initialization at `21:34:25.849`.
+
+The repeat run is in `build/tesmio-handoff/step2-0.2.2-repeat-pass.log`. The plugin applied the heightmap at `21:37:07.004`. The game completed initialization at `21:37:30.184`.
+
+1. Start Steam. Close any running game session. Run the command below from the project folder.
+2. Select **Custom Game**, then **Random map** and the check mark. On the stock gameplay screen, select a different start year from the current selection so that the test can check it. Select the next check mark.
+3. On **Random Map Settings**, select **Advanced Map Generator**, then **Use test heightmap**. Check for **Test ready**. Leave **Don't build anything** selected and choose the rightmost map button. Its tooltip is **Create new default map**.
+4. Check for a single hill on the minimap, left of and below the center. At a point near the hill, check that a road preview follows the ground. Confirm the selected start year in the game. Return to the main menu without saving and repeat.
+5. In the loader log, find `applied the test heightmap before the stock collision rebuild`. If the plugin reports `skipped`, or if the game crashes or loads a different terrain, keep the handoff pending and record the log and what appeared on screen.
+
+```powershell
+$runtime = (Resolve-Path '.\build\tesmio-handoff').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+## Step 3. Seeded terrain and preview
+
+Advanced Map Generator 0.3.0 builds on Windows x64. The DLL in `build/tesmio-terrain/plugins` has SHA-256 `30fd56ef51885e7f15410b04229721d0adfe2208932c4e0453cb1f2e8653e6ba`. The user tested it on WRSR 1.1.1.13 and TesmioLoader b0.3.7. The test log is `build/tesmio-terrain/step3-0.3.0-game-check.log`.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Repeat the same seed and settings | Pass offline | Two `generate_terrain.exe` runs for the inland reference produced SHA-256 `8eb339289bf7166217420669abadd47e6a328efca27051a590dd9107f6e6fc52`. |
+| Change the seed | Pass offline | The two coastal reference files with seeds 1 and 2 had different hashes. Both kept the water and coast estimates within 0.1 percentage point of their targets in the full DDS. |
+| Inland and coastal water | Pass offline | The full DDS measured 18.17% water and 0% coastal border inland. It measured 21.92% water and 30.01% coastal border for the coastal reference. Both are within 0.5 percentage point of the targets. |
+| Hill count, rise, and slope | Pass offline | A request for zero hills kept the 32 m base peak. Changing the requested rise from 160 m to 260 m changed the DDS peak from 191.88 m to 291.93 m. On the dry map with one hill, slope targets of 15° and 6° gave maximum estimates of 14.54° and 5.67°. |
+| Limits and conflicting settings | Pass offline | The tool accepted both endpoints of the seed range and rejected an overflow and 101% water. A request for 0% water and 100% coastal border gave 1.94% water and 100% coastal border. The 440 m hills at 2° did not fit. |
+| Preview and map launch | Pass in game | The user's inland and coastal screenshots show the same lake, coast, and hill positions in the previews and loaded maps. The log shows two inland launches and one coastal launch. The heightmap was applied before collision rebuilt in all three runs. |
+| Topography view on flat land | Pass in 0.3.1 | The user confirmed that the 32.25 m flat land fixed the white areas seen in 0.3.0. |
+| Collision, placement, and difficulty | Pending in game | Check a road preview and building placement on the generated map. Check the difficulty selected on the stock gameplay screen. |
+
+The playable area estimate uses the stock 20 km world and an approximately 2 km inset. The stock new-game generator sets the terrain scale to 600 m and the vertical offset to −120 m before the collision rebuild. The installed executable contains those values at `0x90AFAC` and `0x90B61C`. The DDS conversion uses those values and treats 0 m as water level. Verify the water line and heights in the loaded game. The reported hill slope estimates use the final grid after shaping and account for bilinear interpolation within each cell.
+
+Provisional controls are water and coast from 0% to 100%, zero to 12 hill regions, rise from 20 m to 440 m, and slope from 2° to 45°. The terrain can fit fewer hills when water, steepness, or the available land limits placement. Use the displayed water, coast, and hill estimates to check the result.
+
+### Build and export the reference maps
+
+Run these commands from the project folder. Use new output names if the files already exist.
+
+```powershell
+.\build.cmd
+$tool = '.\build\windows-x64\generate_terrain.exe'
+& $tool '.\build\fixtures\step3-calibrated\inland.dds' 1 18 0 5 160 15
+& $tool '.\build\fixtures\step3-calibrated\inland-repeat.dds' 1 18 0 5 160 15
+& $tool '.\build\fixtures\step3-calibrated\coastal.dds' 1 22 30 5 160 15
+Get-FileHash -LiteralPath '.\build\fixtures\step3-calibrated\inland.dds', '.\build\fixtures\step3-calibrated\inland-repeat.dds'
+```
+
+For a separate editor test, open the DDS with **Terrain → Replace heightmap DDS**. Use a terrain height of 600 m and an offset of −120 m when you compare the editor with the new-game map.
+
+### In-game check
+
+1. Start Steam and close any open game. Launch from `build/tesmio-terrain` with the command below.
+2. Open **Custom Game → Random map**, select the check mark, and complete the stock gameplay screen. Use the next check mark to open **Random Map Settings**. Keep **Don't build anything** selected.
+3. Open **Advanced Map Generator** and select **Preview**. With the default values, expect about 18% water, 0% coastal border, and five hills. This action must keep the game on the panel. Change **Coastal border** and check that the old preview has an out-of-date message. Set it back to 0% and select **Generate**.
+4. When the menu shows **Terrain ready**, select the rightmost map button, **Create new default map**. Compare the minimap with the preview. Check a road preview on a slope and a building preview on flat ground. Check the gameplay settings that you selected.
+5. Quit to the main menu without saving. Repeat with **Water coverage** at 22% and **Coastal border** at 30%. Keep seed 1 and the other default values. The preview and map must show water that reaches the playable border.
+6. Check `build/tesmio-terrain/tesmioloader.log` for the seed and estimates, `finished the test terrain pass`, and `Game initialized`.
+
+```powershell
+$runtime = (Resolve-Path '.\build\tesmio-terrain').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+### Topography fix in 0.3.1
+
+The installed DirectX 11 contour shader uses the fractional part of twice the elevation. The 32.00 m flat land was on a contour. Version 0.3.1 sets the flat land to 32.25 m. This puts it halfway between two contours and keeps it flat.
+
+`./build.cmd` passed. The staged DLL in `build/tesmio-topography/plugins` has SHA-256 `f4514d6d218235ec60fac9ae51e14caadee1ab81e12f9fd47b6cac308badb09a`.
+
+The inland and coastal DDS files in `build/fixtures/step3-topography` have the same water pixels as their 0.3.0 references. Their hill count, water coverage, and coastal border estimates stayed the same. The inland output repeated with SHA-256 `821d71f74c4d557b5b208a148c1688cc9663b45bc18d19e3479be26c67774a1b`. The dry reference measured 32.25 m across its flat land, 0.25 m from the nearest contour.
+
+The user confirmed the Topography fix in game. The test log is `build/tesmio-topography/step3-0.3.1-game-check.log`. It shows plugin version 0.3.1, the completed terrain pass, and game initialization.
+
+### Cursor fix in 0.3.2
+
+The user reported that the game cursor was hidden behind the generator panel. The overlay now draws a cursor above the panel while it is open and above the launcher when the pointer is over it. The game controls the Windows cursor.
+
+`./build.cmd` passed. The staged DLL in `build/tesmio-cursor/plugins` matches the build output and has SHA-256 `fd20e83501ae45ed316f56595d5fdc50c724926bdb3a17934f48aaae4f550ea3`.
+
+The game check is pending. Move the pointer over the launcher and the generator controls. Check that the cursor stays visible. Close the panel with **Back** or **Escape** and move the pointer over a stock control. Check that the stock cursor appears there.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-cursor').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```

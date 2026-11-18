@@ -1,0 +1,122 @@
+# COMRADE — Central Office of Map Randomization, Administration, Districts, and Environment
+
+Advanced random map generator for Workers & Resources: Soviet Republic.
+
+## Goal and scope
+
+Add a TesmioLoader plugin for Workers & Resources: Soviet Republic. Open the advanced panel from the stock **Random Map Settings** screen. Let the player set the map layout, inspect a small preview, and select **Generate** to start a playable map.
+
+The first release targets empty maps at the stock random-map size. Offer the stock biomes available to the player when the integrations pass their checks. The stock game manages the preceding **Random Map** gameplay screen and applies its settings, including the start year and difficulty. The plugin supplies the map data. Populated maps and modded resources or customs houses are future work.
+
+## Baseline and feasibility
+
+- The installed baseline is WRSR 1.1.1.13, Steam build 24922914, with TesmioLoader b0.3.7 and API 4. Confirm the installed versions at the start of implementation. Test each extra version before listing it as supported. [TesmioLoader releases](https://github.com/MaxLegend/TesmioLoader/releases), [Tesmio API](https://github.com/MaxLegend/TesmioLoader/blob/master/src/tesmio_api.h)
+- On the baseline, the stock blank landscape has a 2048 × 2048 heightmap and two 1024 × 1024 resource maps. Verify the DDS format, channel order, coordinate scale, and orientation with a test landscape. [Developer's heightmap guide](https://steamcommunity.com/sharedfiles/filedetails/?id=1835594235), [TesmioLoader deposit formats](https://github.com/MaxLegend/TesmioLoader/blob/master/docs/05-deposits.md)
+- Earthworks provides an overlay example for DirectX 11. The Random Map menu entry, input capture before a world loads, and the new-game handoff still need in-game proof. Use an overlay as the first approach. [Earthworks Workshop page](https://steamcommunity.com/workshop/filedetails/?id=3839682596)
+- The stock game generates working customs houses. The placement call, faction assignment, and road and rail connections still need in-game proof. [Customs house behavior](https://wiki.hoodedhorse.com/Workers_Resources_Soviet_Republic/Customs_House)
+
+## Meaning of the controls
+
+| Setting | Meaning |
+| --- | --- |
+| Water coverage (%) | Percentage of the playable map surface below the water level. The target applies to all water on the map, including inland lakes. |
+| Coastal border (%) | Percentage of the playable perimeter that touches water connected to the outer map edge. Measure length along the playable perimeter. Show both water and coastal border results. |
+| Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
+| Hill height (m) | Target peak height above the local base terrain for each hill region. |
+| Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
+| Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
+| Deposit richness (%) | Deposit intensity for each type on a 0–100% scale. Check the in-game mine preview at known sample points. |
+| Deposit patch area (km²) | Target surface area of each patch for the selected type. Show the number and area of the patches that fit. Use a versioned default target count for each type. |
+| Deposit spacing (km) | Minimum horizontal distance between planned patch centres of the same type. Keep same-type patches distinct. |
+| Customs house count and type | Enter counts by stock house type for each faction. The sum gives that faction's total. Identify each type by its name and verified road and rail connections. |
+| Customs house spacing (km) | Minimum distance between houses along the same continuous faction border. Spread sites along eligible segments. Check footprints and access across all segments. |
+
+Use the stock border layout and faction assignment for the first release. Check the units against the game before setting ranges and defaults. List the supported ranges and tolerances in the project evidence after calibration. Use the terrain rules to find a layout within those ranges. When constraints conflict, show the achievable values or tell the player which settings to change. Keep the selected seed through this process. Allow a count of zero for either faction. Warn when the selected game mode needs road access and the layout has no usable road customs house.
+
+## Generation, preview, and sharing rules
+
+- Keep the generator independent of TesmioLoader and the game. Give it one validated setup. The setup contains the seed, biome, effective values of all map controls, generator version, and map data identifier. The map data identifier selects the stock map geometry, biome, border, and building data used for generation.
+- Use a specified random number algorithm, stable iteration order, and stable placement tie-breaks. Derive separate random sequences for terrain, each deposit type, and customs houses. Use the same canonical terrain and feature coordinates for preview and generation.
+- Define reproducibility for the same generator version, map data, and supported game build. Compare the terrain and deposit output data and the customs layout. Verify the locations, variants, and factions that the game actually placed. Save metadata is outside this comparison.
+- Sample the layout on a small grid for the preview. Use an in-memory image and layout data. In the Random Map screen, build full-resolution game files and start a world only when the player selects **Generate**. Display elevation and water, with layers for deposits and customs houses. Include a legend for richness, factions, and road and rail access.
+- Label preview measurements as estimates. Show planned counts and mark sites that require final game validation. Use one setup snapshot for each request. Discard obsolete results when settings change. Mark an old preview as out of date. Generate from the current setup and report any game placement failure that changes the planned layout.
+- Accept an unsigned 64-bit seed as decimal text. **New seed** selects a new value. **Copy seed** copies the value as plain text. **Paste seed** changes only the seed and refreshes the preview.
+- **Copy setup** copies a single-line JSON text code. Include a format identifier, a format version, the generator version, the map data identifier, the seed as a decimal string, and all effective map settings. **Paste setup** validates the entire code before it changes any fields. Refresh the preview after a successful paste. Keep the current setup when validation fails. Give a specific error for an unsupported format, generator version, map data version, or biome.
+
+## Step 1. Set up the plugin and record the baseline
+
+- Create an out-of-source Windows x64 CMake build with MSVC. Pin the matching Tesmio API header and record its source revision.
+- Build a minimal plugin that logs its version, host API, and baseline check. Set up a separate generator target for later offline tests.
+- Record the stock Random Map menu flow and the map inputs to world creation. Prepare a disposable landscape with an obvious terrain feature.
+- Record the build commands, installed versions, and observations in a project evidence file.
+
+**Check.** The plugin builds from the workspace. TesmioLoader logs its initialization in a disposable game session. Record the build result and the game result separately.
+
+## Step 2. Prove menu entry and map handoff
+
+- Open a minimal panel from **Random Map Settings**. The check mark on the **Random Map** game options screen opens **Random Map Settings**. Test opening, closing, mouse and keyboard input, Back, Escape, and returning from a game. Block input to the stock screen while the panel has focus.
+- Use the stock new-game flow to open the disposable landscape. Verify that the visible terrain feature identifies the intended landscape. Check that the game still applies the options selected on its gameplay screen.
+- Check native hook targets before activation. Disable the affected integration if validation fails, and let the stock menu continue to work.
+
+**Check.** Open the panel before any world loads. Start the intended test landscape, return to the main menu, and repeat. If the handoff fails, record the exact failure and use Landscape Editor import to continue the offline and terrain work. Keep the menu check pending.
+
+## Step 3. Prove terrain generation and the small preview
+
+- Implement seeded terrain for one biome. Calibrate height, water level, and map coordinates with the Landscape Editor. Use the game path that initializes terrain before it places world objects.
+- Implement water, coastal border, and hill controls. Sample the same terrain for the menu preview. Keep the preview and final generation off the UI thread during normal use.
+- Add a heightmap export for Landscape Editor tests. Check that the game initializes collision and permits road and building placement on the new terrain.
+
+**Check.** Confirm that a preview creates no map files and loads no world. Compare terrain output from the same setup after a restart. Use feasible inland and coastal reference setups with measured water targets. Change each hill control and record the measured result.
+
+## Step 4. Prove customs house placement
+
+- Test the stock random generator or Landscape Editor placement path with one road customs house on level land for each faction. Confirm which inputs control type, position, direction, and faction.
+- Connect roads, trade in the correct currencies, and save and reload. Repeat with a road-and-rail type and test a rail connection.
+- If automatic placement is unresolved, use manual editor placement to test terrain and deposits. Keep the automatic placement check pending.
+
+**Check.** An automatically generated empty map has working road customs houses on both sides. A verified road-and-rail variant retains its connections after reload.
+
+## Step 5. Generate deposits and gravel
+
+- Place a deposit at a known location. Verify its resource channel, position, and richness in the minimap and mine preview.
+- Generate the five texture-based deposits with the defined settings. Check water, slope, and space for mine access. Add gravel through the terrain material layer and verify quarry placement.
+
+**Check.** Verify one repeatable reference layout after save and reload. Disable one type and confirm its absence. Change richness, area, and spacing in separate tests. Check gravel with the quarry tool.
+
+## Step 6. Add per-faction customs controls
+
+- Generate candidate sites from the stock faction borders. Check terrain height, slope, footprint, orientation, and connector clearance for the requested type.
+- Select sites in a stable order. Report the requested and planned counts by type and faction. Show a shortage before launch. Let the player use the available sites with the current setup or edit the settings.
+- Check the committed placements against the plan before the game presents the map as complete. Report a failed or missing placement with its faction and type.
+
+**Check.** Test unequal faction counts, a count of zero, and multiple house types. Verify spacing and faction trade in the loaded game. Test a steep or wet border that leaves too few valid sites.
+
+## Step 7. Finish the preview
+
+- Add the deposit and customs house layers, a legend, and the water, coast, deposit, and customs measurements.
+- Check terrain orientation and layer alignment. Handle repeated requests, rapid settings changes, and return to the main menu while a preview is running.
+
+**Check.** Compare the preview and loaded map for coastline, hill regions, deposit locations, and customs sites. Check that a newer request takes priority over a preview in progress. Verify that **Preview** stops before full-resolution generation and creates no game files.
+
+## Step 8. Add clipboard sharing
+
+- Implement and validate both text formats. Include every effective generator setting in the setup code. Apply a complete validated setup in one operation.
+- Add the seed and setup controls to the panel. Show success and validation messages close to the controls.
+
+**Check.** Paste a seed into a different setup and check that all other fields retain their values. Paste a setup after a restart and compare the preview and generated layout with the original. Check an invalid seed, a malformed setup, an unsupported version, and an unavailable biome.
+
+## Step 9. Complete the new-game flow
+
+- Group the controls under **Terrain**, **Deposits**, and **Customs houses**. Show units and measured results. Verify each supported stock biome with its terrain materials and water settings.
+- Supply the generated map through the stock new-game flow. Let the game apply the gameplay settings from its own screen. If the handoff uses map files, write them to a unique temporary directory that the game can load. Manage only the temporary files the plugin owns.
+- Handle cancel, generation failure, and return to the menu. Show a clear error when a generated map cannot start. Allow a retry with the same settings.
+
+**Check.** Start a playable empty map from the advanced screen. Confirm the preview, selected biome, and gameplay options match the loaded world. Test a second biome if available. Cancel a generation and confirm a retry succeeds.
+
+## Step 10. Verify and package the release
+
+- Verify reference setup codes and output across restarts. Test an inland map, a coastal map, a flat map, and a steep map with limited border access.
+- Confirm save and reload with the plugin. Test save portability without it and document the result. Check coexistence with Earthworks when both plugins are installed.
+- Verify each supported game and loader combination. Package the DLL with install, uninstall, compatibility, and known-limit instructions.
+
+**Check.** A player can install the mod, open it through Random Map, preview and generate a world, and reload the save. The release notes identify the tested builds and any known limits.
