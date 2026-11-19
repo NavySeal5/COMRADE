@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(AdvancedMapGenerator VERSION 0.6.0 LANGUAGES CXX)
+project(AdvancedMapGenerator VERSION 0.7.0 LANGUAGES CXX)
 
 if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC" OR
    NOT MSVC_CXX_ARCHITECTURE_ID STREQUAL "x64")
@@ -28,7 +28,7 @@ add_library(map_overlay_imgui STATIC
 target_include_directories(map_overlay_imgui SYSTEM PUBLIC third_party/imgui)
 target_compile_definitions(map_overlay_imgui PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 
-add_library(map_generator STATIC src/generator/terrain.cpp src/generator/heightmap_dds.cpp src/generator/default_terrain.cpp src/generator/deposits.cpp src/generator/customs.cpp)
+add_library(map_generator STATIC src/generator/terrain.cpp src/generator/heightmap_dds.cpp src/generator/default_terrain.cpp src/generator/deposits.cpp src/generator/customs.cpp src/generator/map_setup.cpp)
 target_include_directories(map_generator PUBLIC src/generator)
 
 add_library(AdvancedMapGenerator MODULE src/plugin.cpp src/map_menu.cpp src/terrain_panel.cpp src/test_map_handoff.cpp)

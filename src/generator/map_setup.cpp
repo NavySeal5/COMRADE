@@ -1,0 +1,358 @@
+#include "map_setup.h"
+
+#include <algorithm>
+#include <charconv>
+#include <initializer_list>
+#include <stdexcept>
+#include <utility>
+
+namespace map_generator {
+namespace {
+constexpr std::string_view format = "comrade-map";
+constexpr int formatVersion = 1;
+constexpr int generatorVersion = 1;
+constexpr std::string_view mapData = "wrsr-1.1.1.13-default-20km";
+constexpr std::string_view biome = "default";
+constexpr std::size_t maxSetupSize = 8192;
+constexpr std::string_view whitespace = " \t\r\n";
+constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
+constexpr std::array factionKeys{"west", "soviet"};
+
+std::string_view Trim(std::string_view text)
+{
+    const auto first = text.find_first_not_of(whitespace);
+    if (first == std::string_view::npos) return {};
+    return text.substr(first, text.find_last_not_of(whitespace) - first + 1);
+}
+
+using Members = std::vector<std::pair<std::string, std::string_view>>;
+
+class JsonReader {
+public:
+    explicit JsonReader(std::string_view text) : rest(Trim(text)) {}
+
+    bool Object(Members* members, int depth = 0)
+    {
+        if (!Take('{')) return false;
+        if (Take('}')) return true;
+        do {
+            std::string key;
+            if (!String(members ? &key : nullptr) || !Take(':')) return false;
+            SkipSpace();
+            const auto start = rest;
+            if (!Value(depth + 1)) return false;
+            if (members) {
+                if (std::any_of(members->begin(), members->end(), [&key](const auto& entry) {
+                    return entry.first == key;
+                })) return false;
+                members->emplace_back(std::move(key), start.substr(0, start.size() - rest.size()));
+            }
+        } while (Take(','));
+        return Take('}');
+    }
+
+    bool String(std::string* result)
+    {
+        if (!Take('"')) return false;
+        while (!rest.empty()) {
+            const char ch = rest.front();
+            rest.remove_prefix(1);
+            if (ch == '"') return true;
+            if (static_cast<unsigned char>(ch) < 32) return false;
+            if (ch != '\\') {
+                if (result) result->push_back(ch);
+                continue;
+            }
+            if (rest.empty()) return false;
+            const char escape = rest.front();
+            rest.remove_prefix(1);
+            constexpr std::string_view escapes = "\"\\/bfnrt";
+            constexpr std::string_view values = "\"\\/\b\f\n\r\t";
+            if (escape != 'u') {
+                const auto index = escapes.find(escape);
+                if (index == std::string_view::npos) return false;
+                if (result) result->push_back(values[index]);
+                continue;
+            }
+            if (rest.size() < 4) return false;
+            unsigned code = 0;
+            const auto end = rest.data() + 4;
+            const auto [parsed, error] = std::from_chars(rest.data(), end, code, 16);
+            if (parsed != end || error != std::errc{}) return false;
+            if (result) {
+                // This format uses ASCII field names, identifiers, and seed digits.
+                if (code <= 127) result->push_back(static_cast<char>(code));
+                else result->append("\\u").append(rest.substr(0, 4));
+            }
+            rest.remove_prefix(4);
+        }
+        return false;
+    }
+
+    bool Done() { SkipSpace(); return rest.empty(); }
+
+private:
+    std::string_view rest;
+
+    void SkipSpace()
+    {
+        rest.remove_prefix(std::min(rest.find_first_not_of(whitespace), rest.size()));
+    }
+
+    bool Take(char token)
+    {
+        SkipSpace();
+        if (rest.empty() || rest.front() != token) return false;
+        rest.remove_prefix(1);
+        return true;
+    }
+
+    bool Digits()
+    {
+        const auto count = std::min(rest.find_first_not_of("0123456789"), rest.size());
+        rest.remove_prefix(count);
+        return count != 0;
+    }
+
+    bool Value(int depth)
+    {
+        SkipSpace();
+        if (depth > 8 || rest.empty()) return false;
+        switch (rest.front()) {
+        case '{':
+            return Object(nullptr, depth);
+        case '[':
+            rest.remove_prefix(1);
+            if (Take(']')) return true;
+            do {
+                if (!Value(depth + 1)) return false;
+            } while (Take(','));
+            return Take(']');
+        case '"':
+            return String(nullptr);
+        default:
+            for (const std::string_view literal : {"true", "false", "null"}) {
+                if (rest.starts_with(literal)) {
+                    rest.remove_prefix(literal.size());
+                    return true;
+                }
+            }
+            return Number();
+        }
+    }
+
+    bool Number()
+    {
+        if (rest.starts_with('-')) rest.remove_prefix(1);
+        if (rest.starts_with('0')) rest.remove_prefix(1);
+        else if (!Digits()) return false;
+        if (rest.starts_with('.')) {
+            rest.remove_prefix(1);
+            if (!Digits()) return false;
+        }
+        if (rest.starts_with('e') || rest.starts_with('E')) {
+            rest.remove_prefix(1);
+            if (rest.starts_with('+') || rest.starts_with('-')) rest.remove_prefix(1);
+            return Digits();
+        }
+        return true;
+    }
+};
+
+std::string_view Find(const Members& members, std::string_view name)
+{
+    const auto match = std::find_if(members.begin(), members.end(), [name](const auto& entry) {
+        return entry.first == name;
+    });
+    return match == members.end() ? std::string_view{} : Trim(match->second);
+}
+
+bool Read(std::string_view text, Members& members)
+{
+    JsonReader reader(text);
+    return reader.Object(&members) && reader.Done();
+}
+
+bool Read(std::string_view text, std::string& value)
+{
+    JsonReader reader(text);
+    return reader.String(&value) && reader.Done();
+}
+
+bool Read(std::string_view text, bool& value)
+{
+    if (text == "true") value = true;
+    else if (text == "false") value = false;
+    else return false;
+    return true;
+}
+
+template<class Number>
+bool Read(std::string_view text, Number& value)
+{
+    if (text.empty()) return false;
+    const auto last = text.data() + text.size();
+    const auto [end, error] = std::from_chars(text.data(), last, value);
+    return end == last && error == std::errc{};
+}
+
+template<class Value>
+bool Field(const Members& members, std::string_view name, Value& value)
+{
+    return Read(Find(members, name), value);
+}
+
+bool ReadTerrain(const Members& root, TerrainSetup& terrain)
+{
+    Members fields;
+    return Field(root, "terrain", fields) && fields.size() == 5 &&
+        Field(fields, "waterPercent", terrain.waterPercent) && Field(fields, "coastPercent", terrain.coastPercent) &&
+        Field(fields, "hillCount", terrain.hillCount) && Field(fields, "hillHeight", terrain.hillHeight) &&
+        Field(fields, "hillSlope", terrain.hillSlope);
+}
+
+bool ReadDeposits(const Members& root, DepositSetup& deposits)
+{
+    Members resources;
+    if (!Field(root, "deposits", resources) || resources.size() != deposits.size()) return false;
+    for (std::size_t type = 0; type < deposits.size(); ++type) {
+        auto& deposit = deposits[type];
+        Members fields;
+        if (!Field(resources, depositNames[type], fields) || fields.size() != 4 ||
+            !Field(fields, "enabled", deposit.enabled) || !Field(fields, "richness", deposit.richness) ||
+            !Field(fields, "areaKm2", deposit.areaKm2) || !Field(fields, "spacingKm", deposit.spacingKm)) return false;
+    }
+    return true;
+}
+
+bool ReadCustoms(const Members& root, CustomsSetup& customs)
+{
+    Members fields;
+    if (!Field(root, "customs", fields) || fields.size() != 4 || !Field(fields, "enabled", customs.enabled) ||
+        !Field(fields, "spacingKm", customs.spacingKm)) return false;
+    for (std::size_t faction = 0; faction < customs.counts.size(); ++faction) {
+        Members counts;
+        if (!Field(fields, factionKeys[faction], counts) || counts.size() != customsKeys.size()) return false;
+        for (std::size_t type = 0; type < customsKeys.size(); ++type) {
+            if (!Field(counts, customsKeys[type], customs.counts[faction][type])) return false;
+        }
+    }
+    return true;
+}
+
+template<class Number>
+std::string NumberText(Number value)
+{
+    char buffer[64];
+    const auto [end, error] = std::to_chars(buffer, buffer + sizeof(buffer), value);
+    if (error != std::errc{}) throw std::runtime_error("The setup number could not be written.");
+    return {buffer, end};
+}
+
+std::string Quoted(std::string_view value)
+{
+    // The writer supplies only fixed ASCII names or decimal digits.
+    return std::string{"\""}.append(value).append("\"");
+}
+
+void AppendField(std::string& output, std::string_view name, std::string_view value)
+{
+    if (output.back() != '{') output.push_back(',');
+    output.append(Quoted(name)).append(":").append(value);
+}
+
+std::string Object(std::initializer_list<std::pair<std::string_view, std::string_view>> fields)
+{
+    std::string result{"{"};
+    for (const auto& [name, value] : fields) AppendField(result, name, value);
+    result.push_back('}');
+    return result;
+}
+
+std::string EncodeDeposits(const DepositSetup& deposits)
+{
+    std::string result{"{"};
+    for (std::size_t type = 0; type < deposits.size(); ++type) {
+        const auto& deposit = deposits[type];
+        AppendField(result, depositNames[type], Object({{"enabled", deposit.enabled ? "true" : "false"},
+            {"richness", NumberText(deposit.richness)}, {"areaKm2", NumberText(deposit.areaKm2)},
+            {"spacingKm", NumberText(deposit.spacingKm)}}));
+    }
+    result.push_back('}');
+    return result;
+}
+
+std::string EncodeCounts(const CustomsCounts::value_type& counts)
+{
+    std::string result{"{"};
+    for (std::size_t type = 0; type < counts.size(); ++type) {
+        AppendField(result, customsKeys[type], NumberText(counts[type]));
+    }
+    result.push_back('}');
+    return result;
+}
+}
+
+bool IsValid(const MapSettings& settings)
+{
+    return IsValid(settings.setup) && IsValid(settings.deposits) &&
+        settings.customs.spacingKm >= 0.0f && settings.customs.spacingKm <= 6.0f &&
+        std::all_of(settings.customs.counts.begin(), settings.customs.counts.end(), [](const auto& counts) {
+            return std::all_of(counts.begin(), counts.end(), [](int count) {
+                return count >= 0 && count <= CustomsSetup::maxCount;
+            });
+        });
+}
+
+bool ParseSharedSeed(std::string_view text, std::uint64_t& seed)
+{
+    return ParseSeed(Trim(text), seed);
+}
+
+std::string EncodeSetup(const MapSettings& settings)
+{
+    if (!IsValid(settings)) throw std::invalid_argument("The map setup is invalid.");
+    const auto& terrain = settings.setup;
+    const auto& customs = settings.customs;
+    return Object({
+        {"format", Quoted(format)}, {"formatVersion", NumberText(formatVersion)},
+        {"generatorVersion", NumberText(generatorVersion)}, {"mapData", Quoted(mapData)}, {"biome", Quoted(biome)},
+        {"seed", Quoted(NumberText(terrain.seed))},
+        {"terrain", Object({{"waterPercent", NumberText(terrain.waterPercent)}, {"coastPercent", NumberText(terrain.coastPercent)},
+            {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
+            {"hillSlope", NumberText(terrain.hillSlope)}})},
+        {"deposits", EncodeDeposits(settings.deposits)},
+        {"customs", Object({{"enabled", customs.enabled ? "true" : "false"}, {"spacingKm", NumberText(customs.spacingKm)},
+            {factionKeys[0], EncodeCounts(customs.counts[0])}, {factionKeys[1], EncodeCounts(customs.counts[1])}})}
+    });
+}
+
+SetupError DecodeSetup(std::string_view text, MapSettings& settings)
+{
+    Members root;
+    if (text.size() > maxSetupSize || !Read(text, root)) return SetupError::Malformed;
+    std::string identifier;
+    int version = 0;
+    if (!Field(root, "format", identifier)) return SetupError::Malformed;
+    if (identifier != format) return SetupError::Format;
+    if (!Field(root, "formatVersion", version)) return SetupError::Malformed;
+    if (version != formatVersion) return SetupError::FormatVersion;
+    if (!Field(root, "generatorVersion", version)) return SetupError::Malformed;
+    if (version != generatorVersion) return SetupError::GeneratorVersion;
+    identifier.clear();
+    if (!Field(root, "mapData", identifier)) return SetupError::Malformed;
+    if (identifier != mapData) return SetupError::MapData;
+    identifier.clear();
+    if (!Field(root, "biome", identifier)) return SetupError::Malformed;
+    if (identifier != biome) return SetupError::Biome;
+
+    MapSettings decoded;
+    std::string seed;
+    if (!Field(root, "seed", seed) || !ParseSeed(seed, decoded.setup.seed)) return SetupError::Seed;
+    if (root.size() != 9 || !ReadTerrain(root, decoded.setup) || !ReadDeposits(root, decoded.deposits) ||
+        !ReadCustoms(root, decoded.customs)) return SetupError::Malformed;
+    if (!IsValid(decoded)) return SetupError::Settings;
+    settings = decoded;
+    return SetupError::None;
+}
+}

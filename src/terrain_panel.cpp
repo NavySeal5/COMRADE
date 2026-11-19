@@ -5,11 +5,13 @@
 #include <wrl/client.h>
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <future>
 #include <memory>
 #include <optional>
+#include <random>
 #include <thread>
 #include <utility>
 
@@ -17,6 +19,7 @@
 #include "customs.h"
 #include "deposits.h"
 #include "imgui.h"
+#include "map_setup.h"
 #include "preview_coordinates.h"
 #include "terrain_panel.h"
 #include "tesmio_api.h"
@@ -30,14 +33,9 @@ using map_generator::DepositSetup;
 using map_generator::DepositPlan;
 using map_generator::CustomsSetup;
 using map_generator::CustomsPlan;
+using map_generator::MapSettings;
+using map_generator::SetupError;
 using Microsoft::WRL::ComPtr;
-
-struct MapSettings {
-    TerrainSetup setup;
-    DepositSetup deposits;
-    CustomsSetup customs;
-    bool operator==(const MapSettings&) const = default;
-};
 
 struct Request {
     MapSettings settings;
@@ -74,6 +72,8 @@ std::optional<Request> queued;
 bool discard = false;
 bool generating = false;
 const char* error = nullptr;
+const char* sharingMessage = nullptr;
+bool sharingError = false;
 
 void StartWork(Request request)
 {
@@ -149,6 +149,144 @@ void Run(Request request)
         StartWork(request);
     } catch (const std::exception&) {
         error = "Map preparation could not start. Try again.";
+    }
+}
+
+bool WriteClipboard(std::string_view text)
+{
+    const auto owner = static_cast<HWND>(ImGui::GetMainViewport()->PlatformHandleRaw);
+    if (!owner) return false;
+    const auto memory = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t));
+    if (!memory) return false;
+    auto* buffer = static_cast<wchar_t*>(GlobalLock(memory));
+    if (!buffer) {
+        GlobalFree(memory);
+        return false;
+    }
+    // Seed text and setup codes from this generator contain only ASCII characters.
+    *std::copy(text.begin(), text.end(), buffer) = L'\0';
+    GlobalUnlock(memory);
+    bool copied = false;
+    if (OpenClipboard(owner)) {
+        copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, memory);
+        CloseClipboard();
+    }
+    if (!copied) GlobalFree(memory);
+    return copied;
+}
+
+void SetSharingMessage(const char* message, bool failed = false)
+{
+    sharingMessage = message;
+    sharingError = failed;
+}
+
+const char* SetupErrorText(SetupError status)
+{
+    switch (status) {
+    case SetupError::Format: return "This is not a COMRADE setup code.";
+    case SetupError::FormatVersion: return "This setup format version is not supported.";
+    case SetupError::GeneratorVersion: return "This generator version is not supported.";
+    case SetupError::MapData: return "This map data version is not supported.";
+    case SetupError::Biome: return "This biome is not available.";
+    case SetupError::Seed: return "The setup contains an invalid seed.";
+    case SetupError::Settings: return "A setup value is out of range.";
+    default: return "The setup code is invalid or incomplete.";
+    }
+}
+
+void ApplySharedSettings(const MapSettings& value)
+{
+    settings = value.setup;
+    depositSettings = value.deposits;
+    customsSettings = value.customs;
+    const auto end = std::to_chars(seedText, seedText + sizeof(seedText) - 1, settings.seed).ptr;
+    *end = '\0';
+    Run({value, false, false});
+}
+
+enum class SharingAction { NewSeed, CopySeed, PasteSeed, CopySetup, PasteSetup };
+
+void Share(SharingAction action)
+{
+    auto terrain = settings;
+    const bool validSeed = map_generator::ParseSeed(seedText, terrain.seed);
+    MapSettings value{terrain, depositSettings, customsSettings};
+    switch (action) {
+    case SharingAction::NewSeed: {
+        std::random_device random;
+        const auto high = static_cast<std::uint64_t>(random());
+        auto seed = (high << 32) | random();
+        if (validSeed && seed == terrain.seed) ++seed;
+        value.setup.seed = seed;
+        ApplySharedSettings(value);
+        SetSharingMessage("New seed selected.");
+        break;
+    }
+    case SharingAction::CopySeed:
+    case SharingAction::CopySetup: {
+        const bool setup = action == SharingAction::CopySetup;
+        if (!validSeed) {
+            SetSharingMessage("Enter a valid seed first.", true);
+        } else if (setup && !map_generator::IsValid(value)) {
+            SetSharingMessage("Check the map settings.", true);
+        } else if (WriteClipboard(setup ? map_generator::EncodeSetup(value) : std::to_string(terrain.seed))) {
+            SetSharingMessage(setup ? "Setup copied." : "Seed copied.");
+        } else {
+            SetSharingMessage("Cannot write to the clipboard.", true);
+        }
+        break;
+    }
+    case SharingAction::PasteSeed:
+    case SharingAction::PasteSetup: {
+        const char* text = ImGui::GetClipboardText();
+        if (!text || !*text) {
+            SetSharingMessage("The clipboard has no text.", true);
+            break;
+        }
+        if (action == SharingAction::PasteSeed) {
+            if (!map_generator::ParseSharedSeed(text, value.setup.seed)) {
+                SetSharingMessage("Paste a decimal seed from 0 to 18446744073709551615.", true);
+                break;
+            }
+            ApplySharedSettings(value);
+            SetSharingMessage("Seed applied.");
+        } else {
+            const auto status = map_generator::DecodeSetup(text, value);
+            if (status != SetupError::None) {
+                SetSharingMessage(SetupErrorText(status), true);
+            } else if (value.customs.enabled && !test_map_handoff::CustomsAvailable()) {
+                SetSharingMessage("Customs controls are unavailable on this build.", true);
+            } else {
+                ApplySharedSettings(value);
+                SetSharingMessage("Setup applied.");
+            }
+        }
+        break;
+    }
+    }
+}
+
+void DrawSharingControls()
+{
+    try {
+        if (ImGui::Button("New seed")) Share(SharingAction::NewSeed);
+        ImGui::SameLine();
+        if (ImGui::Button("Copy seed")) Share(SharingAction::CopySeed);
+        ImGui::SameLine();
+        if (ImGui::Button("Paste seed")) Share(SharingAction::PasteSeed);
+        if (ImGui::Button("Copy setup")) Share(SharingAction::CopySetup);
+        ImGui::SameLine();
+        if (ImGui::Button("Paste setup")) Share(SharingAction::PasteSetup);
+    } catch (const std::exception&) {
+        SetSharingMessage("The operation failed. Try again.", true);
+    }
+    if (sharingMessage) {
+        const auto wrap = ImGui::GetCursorPosX() + 340.0f;
+        ImGui::PushTextWrapPos(wrap);
+        if (sharingError) ImGui::TextColored({1.0f, 0.72f, 0.50f, 1.0f}, "%s", sharingMessage);
+        else ImGui::TextUnformatted(sharingMessage);
+        ImGui::PopTextWrapPos();
     }
 }
 
@@ -391,7 +529,10 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     ImGui::Spacing();
     ImGui::BeginDisabled(generating || test_map_handoff::Armed());
     ImGui::PushItemWidth(150.0f);
-    ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal);
+    if (ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) {
+        sharingMessage = nullptr;
+    }
+    DrawSharingControls();
     constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
     ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
     ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
@@ -432,9 +573,9 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     ImGui::EndDisabled();
 
     auto setup = settings;
-    const bool valid = map_generator::ParseSeed(seedText, setup.seed) && map_generator::IsValid(setup) &&
-                       map_generator::IsValid(depositSettings);
+    const bool validSeed = map_generator::ParseSeed(seedText, setup.seed);
     const MapSettings current{setup, depositSettings, customsSettings};
+    const bool valid = validSeed && map_generator::IsValid(current);
     const bool needsApproval = valid && preview && current == previewSettings && previewCustoms.NeedsApproval();
     const bool shortage = needsApproval && previewCustoms.Shortage();
     const bool needsEmptyMap = customsSettings.enabled && !test_map_handoff::EmptyMapSelected();
@@ -481,5 +622,6 @@ void Close()
     discard = pending.valid();
     generating = false;
     error = nullptr;
+    sharingMessage = nullptr;
 }
 }

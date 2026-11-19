@@ -551,3 +551,18 @@ The panel keeps one active request and the newest waiting request. A newer reque
 | Preview and generated map | Pass in 0.6.0 | Seed 1 gave 22.0% water, 30.0% coast, five hill regions, and six planned land customs houses. The generation log gave the same terrain measurements. The ore and gravel write checks passed. The game placed six land houses and six power connections and completed startup. |
 
 The in-game log is `build/tesmio-preview-layers/step7-0.6.0-preview-game-check.log`.
+
+## Step 8. Clipboard sharing
+
+Advanced Map Generator 0.7.0. **Copy seed** writes unsigned decimal text. **Paste seed** changes the seed only. **New seed**, **Paste seed**, and **Paste setup** request a new preview.
+
+**Copy setup** writes one line of JSON. The code contains the format `comrade-map`, format version 1, generator version 1, map data `wrsr-1.1.1.13-default-20km`, biome `default`, and the seed as a decimal string. Generator version 1 identifies the terrain, deposit, and customs algorithms. The code contains the terrain controls and the settings for all deposits and both customs factions. It keeps the settings of disabled controls. Game settings and display layers are outside the code.
+
+**Paste setup** checks the entire code before it applies the settings. The panel gives different messages for invalid text, an invalid seed, values outside their limits, incompatible versions, and an unavailable biome.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-clipboard-sharing/plugins` matches the build. SHA-256 `233279fe10c37efcdba11cb50e9687a13a1764cadda909c99a7afb34f03e7e86`. |
+| Seed and setup round trip | Pass | `build/check_sharing.cmd` restored the full setup with the maximum 64-bit seed and fractional control values. It gave identical terrain elevations, deposit sites, and customs sites. PowerShell accepted the exported JSON. |
+| Validation and preview request | Pass | The local check covered invalid seeds, missing or duplicate fields, values outside their limits, incompatible versions, and an unavailable biome. Failed pastes kept the current settings. A successful seed paste kept all other values. A successful seed or setup paste requested a preview. `build/check_preview.cmd` also passed. |
+| Game clipboard and restart | Pending | Check the clipboard buttons and messages in the game. Copy a setup, restart the game, paste the code, and compare the new preview and map with the original. |
