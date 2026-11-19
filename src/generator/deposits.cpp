@@ -105,7 +105,7 @@ auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope)
             const float b = terrain.elevation[i + 1];
             const float c = terrain.elevation[i + size];
             const float d = terrain.elevation[i + size + 1];
-            bool unsuitable = std::min({a, b, c, d}) < 2.0f;
+            bool unsuitable = std::min({a, b, c, d}) < terrain.minimumDepositElevation;
             if (checkSlope && !unsuitable) {
                 const float dx = std::max(std::abs(b - a), std::abs(d - c));
                 const float dy = std::max(std::abs(c - a), std::abs(d - b));

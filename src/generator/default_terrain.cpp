@@ -288,7 +288,7 @@ Point RiverEndpoint(int side, int offset)
     }
 }
 
-std::vector<RiverPath> MakeRiverPaths(std::uint64_t seed, int count)
+std::vector<RiverPath> MakeRiverPaths(std::uint64_t seed, int count, bool oppositeBanks = false)
 {
     std::vector<RiverPath> rivers;
     for (int i = 0; i < count; ++i) {
@@ -296,7 +296,7 @@ std::vector<RiverPath> MakeRiverPaths(std::uint64_t seed, int count)
         float bestScore = -1.0f;
         for (int attempt = 0; attempt < 8; ++attempt) {
             const int side = static_cast<int>(Next(seed) % 4);
-            const int endSide = (side + 1 + static_cast<int>(Next(seed) % 3)) % 4;
+            const int endSide = (side + (oppositeBanks ? 2 : 1 + static_cast<int>(Next(seed) % 3))) % 4;
             const auto a = RiverEndpoint(side, 20 + static_cast<int>(Next(seed) % 165));
             const auto b = RiverEndpoint(endSide, 20 + static_cast<int>(Next(seed) % 165));
             const float dx = static_cast<float>(b.x - a.x), dy = static_cast<float>(b.y - a.y);
@@ -341,10 +341,9 @@ float RiverDistance(const RiverPath& river, int u, int v)
     return std::abs(perpendicular - curve);
 }
 
-std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& layout)
+std::vector<bool> PlaceRiverChannels(std::uint64_t seed, int count, bool oppositeBanks = false)
 {
-    const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
-    const auto paths = MakeRiverPaths(seed ^ 0x892c34ULL, setup.shape.rivers);
+    const auto paths = MakeRiverPaths(seed ^ 0x892c34ULL, count, oppositeBanks);
     std::vector<bool> wet(size * size);
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) {
@@ -358,6 +357,13 @@ std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& 
             }
         }
     }
+    return wet;
+}
+
+std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& layout)
+{
+    const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
+    auto wet = PlaceRiverChannels(seed, setup.shape.rivers);
     const bool joinLakes = setup.generatorVersion >= roundedCornersVersion;
     const auto toRiver = joinLakes ? std::vector<float>{} : DistanceTo(wet, true);
     struct LakeCell { float rank; int index; };
@@ -1812,16 +1818,71 @@ float MonotoneCubic(float a, float b, float c, float d, float t)
     return std::clamp(smoothed, std::min(b, c), std::max(b, c));
 }
 
-std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& river)
+std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
 {
+    river = PlaceRiverChannels(Mix(setup.seed ^ 0xfe7c969dULL), setup.relief.mesaRivers, true);
+    ExtendBorder(river);
+    const auto toRiver = DistanceTo(river, true);
+    struct Site { Point centre; float clearance; float preference; };
+    std::vector<Site> sites;
+    auto seed = Mix(setup.seed ^ 0x73418ebbULL);
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    for (int y = first + 8; y <= last - 8; y += 3) {
+        for (int x = first + 8; x <= last - 8; x += 3) {
+            const float borderClearance = static_cast<float>(std::min({x - first, last - x, y - first, last - y}));
+            sites.push_back({{x, y}, std::min(borderClearance - 2.0f, 0.92f * toRiver[Index(x, y)] - 10.0f),
+                             draw()});
+        }
+    }
+    const float radiusLimit = std::min(27.0f, 66.0f / std::sqrt(static_cast<float>(setup.relief.plateaus)));
+    std::vector<float> relief(size * size);
+    const auto detailSeed = Next(seed);
+    for (int i = 0; i < setup.relief.plateaus; ++i) {
+        const float targetRadius = radiusLimit * std::lerp(0.76f, 1.0f, draw());
+        const auto score = [&](const Site& site) {
+            return site.clearance >= 6.0f ? std::min(targetRadius, site.clearance) + 5.0f * site.preference : -1.0f;
+        };
+        const auto best = std::ranges::max_element(sites, {}, score);
+        const float radius = std::min(targetRadius, best->clearance);
+        if (radius < 6.0f) break;
+
+        const auto [cx, cy] = best->centre;
+        const float rise = setup.relief.plateauHeight * (i == 0 ? 1.0f : std::lerp(0.65f, 0.95f, draw()));
+        const int extent = static_cast<int>(std::ceil(radius));
+        for (int y = cy - extent; y <= cy + extent; ++y) {
+            for (int x = cx - extent; x <= cx + extent; ++x) {
+                const float distance = std::hypot(static_cast<float>(x - cx), 1.17f * (y - cy));
+                const float edge = distance / radius + 0.16f * Noise(detailSeed, x, y, 12);
+                auto& elevation = relief[Index(x, y)];
+                elevation = std::max(elevation, rise * Smooth((1.0f - edge) / 0.42f));
+            }
+        }
+        for (auto& site : sites) {
+            const float gap = std::hypot(static_cast<float>(site.centre.x - cx), static_cast<float>(site.centre.y - cy));
+            site.clearance = std::min(site.clearance, gap - radius - 4.0f);
+        }
+        ++layout.plateauCount;
+    }
+    return relief;
+}
+
+std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
+{
+    const bool adjustable = setup.generatorVersion >= reliefControlsVersion;
+    if (adjustable && setup.landscape == Landscape::MesaCountry) return ShapeMesaCountry(setup, river, layout);
+    const bool spine = adjustable && setup.landscape == Landscape::MountainSpine;
+    const bool basin = adjustable && setup.landscape == Landscape::HighBasin;
+    const auto& ridge = spine ? setup.relief.spine : setup.relief.basin;
     auto seed = Mix(setup.seed ^ 0x410d05ee5dddaae7ULL);
     const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
     const float phase = 2.0f * std::numbers::pi_v<float> * draw();
-    const float sine = std::sin(phase);
-    const float cosine = std::cos(phase);
+    const float rotation = (spine || basin) && ridge.angle != RidgeSettings::autoAngle ? ridge.angle / degrees : phase;
+    const float sine = std::sin(rotation);
+    const float cosine = std::cos(rotation);
     const float offset = std::lerp(-0.12f, 0.12f, draw());
     const float crossOffset = std::lerp(-0.12f, 0.12f, draw());
-    const float aspect = std::lerp(0.81f, 1.0f, draw());
+    const float ellipticity = draw();
+    const float aspect = basin ? std::lerp(0.66f, 0.78f, ellipticity) : std::lerp(0.81f, 1.0f, ellipticity);
 
     struct Mesa { float x, y, radius, rise; };
     std::vector<Mesa> mesas;
@@ -1841,6 +1902,9 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
     if (rift && setup.shape.riftRiver) river.resize(size * size);
     constexpr float half = edgeSpan * 0.5f;
     constexpr float centre = (first + last) * 0.5f;
+    const float halfWidth = ridge.widthKm * 500.0f / (half * metresPerCell);
+    const float valleyWall = adjustable ? 1.5f * setup.relief.valleyHeight /
+        (std::tan(setup.relief.valleySlope / degrees) * half * metresPerCell) : 0.25f;
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
             const float px = (x - centre) / half;
@@ -1852,10 +1916,12 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
             float rise = 0.0f;
             switch (setup.landscape) {
             case Landscape::MountainSpine: {
-                const float axis = offset + 0.16f * std::sin(2.8f * along + phase) + 0.05f * std::sin(7.0f * along);
-                const float distance = std::abs(across - axis + 0.09f * broad);
-                const float base = Smooth(1.0f - distance / (0.36f + 0.12f * broad));
-                const float crest = Smooth(1.0f - distance / 0.17f);
+                const float wiggle = spine ? std::min(1.0f, halfWidth / 0.36f) : 1.0f;
+                const float axis = offset + 0.16f * std::sin(2.8f * along + phase) * wiggle +
+                                   0.05f * std::sin(7.0f * along) * wiggle;
+                const float distance = std::abs(across - axis + 0.09f * broad * wiggle);
+                const float base = Smooth(1.0f - distance / (spine ? halfWidth * (1.0f + 0.25f * broad) : 0.36f + 0.12f * broad));
+                const float crest = Smooth(1.0f - distance / (spine ? halfWidth * 0.47f : 0.17f));
                 rise = 155.0f * base + crest * (150.0f + 52.0f * std::sin(12.0f * along + phase) + 35.0f * fine);
                 break;
             }
@@ -1866,7 +1932,10 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
                 const float angle = std::atan2(dy, dx);
                 const float radius = std::hypot(dx, dy) + 0.05f * std::sin(3.0f * angle + phase) + 0.08f * broad;
                 if (setup.landscape == Landscape::HighBasin) {
-                    const float rim = Smooth((radius - 0.40f) / 0.33f) * Smooth((1.19f - radius) / 0.37f);
+                    const float rim = basin
+                        ? Smooth((radius - (0.77f - halfWidth)) / halfWidth) *
+                          Smooth(((0.77f + halfWidth) - radius) / halfWidth)
+                        : Smooth((radius - 0.40f) / 0.33f) * Smooth((1.19f - radius) / 0.37f);
                     rise = rim * (205.0f + 45.0f * std::sin(4.0f * angle + phase) + 50.0f * fine);
                 } else {
                     const float wall = Smooth((radius - 0.31f) / 0.17f) * Smooth((0.94f - radius) / 0.45f);
@@ -1890,12 +1959,18 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
                                          0.055f * std::sin(5.5f * length - phase);
                 const float distance = v / half - 1.0f - centreline;
                 const float floorEdge = 0.18f + 0.055f * std::sin(3.3f * length + (distance < 0.0f ? phase : -phase));
-                const float wall = Smooth((std::abs(distance) - floorEdge + 0.07f * broad) / 0.25f);
+                const float wall = Smooth((std::abs(distance) - floorEdge + 0.07f * broad) / valleyWall);
                 const float blockRise = distance < 0.0f ? 220.0f : 260.0f;
-                rise = wall * (blockRise + 75.0f * broad + 20.0f * fine);
+                if (adjustable) {
+                    const float height = (distance < 0.0f ? 0.80f : 0.88f) +
+                        0.15f * std::sin(4.7f * length + phase) + 0.12f * broad + 0.04f * fine;
+                    rise = wall * setup.relief.valleyHeight * std::min(height, 1.0f);
+                } else {
+                    rise = wall * (blockRise + 75.0f * broad + 20.0f * fine);
+                }
                 if (!river.empty()) {
-                    const float halfWidth = 0.024f + 0.006f * std::sin(7.0f * length + phase);
-                    river[Index(x, y)] = std::abs(distance) <= halfWidth;
+                    const float riverHalfWidth = 0.024f + 0.006f * std::sin(7.0f * length + phase);
+                    river[Index(x, y)] = std::abs(distance) <= riverHalfWidth;
                 }
                 break;
             }
@@ -1903,6 +1978,15 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
             }
             relief[Index(x, y)] = rise;
         }
+    }
+    if (spine || basin) {
+        float peak = 0.0f;
+        for (int y = first; y <= last; ++y) {
+            for (int x = first; x <= last; ++x) peak = std::max(peak, relief[Index(x, y)]);
+        }
+        const float factor = ridge.height / peak;
+        for (auto& height : relief) height = std::min(height * factor, static_cast<float>(ridge.height));
+        if (ridge.raisedDepositsOnly) layout.minimumDepositElevation = flatLandHeight + 0.20f * ridge.height;
     }
     return relief;
 }
@@ -1923,6 +2007,12 @@ bool IsValid(const TerrainSetup& setup)
     const auto& beach = setup.beach;
     const auto& islands = setup.islands;
     const auto& shape = setup.shape;
+    const auto& relief = setup.relief;
+    const auto validHeight = [](int height) { return height >= ReliefSettings::minHeight && height <= ReliefSettings::maxHeight; };
+    const auto validRidge = [&](const RidgeSettings& ridge, float minWidth, float maxWidth) {
+        return validHeight(ridge.height) && ridge.widthKm >= minWidth && ridge.widthKm <= maxWidth &&
+               ridge.angle >= RidgeSettings::autoAngle && ridge.angle <= RidgeSettings::maxAngle;
+    };
     const auto waterRange = WaterLimits(setup);
     return setup.waterPercent >= waterRange.minimum && setup.waterPercent <= waterRange.maximum &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
@@ -1936,6 +2026,13 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= 5 || setup.landscape == Landscape::Classic) &&
            (setup.generatorVersion >= reliefLandformsVersion ||
             (!UsesLandformRelief(setup.landscape) && !shape.riftRiver)) &&
+           (setup.generatorVersion >= reliefControlsVersion || relief == ReliefSettings{}) &&
+           validRidge(relief.spine, ReliefSettings::minSpineWidth, ReliefSettings::maxSpineWidth) &&
+           validRidge(relief.basin, ReliefSettings::minBasinWidth, ReliefSettings::maxBasinWidth) &&
+           validHeight(relief.plateauHeight) && validHeight(relief.valleyHeight) &&
+           relief.plateaus >= 1 && relief.plateaus <= ReliefSettings::maxPlateaus &&
+           relief.mesaRivers >= 1 && relief.mesaRivers <= ReliefSettings::maxMesaRivers &&
+           relief.valleySlope >= ReliefSettings::minValleySlope && relief.valleySlope <= ReliefSettings::maxValleySlope &&
            beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&
            beach.maxAngle <= BeachSettings::maxAllowedAngle &&
@@ -1963,7 +2060,7 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     std::vector<bool> wet;
     const bool reliefLandform = UsesLandformRelief(setup.landscape);
     if (reliefLandform) {
-        layout.elevation = ShapeLandform(setup, wet);
+        layout.elevation = ShapeLandform(setup, wet, layout);
         if (wet.empty()) {
             for (auto& height : layout.elevation) height += flatLandHeight;
             return layout;

@@ -29,6 +29,9 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Delta arms | Number of river arms, from 1 to 6. The river starts at the land edge and flows to the open sea. |
 | River count | Number of rivers, from 1 to 8. The map seed controls the direction and curve of each river. Rivers can cross. |
 | River on valley floor | In **Rift valley**, add one river along the valley floor. The checkbox starts off. The beach slope controls set the bank angle. |
+| Spine and rim controls | Set the height above the plain, width, and direction of the long axis. **Auto** selects the direction from the seed. Use **Deposits on the spine only** or **Deposits on the rim only** to keep full patches on raised ground. |
+| Mesa country controls | Set 1 to 3 rivers, 1 to 12 plateaus, and the maximum plateau height above the plain. The seed sets the heights of the other plateaus below that maximum. |
+| Rift valley controls | Set the nominal slope of the valley walls and their maximum height above the floor. A lower angle gives a more gradual slope. The wall height varies along the valley. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |

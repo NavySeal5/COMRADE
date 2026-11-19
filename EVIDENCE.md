@@ -1172,3 +1172,16 @@ Generator 21 smooths the distance to the shoreline before it applies the beach s
 | Diagonal riverbank | Pass in local checks | In the full-resolution heightmap, RMS distance from a straight contour fell from 17.19 m to 5.57 m at the waterline and from 12.17 m to 5.62 m at 16 m elevation. |
 | Layout and preview | Pass in local checks | All 44 wet layouts kept the same planned land and water cells. Full-resolution water coverage changed by at most 0.233 percentage points. Fixed and varied beach slopes were included. The preview checks passed. |
 | In-game topography | Pending | Generate **River delta** with seed `59`, enable **Topography**, and inspect a diagonal bank and the beach near the river mouth. |
+
+### Landform controls in 0.20.0
+
+Generator 22 adds height, width, and direction controls for the spine and basin rim. The deposit checkboxes keep the full patch on raised ground. Mesa country has one to three rivers and one to twelve plateaus with seed-based heights. Rift valley has a slope control and a maximum wall height. Setup format 13 stores these settings.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `ad445ca67875bb157f8ea318967d4789a3f61f173ee369ab65c69dabdcbb4058` matches the DLL in `build/tesmio-relief-controls/plugins`. |
+| Spine, rim, and deposits | Pass in local checks | The height, width, and direction controls changed the terrain. All 150 checked patches stayed inside the raised area when the restriction was on. |
+| Mesa layouts | Pass in local checks | 432 layouts across 48 seeds had the requested plateau count and two mouths per river. There were different plateau heights when two or more plateaus were present. The highest plateau met the selected height. |
+| Rift valley and setup sharing | Pass in local checks | The wall profile responded to slope and height. The river kept its route. Format 13 restored the settings. All 18 tested generator 21 elevation grids matched the previous build. |
+| Preview controls | Pass in local checks | The new controls appeared for their landscapes. Changes to the deposit checkbox, plateau count, and river count refreshed the preview. |
+| In-game generation | Pending | Use seed `59` for all four presets. Check the long-axis direction and deposit overlays, then generate Mesa country with three rivers and six plateaus. Check the river and wall slope in Rift valley. |

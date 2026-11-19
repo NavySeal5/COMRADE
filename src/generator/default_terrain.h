@@ -19,7 +19,8 @@ inline constexpr int isthmusCoastVersion = 18;
 inline constexpr int reliefLandformsVersion = 19;
 inline constexpr int fjordWaterMinimumVersion = 20;
 inline constexpr int smoothShoreVersion = 21;
-inline constexpr int latestGeneratorVersion = smoothShoreVersion;
+inline constexpr int reliefControlsVersion = 22;
+inline constexpr int latestGeneratorVersion = reliefControlsVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -96,6 +97,39 @@ struct LandscapeShapeSettings {
     bool operator==(const LandscapeShapeSettings&) const = default;
 };
 
+struct RidgeSettings {
+    static constexpr int autoAngle = -1;
+    static constexpr int maxAngle = 179;
+    int height = 350;
+    float widthKm = 5.75f;
+    int angle = autoAngle;
+    bool raisedDepositsOnly = false;
+
+    bool operator==(const RidgeSettings&) const = default;
+};
+
+struct ReliefSettings {
+    static constexpr int minHeight = 40;
+    static constexpr int maxHeight = 440;
+    static constexpr int maxPlateaus = 12;
+    static constexpr int maxMesaRivers = 3;
+    static constexpr int minValleySlope = 5;
+    static constexpr int maxValleySlope = 45;
+    static constexpr float minSpineWidth = 2.0f;
+    static constexpr float maxSpineWidth = 10.0f;
+    static constexpr float minBasinWidth = 0.8f;
+    static constexpr float maxBasinWidth = 5.5f;
+    RidgeSettings spine{};
+    RidgeSettings basin{245, 5.0f};
+    int plateaus = 6;
+    int plateauHeight = 290;
+    int mesaRivers = 1;
+    int valleyHeight = 290;
+    int valleySlope = 12;
+
+    bool operator==(const ReliefSettings&) const = default;
+};
+
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
     std::uint64_t seed = 1;
@@ -109,6 +143,7 @@ struct TerrainSetup {
     BeachSettings beach{};
     IslandSettings islands{};
     LandscapeShapeSettings shape{};
+    ReliefSettings relief{};
 
     bool operator==(const TerrainSetup&) const = default;
 };
@@ -151,6 +186,8 @@ struct TerrainLayout {
     float maxHillSlope = 0;
     float maxHillRise = 0;
     bool smoothShore = false;
+    float minimumDepositElevation = 2.0f;
+    int plateauCount = 0;
 };
 
 bool ParseSeed(std::string_view text, std::uint64_t& value);

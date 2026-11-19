@@ -793,8 +793,10 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     const bool connectionsMissed = shapedBorder && setup.landscape == Landscape::Archipelago &&
         layout.connectedIslandCount != setup.islands.borderConnections;
     const bool islandsOmitted = layout.undersizedIslandCount > 0;
+    const bool plateausMissed = setup.landscape == Landscape::MesaCountry &&
+        setup.generatorVersion >= map_generator::reliefControlsVersion && layout.plateauCount < setup.relief.plateaus;
     if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !islandsOmitted && !connectionsMissed &&
-        !customs.NeedsApproval()) return;
+        !plateausMissed && !customs.NeedsApproval()) return;
 
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::Dummy({24.0f, 24.0f});
@@ -829,6 +831,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     }
     if (islandsOmitted) {
         ImGui::Text("Islands below %.1f km2 omitted: %d", setup.islands.minimumAreaKm2, layout.undersizedIslandCount);
+    }
+    if (plateausMissed) {
+        ImGui::Text("Plateaus, requested %d, preview %d", setup.relief.plateaus, layout.plateauCount);
     }
     if (customs.Shortage()) {
         ImGui::TextUnformatted("Some customs houses do not fit.");
@@ -911,8 +916,12 @@ void DrawLandscapeShapeSettings()
 {
     using map_generator::Landscape;
     using map_generator::LandscapeShapeSettings;
+    using map_generator::ReliefSettings;
+    using map_generator::RidgeSettings;
     if (settings.generatorVersion < map_generator::landscapeShapeControlsVersion) return;
     auto& shape = settings.shape;
+    auto& relief = settings.relief;
+    const bool adjustable = settings.generatorVersion >= map_generator::reliefControlsVersion;
     switch (settings.landscape) {
     case Landscape::Atoll:
         ImGui::SliderInt("Atoll land bridges", &shape.atollBridges, 0, LandscapeShapeSettings::maxAtollBridges, "%d", clamp);
@@ -923,8 +932,36 @@ void DrawLandscapeShapeSettings()
     case Landscape::Rivers:
         ImGui::SliderInt("River count", &shape.rivers, 1, LandscapeShapeSettings::maxRivers, "%d", clamp);
         break;
+    case Landscape::MountainSpine:
+    case Landscape::HighBasin: {
+        if (!adjustable) break;
+        const bool spine = settings.landscape == Landscape::MountainSpine;
+        auto& ridge = spine ? relief.spine : relief.basin;
+        ImGui::SliderInt(spine ? "Spine height (m)" : "Rim height (m)", &ridge.height,
+                         ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
+        ImGui::SliderFloat(spine ? "Spine width (km)" : "Rim width (km)", &ridge.widthKm,
+                           spine ? ReliefSettings::minSpineWidth : ReliefSettings::minBasinWidth,
+                           spine ? ReliefSettings::maxSpineWidth : ReliefSettings::maxBasinWidth, "%.2f", clamp);
+        ImGui::SliderInt(spine ? "Spine angle (deg)" : "Basin angle (deg)", &ridge.angle,
+                         RidgeSettings::autoAngle, RidgeSettings::maxAngle, ridge.angle == RidgeSettings::autoAngle ? "Auto" : "%d", clamp);
+        ImGui::SetItemTooltip("Direction of the long axis. At 0 degrees, the axis runs from west to east.");
+        ImGui::Checkbox(spine ? "Deposits on the spine only" : "Deposits on the rim only", &ridge.raisedDepositsOnly);
+        break;
+    }
+    case Landscape::MesaCountry:
+        if (!adjustable) break;
+        ImGui::SliderInt("River count", &relief.mesaRivers, 1, ReliefSettings::maxMesaRivers, "%d", clamp);
+        ImGui::SliderInt("Plateau count", &relief.plateaus, 1, ReliefSettings::maxPlateaus, "%d", clamp);
+        ImGui::SliderInt("Max plateau height (m)", &relief.plateauHeight, ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
+        break;
     case Landscape::RiftValley:
         ImGui::Checkbox("River on valley floor", &shape.riftRiver);
+        if (adjustable) {
+            ImGui::SliderInt("Valley wall slope (deg)", &relief.valleySlope, ReliefSettings::minValleySlope,
+                             ReliefSettings::maxValleySlope, "%d", clamp);
+            ImGui::SliderInt("Max valley wall height (m)", &relief.valleyHeight, ReliefSettings::minHeight,
+                             ReliefSettings::maxHeight, "%d", clamp);
+        }
         break;
     default: break;
     }
@@ -981,7 +1018,9 @@ void DrawTerrainSettings()
         }
     }
     DrawLandscapeShapeSettings();
-    if (reliefLandform && !(settings.landscape == Landscape::RiftValley && settings.shape.riftRiver)) return;
+    const bool hasLandformRiver = (settings.landscape == Landscape::RiftValley && settings.shape.riftRiver) ||
+        (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion);
+    if (reliefLandform && !hasLandformRiver) return;
     using map_generator::BeachSettings;
     auto& beach = settings.beach;
     int beachMode = beach.varied ? 1 : 0;
