@@ -1088,3 +1088,13 @@ Generator 16 sets a water coverage range for each landscape. The Rivers range ap
 | Landscape limits | Pass in local checks | Reviewed terrain previews from the range sweep. For each preset, tested the minimum, default, and maximum with 32 seeds. All 960 layouts met their water or lake targets and matched generator 15 at the same settings. Checks also verified the protected forms of the two mainlands, Archipelago, Atoll, Peninsula, and Isthmus. |
 | Preview and setup sharing | Pass in local checks | Both checks passed. Generator 16 rejected out-of-range values, and a generator 15 code kept its saved 90% Classic water value. |
 | In-game slider limits | Pending | Select Archipelago, Fjord, Isthmus, and Rivers. Check the limits with the water slider and its tooltip. |
+
+### Lake name and new setup defaults in 0.18.3
+
+The landscape list shows **Lake** for the former Classic preset. New sessions start with **Rivers** and a fixed beach angle of 13 degrees. Setup codes keep the original Lake identifier and the saved beach angles.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `9ab8a1da8c1f624eebb2a8f867efe3ba73f8cdc9c9f4277b1e3c002ea2420b0f` matches the DLL in `build/tesmio-lake-rivers-defaults/plugins`. |
+| First open and setup sharing | Pass in local checks | The preview check verified Rivers and 13 degrees on first open and verified the Lake name. The sharing check verified existing codes and retained the 5 degree fallback for codes from before beach settings were stored. |
+| In-game defaults | Pending | Start a fresh game session. Open the panel and check Rivers, the fixed beach angle, and the Lake name in the landscape list. |

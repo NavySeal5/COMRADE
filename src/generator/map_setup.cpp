@@ -207,6 +207,7 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
         !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
         !Field(fields, "hillSlope", terrain.hillSlope)) return false;
+    if (version < 6) terrain.beach.fixedAngle = 5.0f;
     if (version < 5) return true;
 
     std::string id;

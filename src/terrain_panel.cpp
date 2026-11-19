@@ -57,7 +57,13 @@ struct Work {
     bool full = false;
 };
 
-TerrainSetup settings;
+constexpr auto defaultLandscape = map_generator::Landscape::Rivers;
+constexpr const auto& defaultPreset = map_generator::landscapePresets[static_cast<std::size_t>(defaultLandscape)];
+TerrainSetup settings{
+    .waterPercent = defaultPreset.waterPercent,
+    .coastPercent = defaultPreset.coastPercent,
+    .landscape = defaultLandscape,
+};
 DepositSetup depositSettings;
 CustomsSetup customsSettings;
 Biome biomeSettings = Biome::Default;

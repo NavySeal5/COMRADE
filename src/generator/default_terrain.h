@@ -32,7 +32,7 @@ struct LandscapePreset {
 };
 
 inline constexpr std::array landscapePresets{
-    LandscapePreset{"classic", "Classic", 18, 0, {0, 65}},
+    LandscapePreset{"classic", "Lake", 18, 0, {0, 65}},
     LandscapePreset{"mainland", "Mainland", 25, 25, {20, 88}},
     LandscapePreset{"split-mainland", "Split mainland", 40, 25, {19, 80}},
     LandscapePreset{"archipelago", "Archipelago", 65, 75, {57, 90}},
@@ -48,7 +48,7 @@ struct BeachSettings {
     static constexpr float minAllowedAngle = 5.0f;
     static constexpr float maxAllowedAngle = 45.0f;
     bool varied = false;
-    float fixedAngle = minAllowedAngle;
+    float fixedAngle = 13.0f;
     float minAngle = minAllowedAngle;
     float maxAngle = 37.0f;
 

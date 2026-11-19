@@ -19,16 +19,16 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 
 | Setting | Meaning |
 | --- | --- |
-| Landscape | General shape of the playable land. **Classic** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. The sliders can then change both values. |
+| Landscape | General shape of the playable land. Start with **Rivers**. **Lake** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. |
 | Island count | Target of 1 to 32 islands in **Archipelago**. **Auto** uses the seed to select the count. The warning icon shows the requested and actual count when they differ. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. Each landscape has its own limits. In **Rivers**, this sets the percentage of the playable area covered by inland lakes. The map seed and river count control the rivers. |
-| Coastal border (%) | Percentage of the playable perimeter that touches ocean water. Classic and earlier generator versions use a slider. The current generator uses the border shape of the selected preset. The water coverage tooltip shows both measurements. |
+| Coastal border (%) | Percentage of the playable perimeter that touches ocean water. **Lake** and earlier generator versions use a slider. The current generator uses the border shape of the selected preset. The water coverage tooltip shows both measurements. |
 | Islands with land access | Target number of Archipelago islands with a land approach to the playable border. Each selected island gets one approach. The other islands stay offshore. Select zero for an offshore map. |
 | Atoll land bridges | Number of land bridges from the ring to the playable border, from 0 to 4. |
 | Delta arms | Number of river arms, from 1 to 6. The river starts at the land edge and flows to the open sea. |
 | River count | Number of rivers, from 1 to 8. The map seed controls the direction and curve of each river. Rivers can cross. |
-| Beach slope | **Fixed** uses one angle above and below the waterline. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
+| Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
 | Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
