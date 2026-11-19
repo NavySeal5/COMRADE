@@ -375,7 +375,7 @@ std::string EncodeSetup(const MapSettings& settings)
     });
 }
 
-SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* areaReduced)
+SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* limitsAdjusted)
 {
     Members root;
     if (text.size() > maxSetupSize || !Read(text, root)) return SetupError::Malformed;
@@ -408,20 +408,36 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* areaR
         !ReadDeposits(root, decoded.deposits, versionOfFormat) ||
         !ReadCustoms(root, decoded.customs)) return SetupError::Malformed;
 
+    constexpr float previousMinBeachAngle = 0.5f;
     constexpr float previousMaxArea = 4.0f;
-    bool reduced = false;
+    constexpr int previousMaxCount = 32;
+    auto& beach = decoded.setup.beach;
+    if (beach.fixedAngle < previousMinBeachAngle || beach.minAngle < previousMinBeachAngle ||
+        beach.minAngle > beach.maxAngle) return SetupError::Settings;
+    const auto originalBeach = beach;
+    beach.fixedAngle = std::max(beach.fixedAngle, BeachSettings::minAllowedAngle);
+    beach.minAngle = std::max(beach.minAngle, BeachSettings::minAllowedAngle);
+    beach.maxAngle = std::max(beach.maxAngle, BeachSettings::minAllowedAngle);
+    bool adjusted = beach != originalBeach;
+
     for (auto& resource : decoded.deposits.resources) {
+        if (resource.count < 0 || resource.count > previousMaxCount) return SetupError::Settings;
+        if (resource.count < DepositSettings::minCount || resource.count > DepositSettings::maxCount) {
+            if (resource.count == 0) resource.enabled = false;
+            resource.count = std::clamp(resource.count, DepositSettings::minCount, DepositSettings::maxCount);
+            adjusted = true;
+        }
         if (resource.maxAreaKm2 <= DepositSettings::maxAllowedArea) continue;
         if (resource.maxAreaKm2 > previousMaxArea || resource.minAreaKm2 > resource.maxAreaKm2) {
             return SetupError::Settings;
         }
         resource.minAreaKm2 = std::min(resource.minAreaKm2, DepositSettings::maxAllowedArea);
         resource.maxAreaKm2 = DepositSettings::maxAllowedArea;
-        reduced = true;
+        adjusted = true;
     }
     if (!IsValid(decoded)) return SetupError::Settings;
     settings = decoded;
-    if (areaReduced) *areaReduced = reduced;
+    if (limitsAdjusted) *limitsAdjusted = adjusted;
     return SetupError::None;
 }
 }

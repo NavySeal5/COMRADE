@@ -270,8 +270,8 @@ DepositSetup RandomizedDeposits(DepositSetup deposits, std::uint64_t seed)
     };
 
     for (auto& resource : deposits.resources) {
-        resource.enabled = unit(random) < 0.85f;
-        resource.count = static_cast<int>(std::lround(DepositSettings::maxCount * biased()));
+        resource.count = static_cast<int>(std::lround(std::lerp(
+            static_cast<float>(DepositSettings::minCount), static_cast<float>(DepositSettings::maxCount), biased())));
         resource.richness = richness(random);
         resource.density = static_cast<int>(std::lround(100.0f * biased()));
         const float firstArea = area();
@@ -362,8 +362,8 @@ void Share(SharingAction action)
             ApplySharedSettings(value);
             SetSharingMessage("Seed applied.");
         } else {
-            bool areaReduced = false;
-            const auto status = map_generator::DecodeSetup(text, value, &areaReduced);
+            bool limitsAdjusted = false;
+            const auto status = map_generator::DecodeSetup(text, value, &limitsAdjusted);
             if (status != SetupError::None) {
                 SetSharingMessage(SetupErrorText(status), true);
             } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
@@ -372,7 +372,7 @@ void Share(SharingAction action)
                 SetSharingMessage("Customs controls are unavailable on this build.", true);
             } else {
                 ApplySharedSettings(value);
-                SetSharingMessage(areaReduced ? "Setup applied. Areas above 2.00 km2 were reduced." : "Setup applied.");
+                SetSharingMessage(limitsAdjusted ? "Setup applied with current limits." : "Setup applied.");
             }
         }
         break;
@@ -933,7 +933,8 @@ void DrawDepositSettings(bool validSeed)
         ImGui::BeginDisabled(!resource.enabled);
         ImGui::TableSetColumnIndex(1);
         ImGui::SetNextItemWidth(-1.0f);
-        ImGui::SliderInt("##Count", &resource.count, 0, map_generator::DepositSettings::maxCount, "%d", clamp);
+        ImGui::SliderInt("##Count", &resource.count, map_generator::DepositSettings::minCount,
+                         map_generator::DepositSettings::maxCount, "%d", clamp);
         ImGui::TableSetColumnIndex(2);
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::SliderInt("##Richness", &resource.richness, 0, 100, "%d%%", clamp);

@@ -19,7 +19,8 @@ inline constexpr std::size_t depositOutlineSize = 32;
 
 struct DepositSettings {
     static constexpr int legacyDensity = -1;
-    static constexpr int maxCount = 32;
+    static constexpr int minCount = 1;
+    static constexpr int maxCount = 20;
     static constexpr float minAllowedArea = 0.05f;
     static constexpr float maxAllowedArea = 2.0f;
     static constexpr float maxSpacingKm = 6.0f;

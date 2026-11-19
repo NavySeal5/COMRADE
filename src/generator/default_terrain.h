@@ -25,12 +25,11 @@ inline constexpr std::array landscapePresets{
 };
 
 struct BeachSettings {
-    static constexpr float minAllowedAngle = 0.5f;
-    static constexpr float maxAllowedAngle = 40.0f;
-    static constexpr float defaultAngle = 2.93f;
+    static constexpr float minAllowedAngle = 5.0f;
+    static constexpr float maxAllowedAngle = 45.0f;
     bool varied = false;
-    float fixedAngle = defaultAngle;
-    float minAngle = 1.0f;
+    float fixedAngle = minAllowedAngle;
+    float minAngle = minAllowedAngle;
     float maxAngle = 37.0f;
 
     bool operator==(const BeachSettings&) const = default;

@@ -19,5 +19,5 @@ enum class SetupError { None, Malformed, Format, FormatVersion, GeneratorVersion
 bool IsValid(const MapSettings& settings);
 bool ParseSharedSeed(std::string_view text, std::uint64_t& seed);
 std::string EncodeSetup(const MapSettings& settings);
-SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* areaReduced = nullptr);
+SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* limitsAdjusted = nullptr);
 }

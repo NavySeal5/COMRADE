@@ -305,7 +305,7 @@ bool IsValid(const DepositSetup& setup)
                    settings.maxAreaKm2 <= DepositSettings::maxAllowedArea &&
                    settings.spacingKm >= 0.0f && settings.spacingKm <= DepositSettings::maxSpacingKm &&
                    settings.borderDistanceKm >= 0.0f && settings.borderDistanceKm <= DepositSettings::maxBorderDistanceKm &&
-                   settings.count >= 0 && settings.count <= DepositSettings::maxCount;
+                   settings.count >= DepositSettings::minCount && settings.count <= DepositSettings::maxCount;
         });
 }
 

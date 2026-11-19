@@ -659,7 +659,6 @@ void PlaceMountains(const TerrainSetup& setup, const std::vector<float>& toWater
 
 float BeachRisePerCell(float angle)
 {
-    if (angle == BeachSettings::defaultAngle) return 4.0f;
     return std::tan(angle / degrees) * metresPerCell;
 }
 

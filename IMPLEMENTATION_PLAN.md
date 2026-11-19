@@ -22,11 +22,12 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Landscape | General shape of the playable land. **Classic** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** keeps channels of different widths between 7 to 20 land regions. A new preset sets starting water and coast values. The sliders can then change both values. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
 | Coastal border (%) | Percentage of the playable perimeter that touches water connected to the outer map edge. Measure length along the playable perimeter. Show both water and coastal border results. |
-| Beach slope | **Fixed** uses one angle above and below the waterline. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 0.50 to 40 degrees. |
+| Beach slope | **Fixed** uses one angle above and below the waterline. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
 | Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
+| Deposit count | Target number of patches for each resource, from 1 to 20. Use the resource checkbox to turn off its deposits. |
 | Deposit richness (%) | Deposit intensity for each type on a 0–100% scale. Check the in-game mine preview at known sample points. |
 | Deposit density (%) | At 100%, the full patch has the selected richness. Lower density gives more variation within the patch. The selected richness is the maximum. |
 | Deposit patch area (km²) | Target surface area of each patch for the selected type. Set both area limits from 0.05 to 2.00 km². Show the number and area of the patches that fit. Use a versioned default target count for each type. |
@@ -84,7 +85,7 @@ Use the stock playable area and its border for map settings. Measure water cover
 
 - Place a deposit at a known location. Verify its resource channel, position, and richness in the minimap and mine preview.
 - Generate the five texture-based deposits with the defined settings. Keep patches and their margins on dry land. Permit deposits on slopes. Add gravel through the terrain material layer and verify quarry placement.
-- Add a **Randomize** button for deposit settings. Give lower counts, areas, spacing, and Hard Steel gaps a higher probability. Give each richness value the same probability. Keep each deposit border distance.
+- Add a **Randomize** button for deposit settings. Give lower counts, areas, spacing, and Hard Steel gaps a higher probability. Give each richness value the same probability. Keep each resource checkbox and border distance.
 
 **Check.** Verify one repeatable reference layout after save and reload. Disable one type and confirm its absence. Change richness, area, and spacing in separate tests. Check gravel with the quarry tool.
 

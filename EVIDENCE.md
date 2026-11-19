@@ -955,3 +955,16 @@ Generator version 8 varies the island outlines, orientations, and proportions. I
 | Island shapes and coverage | Pass in local checks | The before and after shorelines for seed `15021015913327580790` showed rounder corners at 71% water and 82% coast. The 64-seed check at those settings kept 7 to 20 landmasses of at least 0.8 km² and met both targets within 0.5 percentage points. The other archipelago cases also passed. |
 | Compatibility and preview | Pass in local checks | The terrain checksums matched the previous source across 216 version 5 to 7 layouts. The setup sharing and preview checks passed. |
 | In-game island shapes | Pending | Use **Archipelago**, seed `15021015913327580790`, 71% water, and 82% coast. Compare the outlines with the earlier build. |
+
+### Deposit randomization and control limits in 0.13.2
+
+**Randomize** keeps each resource checkbox and border distance. Deposit counts accept 1 to 20. Fixed and varied beach angle controls accept 5 to 45 degrees. New setups start at a fixed angle of 5 degrees.
+
+When a player pastes an older setup, the panel raises beach angles below 5 degrees to 5 and reduces counts above 20 to 20. It converts a count of zero to an unchecked resource with a count of one. The panel shows a message when it adjusts a value.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-settings-limits/plugins` matches the build. SHA-256 `fcb02f7e8ccca34644fbbc6ddf612c3bf0973eb3f5dc4bab9a58e812772c04cb`. |
+| Deposit randomization and counts | Pass in local checks | Setup sharing, deposit control, and preview checks passed. The 128-seed check kept all six checkbox states and border distances and included both count limits. The checks also covered setup import and resource generation with an unchecked resource. |
+| Beach angle limits | Pass in local checks | The beach check tested fixed and varied angles at the new limits across 12 layouts. The 5 degree fixed setting measured 5 degrees. The 45 degree fixed setting measured approximately 42.39 degrees across the waterline because of the land and seabed height limits. |
+| In-game controls | Pending | Clear a resource checkbox and select **Randomize**. Check that the checkbox stays clear. Check both count limits under **Deposits** and the angle limits in both modes under **Terrain**. |
