@@ -393,7 +393,8 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | --- | --- | --- |
 | Reference coal site | Pass offline | The seed 1 reference heightmap has flat land at 32.25 m across the test patch and its margin. |
 | Resource map and texture calls | Pass offline | The installed game uses the first resource texture at game object offset `0xF00`. The `TextureAccesGetTexel` and `TextureAccesSetTexel` exports match the expected DirectX 11 entries. |
-| Coal location, richness, and persistence | Pending in game | Check the coal layer, the coal mine preview, and the saved resource map. |
+| Coal location and persistence | Pass in 0.4.0 | The screenshot shows the coal square at the expected minimap location and the mine preview on it. The user confirmed that the patch survived reload. |
+| Reference coal richness bytes | Pass in 0.4.0 | The texture readback and the saved DDS match the center, band, and outside values. The test did not record numeric values from the mine preview. |
 | Generated deposits and gravel | Pending | Verify the five texture-based resources. Check gravel separately through the terrain material layer. |
 
 ### Reference coal test in 0.4.0
@@ -403,6 +404,10 @@ The test uses `reference_coal=1` in the `[test]` section of `advanced-map-genera
 On the test map, the only coal patch is a square centered at resource texel `(256, 675)`. This is near world X = −5,000 m and Z = +3,184 m. The outer square is 49 texels wide and uses byte value 96. The inner square is 25 texels wide and uses byte value 192. All other coal values are zero. The test keeps the other resource components at their stock values. The runtime checks the generated heightmap across the patch before it writes, then reads the center, band, and outside values from the open texture.
 
 `./build.cmd` passed. The staged DLL in `build/tesmio-deposits/plugins` matches the build output. Its SHA-256 is `0248327043b0c4f6ea87ec904071465058c81871194bdd14b15aaf498723a072`.
+
+The 0.4.0 log reports center 192, outer band 96, and outside 0. It records the `13996 - COMRADE DEPOSIT CHECK` save and game initialization after reload. The saved 1,024 × 1,024 `resourcemap.dds` matched the expected coal byte at every coordinate. It had 625 center texels at 192, 1,776 band texels at 96, and 1,046,175 texels at zero. Its SHA-256 is `5c8616e7dbfceb986a97b1a8b586a02984d3428001e98acc59d6c940c6202b8b`.
+
+The log and screenshot are `build/tesmio-deposits/step5-0.4.0-coal-check.log` and `build/tesmio-deposits/step5-0.4.0-coal-preview.png`.
 
 Use the default generator settings, including seed 1, and keep **Don't build anything** selected. Generate the default map. Turn on the coal layer in the minimap and find the square about a quarter of the way from the left and a third of the way down. Compare the coal mine preview at the center, in the outer band, and outside the square. Save under a new test name and reload it. Check the coal layer again. Read the local log and the saved resource map after the user reports the result.
 
