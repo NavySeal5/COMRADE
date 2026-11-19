@@ -386,3 +386,29 @@ $runtime = (Resolve-Path '.\build\tesmio-customs-inputs').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
+
+## Step 5. Deposits and gravel
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Reference coal site | Pass offline | The seed 1 reference heightmap has flat land at 32.25 m across the test patch and its margin. |
+| Resource map and texture calls | Pass offline | The installed game uses the first resource texture at game object offset `0xF00`. The `TextureAccesGetTexel` and `TextureAccesSetTexel` exports match the expected DirectX 11 entries. |
+| Coal location, richness, and persistence | Pending in game | Check the coal layer, the coal mine preview, and the saved resource map. |
+| Generated deposits and gravel | Pending | Verify the five texture-based resources. Check gravel separately through the terrain material layer. |
+
+### Reference coal test in 0.4.0
+
+The test uses `reference_coal=1` in the `[test]` section of `advanced-map-generator.ini` in the test runtime. The installed map files supply 1,024 × 1,024 resource textures. At `0x437CF3`, the stock resource generator has closed both textures, and tree generation has not started. The plugin uses the stock texture access functions to change the coal component of `resourcemap`. The native getter and setter exchange the low and third bytes between game colors and mapped texture data. The plugin uses the coal component in the low byte of the game color. [TesmioLoader deposit component and texture access notes](https://github.com/MaxLegend/TesmioLoader/blob/master/docs/05-deposits.md)
+
+On the test map, the only coal patch is a square centered at resource texel `(256, 675)`. This is near world X = −5,000 m and Z = +3,184 m. The outer square is 49 texels wide and uses byte value 96. The inner square is 25 texels wide and uses byte value 192. All other coal values are zero. The test keeps the other resource components at their stock values. The runtime checks the generated heightmap across the patch before it writes, then reads the center, band, and outside values from the open texture.
+
+`./build.cmd` passed. The staged DLL in `build/tesmio-deposits/plugins` matches the build output. Its SHA-256 is `0248327043b0c4f6ea87ec904071465058c81871194bdd14b15aaf498723a072`.
+
+Use the default generator settings, including seed 1, and keep **Don't build anything** selected. Generate the default map. Turn on the coal layer in the minimap and find the square about a quarter of the way from the left and a third of the way down. Compare the coal mine preview at the center, in the outer band, and outside the square. Save under a new test name and reload it. Check the coal layer again. Read the local log and the saved resource map after the user reports the result.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-deposits').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
