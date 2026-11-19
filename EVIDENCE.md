@@ -1151,3 +1151,13 @@ Generator 19 adds **Mountain spine**, **High basin**, **Mesa country**, **Volcan
 | Setup sharing | Pass in local checks | Format 12 restored the landforms and both river states. The same setup gave the same elevation grid. A format 11 setup decoded with the river off. Generator 18 rejected the new presets. |
 | Preview and game data preparation | Pass in local checks | Checked visible controls, automatic preview refresh, and full map data preparation through a test handoff for all five presets and both Rift valley states. |
 | In-game generation | Pending | Preview all five presets. Toggle the Rift valley river at the same seed. Generate one Rift valley with the river on and compare it with the preview. |
+
+### Fjord water minimum in 0.19.1
+
+Generator 20 sets the Fjord water range to 35% to 52%. Earlier shared setups keep their generator limits. **Use current generator** raises a lower value to 35%.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `4ca0814b301eb82d080ce99eacf71184f87b900af96d90bb1df3e4df55d8d078` matches the DLL in `build/tesmio-fjord-35/plugins`. |
+| Limits, terrain, and sharing | Pass in local checks | Accepted 35% and 52% and rejected 34% and 53%. All 96 layouts at 35%, 42%, and 52% met the coverage tolerance and matched generator 19 elevations. A shared generator 19 setup at 20% still decoded and generated. |
+| In-game slider | Pending | Select **Fjord** and drag **Water coverage (%)** to its lower limit. |

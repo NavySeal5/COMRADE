@@ -17,7 +17,8 @@ inline constexpr int landscapeWaterRangeVersion = 16;
 inline constexpr int fjordFlankVersion = 17;
 inline constexpr int isthmusCoastVersion = 18;
 inline constexpr int reliefLandformsVersion = 19;
-inline constexpr int latestGeneratorVersion = reliefLandformsVersion;
+inline constexpr int fjordWaterMinimumVersion = 20;
+inline constexpr int latestGeneratorVersion = fjordWaterMinimumVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -44,7 +45,7 @@ inline constexpr std::array landscapePresets{
     LandscapePreset{"archipelago", "Archipelago", 65, 75, {57, 90}},
     LandscapePreset{"peninsula", "Peninsula", 38, 55, {30, 72}},
     LandscapePreset{"atoll", "Atoll", 65, 100, {45, 85}},
-    LandscapePreset{"fjord", "Fjord", 42, 45, {20, 52}},
+    LandscapePreset{"fjord", "Fjord", 42, 45, {35, 52}},
     LandscapePreset{"isthmus", "Isthmus", 55, 25, {45, 88}},
     LandscapePreset{"river-delta", "River delta", 24, 30, {16, 45}},
     LandscapePreset{"rivers", "Rivers", 18, 20, {0, 38}},
@@ -125,7 +126,9 @@ inline WaterCoverageRange WaterLimits(const TerrainSetup& setup)
 {
     const auto index = static_cast<std::size_t>(setup.landscape);
     if (setup.generatorVersion < landscapeWaterRangeVersion || index >= landscapePresets.size()) return {};
-    return landscapePresets[index].waterRange;
+    auto range = landscapePresets[index].waterRange;
+    if (setup.landscape == Landscape::Fjord && setup.generatorVersion < fjordWaterMinimumVersion) range.minimum = 20;
+    return range;
 }
 
 struct TerrainLayout {
