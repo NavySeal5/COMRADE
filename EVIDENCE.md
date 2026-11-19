@@ -12,7 +12,7 @@ Test date 2026-11-18. Advanced Map Generator 0.1.0.
 | Test landscape files | Pass | The heightmap contains one hill. A second run gave the same SHA-256. |
 | New-game flow reads the test landscape | Pending | The Step 1 test ended at the stock menu. See Step 2 for the separate Terrain Editor import. |
 | Map inputs and mod menu handoff | Pending | The stock controls are known. The map inputs to world creation and the method to load the test landscape need the Step 2 check. |
-| Automatic customs placement | Pending | Use the Step 4 check. |
+| Stock automatic customs placement | Pass in 0.3.8 | See Step 4 for the placement calls, faction codes, and reload results. |
 
 ## Build
 
@@ -298,7 +298,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Stock land house placement | Pass in 0.3.5 | The stock new-game path added 18 land customs houses on the four borders of the default generated map. |
 | Faction codes | Pass in 0.3.6 | Code 3 is Western and maps to the blue border and dollars. Code 4 is Soviet and maps to the red border and rubles. The air house names identify both codes, and all 18 land houses used the code for their border. |
 | Land customs generation phase | Pass in 0.3.7 | The map had two air houses before city generation and 18 additional land houses after city generation. |
-| Placement call and angle | Pending in game | The routine at `0x2BAD60` ran 29 times in 0.3.7. No input descriptor reported category 20. Version 0.3.8 logs all placement inputs and the change in building slots for each call. |
+| Placement call and angle | Pass in 0.3.8 | All 18 land customs calls matched the final houses by type and position. The input angles differ by border and house type. The final angles differ by up to 2.81° from the input angles in this test. |
 | Road and rail connections after save and reload | Pass in 0.3.5 | The user confirmed that both connections worked before and after a reload. The loader log records the new test save and successful game initialization after reload. |
 | Trade currencies for both factions | Pass in 0.3.5 | The user confirmed that the red border used rubles and the blue border used dollars. Trade used the same currencies after reload. |
 
@@ -341,7 +341,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 
 ### Placement call check in 0.3.6
 
-On WRSR 1.1.1.13, the city generator calls the building placement routine at `0x2BAD60` from four border loops. The call sites are `0x4E7EC6`, `0x4E84B6`, `0x4E89C6`, and `0x4E8E98`. The second argument is the type descriptor. The routine reads the placement position and angle from world offsets `0xF6C` and `0xF94`. It reports placement status at world offset `0x11A10`.
+On WRSR 1.1.1.13, the city generator calls the building placement routine at `0x2BAD60` from four border loops. The call sites are `0x4E7EC6`, `0x4E84B6`, `0x4E89C6`, and `0x4E8E98`. The second argument points to the type data and starts with its asset name. The routine reads the placement position and angle from world offsets `0xF6C` and `0xF94`. It reports placement status at world offset `0x11A10`.
 
 For a building of category 20, the code at `0x2D47CF` reads the building transform, calls `0x411580` for both faction borders, and compares the returned distances. The store at `0x2D4845` puts code 3 or 4 in the building field at `0x9EC`. The trace records the raw code. Compare it with the house locations and trade currencies in game before using the code as a faction identifier.
 
@@ -363,7 +363,20 @@ The log is `build/tesmio-customs-phases/step4-0.3.7-game-check.log`. The buildin
 
 Version 0.3.8 logs the input asset name, category, position, angle, status, and slot counts before and after each of the first 256 placement calls. It records calls with any input category. Compare the inputs and slot counts with the final land customs houses. The trace makes no changes to the stock placement inputs.
 
-`./build.cmd` passed. The staged DLL in `build/tesmio-customs-inputs/plugins` matches the build output. Its SHA-256 is `3f88041ce2a010138980b6915934473e76a49cba4953f102c422712315c0c8dd`. The in-game check is pending.
+`./build.cmd` passed. The staged DLL in `build/tesmio-customs-inputs/plugins` matches the build output. Its SHA-256 is `3f88041ce2a010138980b6915934473e76a49cba4953f102c422712315c0c8dd`.
+
+The game check passed on the default map with seed 1. The log is `build/tesmio-customs-inputs/step4-0.3.8-game-check.log`. The trace recorded 28 calls and 28 new building slots. All 18 land customs calls returned status `-1` and each added one slot. The final snapshot matched each of the 18 records by asset name and all three position coordinates. The remaining 10 calls placed electrical transformers. The game completed initialization.
+
+| Border | Faction code | Call RVA | Road-only and standard road-and-rail input angle | Large road-and-rail input angle |
+| --- | --- | --- | --- | --- |
+| X = +8,000 m | 3 | `0x4E7EC6` | 270° | 180° |
+| X = −8,000 m | 4 | `0x4E84B6` | 90° | 0° |
+| Z = −8,000 m | 4 | `0x4E89C6` | 360° | 270° |
+| Z = +8,000 m | 3 | `0x4E8E98` | 180° | 90° |
+
+The trace logs input angles in radians. The final local Z axis matched the input angle to the precision of the log for ten land houses. For eight it was about 2.81° lower. Use the type-specific angle and verify the connectors when Step 6 changes placement.
+
+The category field at offset `0x360` was verified on the final building type descriptor. Reading the same offset on the placement input did not give the final category. This caused the false zero in 0.3.7 and the false customs count in the 0.3.8 totals. Version 0.3.9 counts the calls by stock asset name and removes the invalid field from the input trace. `./build.cmd` passed for 0.3.9. The DLL SHA-256 is `789ddee8ad16ebc61309de66b78ec132c0f869429aedd7875ea5fb952dd75bb8`. The 0.3.9 log format has not been checked in game.
 
 Use the default generator settings and **Don't build anything**. In **Advanced Map Generator**, select **Generate**, then select **Create new default map**. Read the local log after the user reports that the map loaded.
 

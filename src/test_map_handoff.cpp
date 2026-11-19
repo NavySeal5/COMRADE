@@ -53,7 +53,6 @@ constexpr unsigned char placeBuildingPrologue[] = {
 };
 constexpr std::size_t categoryOffset = 0x360;
 constexpr std::size_t buildingsRva = 0x9E6A18;
-constexpr int customsCategory = 20;
 struct Position { float x, y, z; };
 struct BuildingRange { std::uintptr_t begin, end; };
 
@@ -160,6 +159,14 @@ bool ReadCustomsData(std::uintptr_t address, T& value)
     return true;
 }
 
+bool IsStockCustomsAsset(std::string_view asset)
+{
+    const auto separator = asset.find_last_of("/\\");
+    if (separator != std::string_view::npos) asset.remove_prefix(separator + 1);
+    if (asset.starts_with("MIRRORZ_")) asset.remove_prefix(sizeof("MIRRORZ_") - 1);
+    return asset.starts_with("zoll_") || asset.starts_with("DLC3_customs_");
+}
+
 void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fourth,
                               std::uintptr_t fifth, int sixth, bool seventh, bool eighth)
 {
@@ -173,21 +180,21 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
     constexpr unsigned maxLoggedCalls = 256;
     Position position{};
     float angle = 0.0f;
-    int category = 0;
     char name[64]{};
     BuildingRange before{};
     BuildingRange after{};
     const bool traceCall = customsProbeActive && caller >= base && caller - base < host->exeSize;
-    const bool typeReadable = traceCall && type && ReadCustomsData(typeAddress + categoryOffset, category);
     if (traceCall) {
         ++placementCalls;
-        if (!typeReadable) ++unreadablePlacementTypes;
-        if (typeReadable && category == customsCategory) ++customsCalls;
+        const bool nameReadable = ReadCustomsData(typeAddress, name) && std::memchr(name, '\0', sizeof(name));
+        if (!nameReadable) {
+            ++unreadablePlacementTypes;
+            std::memcpy(name, "<unavailable>", sizeof("<unavailable>"));
+        } else if (IsStockCustomsAsset(name)) {
+            ++customsCalls;
+        }
     }
     const bool sample = traceCall && placementCalls <= maxLoggedCalls;
-    if (sample && (!type || !ReadCustomsData(typeAddress, name) || !std::memchr(name, '\0', sizeof(name)))) {
-        std::memcpy(name, "<unavailable>", sizeof("<unavailable>"));
-    }
     const bool observed = sample && world &&
         ReadCustomsData(worldAddress + placementOriginOffset, position) &&
         ReadCustomsData(worldAddress + placementAngleOffset, angle) &&
@@ -200,8 +207,8 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
         ReadCustomsData(base + buildingsRva, after) && after.begin <= after.end) {
         const auto beforeSlots = static_cast<long long>((before.end - before.begin) / sizeof(std::uintptr_t));
         const auto afterSlots = static_cast<long long>((after.end - after.begin) / sizeof(std::uintptr_t));
-        host->log("advanced-map-generator placement return RVA %06llX: %s, input category %d, x=%.2f y=%.2f z=%.2f, angle=%.4f, status=%d, slots=%lld to %lld.",
-                  static_cast<unsigned long long>(caller - base), name, category, position.x, position.y,
+        host->log("advanced-map-generator placement return RVA %06llX: %s, x=%.2f y=%.2f z=%.2f, angle=%.4f, status=%d, slots=%lld to %lld.",
+                  static_cast<unsigned long long>(caller - base), name, position.x, position.y,
                   position.z, angle, status, beforeSlots, afterSlots);
     }
 }
@@ -237,11 +244,7 @@ void LogCustomsHouses(const char* phase)
             ++unreadable;
             continue;
         }
-        std::string_view asset{name};
-        const auto separator = asset.find_last_of("/\\");
-        if (separator != std::string_view::npos) asset.remove_prefix(separator + 1);
-        if (asset.starts_with("MIRRORZ_")) asset.remove_prefix(sizeof("MIRRORZ_") - 1);
-        if (!asset.starts_with("zoll_") && !asset.starts_with("DLC3_customs_")) {
+        if (!IsStockCustomsAsset(name)) {
             continue;
         }
         ++houses;
