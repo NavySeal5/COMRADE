@@ -594,4 +594,8 @@ The preview uses a land color for each biome. The setup code stores the biome an
 | Stock paths and terrain properties | Pass by file and executable inspection | All four landscape scripts define a 20 km world with the same playable border. The alternate stock scripts select the intended material sets and terrain types. The executable uses one random terrain call for all four paths. |
 | Biome selection, cancel, and retry | Pass in local checks | `build/check_launch_flow.cmd` used test game data to verify the DLC gate, terrain checks, stock path match, mismatch error, cancellation, and retry. `build/check_preview.cmd` checked cancellation before launch and a new preview image when only the biome changed. |
 | Setup code compatibility | Pass in local checks | `build/check_sharing.cmd` checked the Default setup identifiers, round trips for all three alternate biomes, map data validation, and refusal to apply a setup with a biome that the game did not offer. |
-| In-game launch | Pending | Check Default and each enabled DLC biome. Compare materials, water, preview, and the stock start year and difficulty. Check cancellation and retry. |
+| In-game biome launch | Pass in 0.8.0 | The user confirmed all four biomes. The loader log shows Desert (type 1), Jungle (type 2), and Siberia (type 3) at a 600 m height scale, a −120 m offset, and a 0 m water level. All three applied the generated heightmap, deposits, and gravel and completed startup. The 0.8.0 Default result uses the user's check. |
+| Cancel launch and retry | Pass in 0.8.0 | The loader log shows a prepared Jungle map canceled before launch. A later Jungle request applied its generated map and completed startup. |
+| Gameplay settings | Start year passed in Step 2 | The 0.8.0 log has no separate result for start year or difficulty. |
+
+The in-game log is `build/tesmio-new-game-flow/step9-0.8.0-biome-game-check.log`.
