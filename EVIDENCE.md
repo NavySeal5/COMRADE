@@ -499,9 +499,24 @@ The plugin checks the tool lookup, tool preparation, and four stock border call 
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-customs-controls/plugins` matches the build. SHA-256 `652453cb7874dbdf21a745e81c92b49b5b263b923fd90f9dccf4da5a456c3cff`. |
 | Planner | Pass | The local check at `build/check_customs.cmd` passed. Seed 1 gave West counts 2, 1, 1 and Soviet counts 1, 0, 1. It checked repeatable sites, a different seed, border sides, angles, 2 km spacing, a faction with zero houses, all counts at zero, wet and steep ground, and a spacing shortage. |
 | Native call sites | Pass | The installed executable matched both native function prologues, the four land placement calls, and both loading pauses. |
-| Game launch and committed layout | Pending | Check seed 1 with the planner test counts. Compare all six planned houses and both stock air houses with the local loader log. |
-| Connections, trade, and reload | Pending | Check the road and rail connections, trade in dollars and rubles, then save and reload a test map. |
+| Game launch and committed layout | Pass in 0.5.0 | The user confirmed the preview and placement. The loader log shows all six requested land houses, both stock air houses, and zero extra land houses. |
+| Land customs operation and reload | Pass in 0.5.0 | The user confirmed that the houses worked and survived save and reload. The loader log records completion of the load of `2401 - COMRADE CUSTOMS`. |
+| Foreign electric connections | Fail in 0.5.0 | The user reported that the map had no foreign electric connections. The saved `buildings.bin` contains no `eletric_transformator_customin` entry. |
 | Shortage and zero-count launch | Pending | Check the warning and approval for a wet border and a faction with all counts at zero. |
+
+The 0.5.0 log is `build/tesmio-customs-controls/step6-0.5.0-customs-reload.log`.
+
+### Foreign electric connections in 0.5.1
+
+The stock generator uses `eletric_transformator_customin` on all four borders. The installed game files contain one automatic connection size. They also contain a separate import asset and a player-built asset. The stock random map uses the same automatic connection for both factions.
+
+The generator now plans one power site for each land customs house. It uses the stock offset of 10 m inside the border and 90 m along it. It checks a 40 m clearance on each side of the power site for dry ground and grade. The plugin calls the stock border placement helper at `0x4E4C40` after each successful land placement. The log checks the position of each pair and reports missing or extra power connections.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Stock asset and helper | Pass | WRSR 1.1.1.13 uses the same asset at the four border calls to `0x4E4C40`. The installed executable matches the helper prologue. |
+| Planner and build | Pass | `build/check_customs.cmd` checked the power offsets and angles on all four sides and passed the prior planner checks. `build.cmd` passed. The DLL in `build/tesmio-customs-power/plugins` matches the build. SHA-256 `8e2398069157e36667fd4943cf8abf631a6d00faf7314f7ce0aa4c05ca551be5`. |
+| Power placement, trade, and reload | Pending | Generate the six-house seed 1 test map. Check the paired power connections, electricity trade, and save and reload. |
 
 Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
 

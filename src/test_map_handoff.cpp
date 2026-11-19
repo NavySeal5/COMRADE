@@ -99,7 +99,12 @@ constexpr BorderCall borderCalls[] = {
 constexpr std::size_t categoryOffset = 0x360;
 constexpr std::size_t buildingsRva = 0x9E6A18;
 struct Position { float x, y, z; };
+using PlacePowerConnection = bool (*)(void*, const Position*, float, const char*, bool, bool);
 struct BuildingRange { std::uintptr_t begin, end; };
+constexpr std::size_t placePowerRva = 0x4E4C40;
+constexpr unsigned char placePowerPrologue[] = {
+    0x48, 0x89, 0x5C, 0x24, 0x18, 0x56, 0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00
+};
 constexpr int resourceMapSize = map_generator::resourceMapSize;
 constexpr int gravelMaskSize = map_generator::gravelMaskSize;
 constexpr std::size_t gameObjectRva = 0x9941F0;
@@ -485,7 +490,9 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
     unsigned unreadable = 0;
     std::array<bool, map_generator::customsFactions.size() * map_generator::customsTypes.size() *
         map_generator::CustomsSetup::maxCount> matched{};
+    auto matchedPower = matched;
     unsigned extra = 0;
+    unsigned extraPower = 0;
     for (auto slot = buildings.begin; slot < buildings.end; slot += sizeof(std::uintptr_t)) {
         std::uintptr_t building = 0;
         std::uintptr_t type = 0;
@@ -496,11 +503,11 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
             ++unreadable;
             continue;
         }
-        if (!IsStockCustomsAsset(name)) {
+        const bool power = plan && AssetName(name) == map_generator::customsPowerAsset;
+        if (!power && !IsStockCustomsAsset(name)) {
             continue;
         }
-        ++houses;
-        if (houses > maxLoggedHouses) {
+        if (!power && ++houses > maxLoggedHouses) {
             continue;
         }
 
@@ -519,6 +526,14 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
         host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f (category %d, faction code %d, local Z=(%.3f, %.3f, %.3f)).",
                   phase, name, origin.x, origin.y, origin.z, category, faction,
                   transformZ.x, transformZ.y, transformZ.z);
+        if (power) {
+            const auto site = std::find_if(plan->sites.begin(), plan->sites.end(), [&origin](const auto& entry) {
+                return std::hypot(origin.x - entry.power.x, origin.z - entry.power.z) <= 2.0f;
+            });
+            const auto index = static_cast<std::size_t>(site - plan->sites.begin());
+            if (site == plan->sites.end() || std::exchange(matchedPower[index], true)) ++extraPower;
+            continue;
+        }
         if (!plan || !IsLandCustomsAsset(name)) continue;
         bool found = false;
         for (std::size_t index = 0; index < plan->sites.size(); ++index) {
@@ -538,6 +553,7 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
               phase, houses, slots, unreadable);
     if (!plan) return;
     map_generator::CustomsCounts placed{};
+    std::size_t powerPlaced = 0;
     for (std::size_t index = 0; index < plan->sites.size(); ++index) {
         const auto& site = plan->sites[index];
         if (matched[index]) {
@@ -546,6 +562,13 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
             host->log("advanced-map-generator missing customs house: %s, %s at x=%.0f z=%.0f.",
                       map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
                       site.x, site.z);
+        }
+        if (matchedPower[index] && matched[index]) {
+            ++powerPlaced;
+        } else {
+            host->log("advanced-map-generator missing customs power pair: %s, %s at x=%.0f z=%.0f.",
+                      map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
+                      site.power.x, site.power.z);
         }
     }
     for (std::size_t faction = 0; faction < placed.size(); ++faction) {
@@ -558,6 +581,9 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
     host->log("advanced-map-generator customs placement check %s. Skipped %u stock calls. Found %u extra land houses.",
               placed == plan->planned && extra == 0 && unreadable == 0 ? "passed" : "failed",
               skippedLandCustoms, extra);
+    host->log("advanced-map-generator customs power check %s. Paired %zu of %zu houses. Found %u extra power connections.",
+              powerPlaced == plan->sites.size() && extraPower == 0 && unreadable == 0 ? "passed" : "failed",
+              powerPlaced, plan->sites.size(), extraPower);
 }
 
 bool PrepareCustoms()
@@ -565,6 +591,10 @@ bool PrepareCustoms()
     if (!EmptyMapSelected()) return false;
     const auto findTool = reinterpret_cast<FindTool>(host->exeBase + findToolRva);
     auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    if (!pendingCustoms.sites.empty() && !findTool(world, map_generator::customsPowerAsset)) {
+        host->log("advanced-map-generator customs power tool unavailable.");
+        return false;
+    }
     for (const auto& site : pendingCustoms.sites) {
         auto& tool = customsTools[site.type];
         if (!tool) tool = findTool(world, map_generator::customsAssets[site.type]);
@@ -583,6 +613,7 @@ void BuildCustoms()
     auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
     const auto address = reinterpret_cast<std::uintptr_t>(world);
     const auto prepareTool = reinterpret_cast<Action>(host->exeBase + prepareToolRva);
+    const auto placePower = reinterpret_cast<PlacePowerConnection>(host->exeBase + placePowerRva);
     Position savedOrigin{};
     float savedAngle = 0;
     const void* savedTool = nullptr;
@@ -613,6 +644,14 @@ void BuildCustoms()
         host->log("advanced-map-generator customs attempt: %s, %s at x=%.0f y=%.2f z=%.0f, status %d.",
                   map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
                   site.x, site.height, site.z, status);
+        if (status == -1) {
+            const Position origin{site.power.x, site.height, site.power.z};
+            const bool placed = placePower(world, &origin, site.power.angle, map_generator::customsPowerAsset,
+                                           false, false);
+            host->log("advanced-map-generator customs power attempt: %s, %s at x=%.0f z=%.0f, %s.",
+                      map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
+                      site.power.x, site.power.z, placed ? "placed" : "failed");
+        }
     }
     WriteWorld(placementOriginOffset, savedOrigin);
     WriteWorld(placementAngleOffset, savedAngle);
@@ -765,6 +804,7 @@ void Install(const TsmHost& services)
         customPlacementAvailable = traceReady &&
             std::memcmp(host->exeBase + findToolRva, findToolPrologue, sizeof(findToolPrologue)) == 0 &&
             std::memcmp(host->exeBase + prepareToolRva, prepareToolPrologue, sizeof(prepareToolPrologue)) == 0 &&
+            std::memcmp(host->exeBase + placePowerRva, placePowerPrologue, sizeof(placePowerPrologue)) == 0 &&
             std::all_of(std::begin(borderCalls), std::end(borderCalls), [](const auto& call) {
                 return std::memcmp(host->exeBase + call.rva, call.bytes, sizeof(call.bytes)) == 0;
             });

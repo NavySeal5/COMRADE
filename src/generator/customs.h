@@ -8,6 +8,7 @@ namespace map_generator {
 inline constexpr std::array customsFactions{"West (dollars)", "Soviet (rubles)"};
 inline constexpr std::array customsTypes{"Road", "Road and rail", "Large road and rail"};
 inline constexpr std::array customsAssets{"zoll_sahy", "zoll_siatre", "zoll_milhost"};
+inline constexpr char customsPowerAsset[] = "eletric_transformator_customin";
 inline constexpr std::array customsFactionCodes{3, 4};
 using CustomsCounts = std::array<std::array<int, customsTypes.size()>, customsFactions.size()>;
 
@@ -19,9 +20,15 @@ struct CustomsSetup {
     bool operator==(const CustomsSetup&) const = default;
 };
 
+struct CustomsPowerSite {
+    float x, z, angle;
+    bool operator==(const CustomsPowerSite&) const = default;
+};
+
 struct CustomsSite {
     std::size_t faction, type;
     float x, height, z, angle;
+    CustomsPowerSite power;
     bool operator==(const CustomsSite&) const = default;
 };
 
