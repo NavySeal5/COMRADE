@@ -908,3 +908,16 @@ Generator version 7 selects 7 to 20 land regions for **Archipelago**. The seed c
 | Island counts and channel widths | Pass in local checks | At 65% water with 75% or 100% coast and at the user's 78% water with 97% coast, 64 seeds gave 7 to 20 landmasses of at least 0.8 km². All tested water and coast targets were within 0.5 percentage points. At 78% water and 97% coast, the median distance from an island to its nearest neighboring shore rose from 0.61 km to 1.09 km. |
 | Compatibility and preview | Pass in local checks | The terrain checksums matched the prior source for 144 version 5 and 6 layouts. The preview and setup sharing checks passed. |
 | In-game island variety | Pending | Set **Archipelago** to 78% water and 97% coast. Select **New seed** several times and compare island counts and channel widths. |
+
+### Beach slope in 0.12.0
+
+The **Beach slope** control applies to coastlines and lake shores, above and below the waterline. **Fixed** uses one angle and defaults to the previous slope of 2.93 degrees. **Varied** uses the map seed to change the slope along the shore. It starts with a range of 1 to 37 degrees. All angle controls accept 0.50 to 40 degrees.
+
+Setup format 6 stores the mode and angles. Older setup codes use the previous fixed slope.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-beach-slopes/plugins` matches the build. SHA-256 `a2193486f8bad194d506414858f28ca7c31f71a867422bbb68cac60db99b5ab4`. |
+| Slope and water coverage | Pass in local checks | `build/check_beach.cmd` checked 12 layouts across all four landscapes. The 5 degree fixed slope matched the measured shoreline angles. The varied slope repeated with the same seed, stayed within the selected range, and gave measured slopes below 5 and above 25 degrees in every tested layout. Exported water coverage changed by less than 0.05 percentage points from the preview grid measurement. |
+| Compatibility and preview | Pass in local checks | The default terrain checksum matched the prior source across 216 layouts. The setup sharing, deposit controls, and preview checks passed. |
+| In-game slope control | Pending | Compare **Fixed** at 5 degrees with **Varied** at 1 to 37 degrees on the same seed. Generate a map and inspect shallow and steep sections of the shore. |

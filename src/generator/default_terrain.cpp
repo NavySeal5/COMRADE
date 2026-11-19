@@ -26,6 +26,7 @@ constexpr float degrees = 180.0f / std::numbers::pi_v<float>;
 // The stock Topography shader draws contours at half-metre intervals.
 // Put the flat land halfway between two contours.
 constexpr float flatLandHeight = 32.25f;
+constexpr float seaFloorHeight = -42.0f;
 
 struct Point { int x; int y; };
 
@@ -248,7 +249,7 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     return cells;
 }
 
-std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target);
+std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::vector<int>* nearest = nullptr);
 
 void RankCoastalConnections(std::vector<LandCell>& cells, const std::vector<bool>& dryBorder, const TerrainSetup& setup)
 {
@@ -376,28 +377,41 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
     return wet;
 }
 
-std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target)
+std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::vector<int>* nearest)
 {
     std::vector<float> result(wet.size(), static_cast<float>(size * 2));
+    if (nearest) nearest->assign(wet.size(), -1);
     for (std::size_t i = 0; i < wet.size(); ++i) {
-        if (wet[i] == target) result[i] = 0;
+        if (wet[i] != target) continue;
+        result[i] = 0;
+        if (nearest) (*nearest)[i] = static_cast<int>(i);
     }
+    const auto relax = [&](int index, int from, float step) {
+        const float distance = result[from] + step;
+        if (distance >= result[index]) return;
+        result[index] = distance;
+        if (nearest) (*nearest)[index] = (*nearest)[from];
+    };
     for (int y = 1; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
-            auto& value = result[Index(x, y)];
-            value = std::min(value, result[Index(x, y - 1)] + 1.0f);
-            if (x > 0) value = std::min({value, result[Index(x - 1, y)] + 1.0f,
-                                        result[Index(x - 1, y - 1)] + diagonal});
-            if (x + 1 < size) value = std::min(value, result[Index(x + 1, y - 1)] + diagonal);
+            const int index = Index(x, y);
+            relax(index, index - size, 1.0f);
+            if (x > 0) {
+                relax(index, index - 1, 1.0f);
+                relax(index, index - size - 1, diagonal);
+            }
+            if (x + 1 < size) relax(index, index - size + 1, diagonal);
         }
     }
     for (int y = size - 2; y >= 0; --y) {
         for (int x = size - 1; x >= 0; --x) {
-            auto& value = result[Index(x, y)];
-            value = std::min(value, result[Index(x, y + 1)] + 1.0f);
-            if (x + 1 < size) value = std::min({value, result[Index(x + 1, y)] + 1.0f,
-                                               result[Index(x + 1, y + 1)] + diagonal});
-            if (x > 0) value = std::min(value, result[Index(x - 1, y + 1)] + diagonal);
+            const int index = Index(x, y);
+            relax(index, index + size, 1.0f);
+            if (x + 1 < size) {
+                relax(index, index + 1, 1.0f);
+                relax(index, index + size + 1, diagonal);
+            }
+            if (x > 0) relax(index, index + size - 1, diagonal);
         }
     }
     return result;
@@ -592,6 +606,23 @@ void PlaceMountains(const TerrainSetup& setup, const std::vector<float>& toWater
     layout.maxHillRise = centres.empty() ? 0.0f : scale * rise;
     layout.maxHillSlope = std::atan(scale * gradient) * degrees;
 }
+
+float BeachRisePerCell(float angle)
+{
+    if (angle == BeachSettings::defaultAngle) return 4.0f;
+    return std::tan(angle / degrees) * metresPerCell;
+}
+
+float VariedBeachRise(const BeachSettings& beach, std::uint64_t seed, int shoreA, int shoreB)
+{
+    // Coordinates are doubled so the sample lies halfway between the dry and wet cells.
+    const int x = shoreA % size + shoreB % size;
+    const int y = shoreA / size + shoreB / size;
+    const float broad = Noise(seed, x, y, 44);
+    const float detail = Noise(seed ^ 0x174feaULL, x, y, 18);
+    const float variation = Smooth((0.84f * broad + 0.16f * detail - 0.15f) / 0.70f);
+    return BeachRisePerCell(std::lerp(beach.minAngle, beach.maxAngle, variation));
+}
 }
 
 bool ParseSeed(std::string_view text, std::uint64_t& value)
@@ -606,6 +637,7 @@ bool ParseSeed(std::string_view text, std::uint64_t& value)
 
 bool IsValid(const TerrainSetup& setup)
 {
+    const auto& beach = setup.beach;
     return setup.waterPercent >= 0 && setup.waterPercent <= 100 &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
@@ -613,20 +645,38 @@ bool IsValid(const TerrainSetup& setup)
            setup.hillSlope >= 2 && setup.hillSlope <= 45 &&
            setup.generatorVersion >= 1 && setup.generatorVersion <= latestGeneratorVersion &&
            static_cast<std::size_t>(setup.landscape) < landscapePresets.size() &&
-           (setup.generatorVersion >= 5 || setup.landscape == Landscape::Classic);
+           (setup.generatorVersion >= 5 || setup.landscape == Landscape::Classic) &&
+           beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
+           beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&
+           beach.maxAngle <= BeachSettings::maxAllowedAngle;
 }
 
 TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
 {
     if (!IsValid(setup)) throw std::invalid_argument("Terrain settings are out of range.");
     const auto wet = setup.landscape == Landscape::Classic ? PlaceClassicWater(setup) : PlaceLandscapeWater(setup);
-    const auto toWater = DistanceTo(wet, true);
-    const auto toLand = DistanceTo(wet, false);
+    const auto& beach = setup.beach;
+    const bool varies = beach.varied && beach.minAngle < beach.maxAngle;
+    std::vector<int> nearestWater, nearestLand;
+    const auto toWater = DistanceTo(wet, true, varies ? &nearestWater : nullptr);
+    const auto toLand = DistanceTo(wet, false, varies ? &nearestLand : nullptr);
+    const float fixedRise = BeachRisePerCell(beach.varied ? beach.minAngle : beach.fixedAngle);
+    const auto beachSeed = Mix(setup.seed ^ 0xdd18f5fc5bdd12e7ULL);
     TerrainLayout layout;
     layout.elevation.resize(wet.size());
     for (std::size_t i = 0; i < wet.size(); ++i) {
-        layout.elevation[i] = wet[i] ? -std::min(42.0f, 4.0f * (toLand[i] - 0.5f)) :
-                                      std::min(flatLandHeight, 4.0f * (toWater[i] - 0.5f));
+        const float shoreDistance = (wet[i] ? toLand[i] : toWater[i]) - 0.5f;
+        const float heightLimit = wet[i] ? -seaFloorHeight : flatLandHeight;
+        float rise = fixedRise;
+        if (varies && rise * shoreDistance < heightLimit) {
+            const int other = wet[i] ? nearestLand[i] : nearestWater[i];
+            if (other >= 0) {
+                const int own = wet[i] ? nearestWater[other] : nearestLand[other];
+                if (own >= 0) rise = VariedBeachRise(beach, beachSeed, other, own);
+            }
+        }
+        const float riseFromWaterline = std::min(heightLimit, rise * shoreDistance);
+        layout.elevation[i] = wet[i] ? -riseFromWaterline : riseFromWaterline;
     }
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
     else PlaceMountains(setup, toWater, layout);

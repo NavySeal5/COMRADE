@@ -22,6 +22,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Landscape | General shape of the playable land. **Classic** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** keeps channels of different widths between 7 to 20 land regions. A new preset sets starting water and coast values. The sliders can then change both values. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
 | Coastal border (%) | Percentage of the playable perimeter that touches water connected to the outer map edge. Measure length along the playable perimeter. Show both water and coastal border results. |
+| Beach slope | **Fixed** uses one angle above and below the waterline. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 0.50 to 40 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
 | Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |

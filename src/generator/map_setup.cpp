@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 5;
+constexpr int formatVersion = 6;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -202,7 +202,8 @@ bool Field(const Members& members, std::string_view name, Value& value)
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
 {
     Members fields;
-    if (!Field(root, "terrain", fields) || fields.size() != (version >= 5 ? 6U : 5U) ||
+    const std::size_t fieldCount = version >= 6 ? 7U : version >= 5 ? 6U : 5U;
+    if (!Field(root, "terrain", fields) || fields.size() != fieldCount ||
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
         !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
         !Field(fields, "hillSlope", terrain.hillSlope)) return false;
@@ -213,7 +214,11 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
     const auto preset = std::ranges::find(landscapePresets, id, &LandscapePreset::id);
     if (preset == landscapePresets.end()) return false;
     terrain.landscape = static_cast<Landscape>(preset - landscapePresets.begin());
-    return true;
+    Members beach;
+    return version < 6 ||
+        (Field(fields, "beach", beach) && beach.size() == 4 &&
+         Field(beach, "varied", terrain.beach.varied) && Field(beach, "fixedAngle", terrain.beach.fixedAngle) &&
+         Field(beach, "minAngle", terrain.beach.minAngle) && Field(beach, "maxAngle", terrain.beach.maxAngle));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -349,7 +354,11 @@ std::string EncodeSetup(const MapSettings& settings)
         {"terrain", Object({{"waterPercent", NumberText(terrain.waterPercent)}, {"coastPercent", NumberText(terrain.coastPercent)},
             {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
             {"hillSlope", NumberText(terrain.hillSlope)},
-            {"landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id)}})},
+            {"landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id)},
+            {"beach", Object({{"varied", terrain.beach.varied ? "true" : "false"},
+                              {"fixedAngle", NumberText(terrain.beach.fixedAngle)},
+                              {"minAngle", NumberText(terrain.beach.minAngle)},
+                              {"maxAngle", NumberText(terrain.beach.maxAngle)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

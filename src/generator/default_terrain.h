@@ -24,6 +24,18 @@ inline constexpr std::array landscapePresets{
     LandscapePreset{"archipelago", "Archipelago", 65, 75},
 };
 
+struct BeachSettings {
+    static constexpr float minAllowedAngle = 0.5f;
+    static constexpr float maxAllowedAngle = 40.0f;
+    static constexpr float defaultAngle = 2.93f;
+    bool varied = false;
+    float fixedAngle = defaultAngle;
+    float minAngle = 1.0f;
+    float maxAngle = 37.0f;
+
+    bool operator==(const BeachSettings&) const = default;
+};
+
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
     std::uint64_t seed = 1;
@@ -34,6 +46,7 @@ struct TerrainSetup {
     int hillSlope = 15;
     int generatorVersion = latestGeneratorVersion;
     Landscape landscape = Landscape::Classic;
+    BeachSettings beach{};
 
     bool operator==(const TerrainSetup&) const = default;
 };

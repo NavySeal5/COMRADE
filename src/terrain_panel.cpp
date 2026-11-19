@@ -455,6 +455,10 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         host.log("advanced-map-generator preview landscape %s, water target %d%%, coastal border target %d%%.",
                  map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name,
                  current.setup.waterPercent, current.setup.coastPercent);
+        const auto& beach = current.setup.beach;
+        host.log("advanced-map-generator preview beach %s, angle %.2f to %.2f deg.",
+                 beach.varied ? "varied" : "fixed", beach.varied ? beach.minAngle : beach.fixedAngle,
+                 beach.varied ? beach.maxAngle : beach.fixedAngle);
     } catch (const std::exception&) {
         error = "Map generation failed. Try again with the same settings.";
     }
@@ -748,6 +752,23 @@ void DrawTerrainSettings()
         ImGui::SetTooltip("Water inside the playable border\nPreview estimate %.1f%%", preview->waterPercent);
     }
     ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+    using map_generator::BeachSettings;
+    auto& beach = settings.beach;
+    int beachMode = beach.varied ? 1 : 0;
+    if (ImGui::Combo("Beach slope", &beachMode, "Fixed\0Varied\0")) beach.varied = beachMode == 1;
+    if (beach.varied) {
+        if (ImGui::SliderFloat("Min beach angle (deg)", &beach.minAngle, BeachSettings::minAllowedAngle,
+                               BeachSettings::maxAllowedAngle, "%.2f", clamp)) {
+            beach.maxAngle = std::max(beach.minAngle, beach.maxAngle);
+        }
+        if (ImGui::SliderFloat("Max beach angle (deg)", &beach.maxAngle, BeachSettings::minAllowedAngle,
+                               BeachSettings::maxAllowedAngle, "%.2f", clamp)) {
+            beach.minAngle = std::min(beach.minAngle, beach.maxAngle);
+        }
+    } else {
+        ImGui::SliderFloat("Beach angle (deg)", &beach.fixedAngle, BeachSettings::minAllowedAngle,
+                           BeachSettings::maxAllowedAngle, "%.2f", clamp);
+    }
     ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
     ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
     ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
