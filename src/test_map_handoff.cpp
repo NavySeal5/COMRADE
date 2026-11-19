@@ -52,8 +52,10 @@ constexpr unsigned char placeBuildingPrologue[] = {
     0x48, 0x8D, 0xAC, 0x24, 0xD8, 0x53, 0xFF, 0xFF
 };
 constexpr std::size_t categoryOffset = 0x360;
+constexpr std::size_t buildingsRva = 0x9E6A18;
 constexpr int customsCategory = 20;
 struct Position { float x, y, z; };
+struct BuildingRange { std::uintptr_t begin, end; };
 
 const TsmHost* host = nullptr;
 bool customsProbeAvailable = false;
@@ -168,10 +170,13 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
     constexpr std::size_t placementOriginOffset = 0xF6C;
     constexpr std::size_t placementAngleOffset = 0xF94;
     constexpr std::size_t placementStatusOffset = 0x11A10;
+    constexpr unsigned maxLoggedCalls = 256;
     Position position{};
     float angle = 0.0f;
     int category = 0;
     char name[64]{};
+    BuildingRange before{};
+    BuildingRange after{};
     const bool traceCall = customsProbeActive && caller >= base && caller - base < host->exeSize;
     const bool typeReadable = traceCall && type && ReadCustomsData(typeAddress + categoryOffset, category);
     if (traceCall) {
@@ -179,31 +184,36 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
         if (!typeReadable) ++unreadablePlacementTypes;
         if (typeReadable && category == customsCategory) ++customsCalls;
     }
-    const bool observed = typeReadable && category == customsCategory && world && customsCalls <= 256 &&
-        ReadCustomsData(typeAddress, name) && std::memchr(name, '\0', sizeof(name)) &&
+    const bool sample = traceCall && placementCalls <= maxLoggedCalls;
+    if (sample && (!type || !ReadCustomsData(typeAddress, name) || !std::memchr(name, '\0', sizeof(name)))) {
+        std::memcpy(name, "<unavailable>", sizeof("<unavailable>"));
+    }
+    const bool observed = sample && world &&
         ReadCustomsData(worldAddress + placementOriginOffset, position) &&
-        ReadCustomsData(worldAddress + placementAngleOffset, angle);
+        ReadCustomsData(worldAddress + placementAngleOffset, angle) &&
+        ReadCustomsData(base + buildingsRva, before) && before.begin <= before.end;
 
     originalPlaceBuilding(world, type, third, fourth, fifth, sixth, seventh, eighth);
 
     int status = 0;
-    if (observed && ReadCustomsData(worldAddress + placementStatusOffset, status)) {
-        host->log("advanced-map-generator customs placement return RVA %06llX: %s at x=%.2f y=%.2f z=%.2f, angle=%.4f, status=%d.",
-                  static_cast<unsigned long long>(caller - base), name, position.x, position.y,
-                  position.z, angle, status);
+    if (observed && ReadCustomsData(worldAddress + placementStatusOffset, status) &&
+        ReadCustomsData(base + buildingsRva, after) && after.begin <= after.end) {
+        const auto beforeSlots = static_cast<long long>((before.end - before.begin) / sizeof(std::uintptr_t));
+        const auto afterSlots = static_cast<long long>((after.end - after.begin) / sizeof(std::uintptr_t));
+        host->log("advanced-map-generator placement return RVA %06llX: %s, input category %d, x=%.2f y=%.2f z=%.2f, angle=%.4f, status=%d, slots=%lld to %lld.",
+                  static_cast<unsigned long long>(caller - base), name, category, position.x, position.y,
+                  position.z, angle, status, beforeSlots, afterSlots);
     }
 }
 
 void LogCustomsHouses(const char* phase)
 {
-    constexpr std::size_t buildingsRva = 0x9E6A18;
     constexpr std::size_t typeOffset = 0x318;
     constexpr std::size_t transformZOffset = 0x340;
     constexpr std::size_t originOffset = 0x350;
     constexpr std::size_t factionOffset = 0x9EC;
     constexpr std::size_t maxBuildings = 262144;
     constexpr unsigned maxLoggedHouses = 128;
-    struct BuildingRange { std::uintptr_t begin, end; };
 
     BuildingRange buildings{};
     const auto list = reinterpret_cast<std::uintptr_t>(host->exeBase + buildingsRva);

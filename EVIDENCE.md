@@ -297,7 +297,8 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Base-game house types and connections | Pass offline | The installed building definition files give the road and rail counts below. |
 | Stock land house placement | Pass in 0.3.5 | The stock new-game path added 18 land customs houses on the four borders of the default generated map. |
 | Faction codes | Pass in 0.3.6 | Code 3 is Western and maps to the blue border and dollars. Code 4 is Soviet and maps to the red border and rubles. The air house names identify both codes, and all 18 land houses used the code for their border. |
-| Placement call and angle | Pending in game | Version 0.3.6 recorded the final transforms but found no customs calls from the four selected call sites. Version 0.3.7 checks all callers of the same routine during map generation. |
+| Land customs generation phase | Pass in 0.3.7 | The map had two air houses before city generation and 18 additional land houses after city generation. |
+| Placement call and angle | Pending in game | The routine at `0x2BAD60` ran 29 times in 0.3.7. No input descriptor reported category 20. Version 0.3.8 logs all placement inputs and the change in building slots for each call. |
 | Road and rail connections after save and reload | Pass in 0.3.5 | The user confirmed that both connections worked before and after a reload. The loader log records the new test save and successful game initialization after reload. |
 | Trade currencies for both factions | Pass in 0.3.5 | The user confirmed that the red border used rubles and the blue border used dollars. Trade used the same currencies after reload. |
 
@@ -354,13 +355,21 @@ The runtime log is `build/tesmio-customs-trace/step4-0.3.6-game-check.log`. The 
 
 Version 0.3.7 records the caller of each customs call to `0x2BAD60` from the game executable during an armed default map launch. It also counts all placement calls and unreadable types. The verified loading pause at `0x437D2E` adds a building-list reading just before city generation. This reading can show whether the stock game places the land houses earlier in the load.
 
-`./build.cmd` passed. The staged DLL in `build/tesmio-customs-phases/plugins` matches the build output. Its SHA-256 is `ffdc494b6838e6d988f5dea4817a2386902ad2969e342fb9eafd361d05192a98`. The in-game check is pending.
+`./build.cmd` passed. The staged DLL in `build/tesmio-customs-phases/plugins` matches the build output. Its SHA-256 is `ffdc494b6838e6d988f5dea4817a2386902ad2969e342fb9eafd361d05192a98`.
+
+The log is `build/tesmio-customs-phases/step4-0.3.7-game-check.log`. The building list had two slots before terrain generation and before city generation. Both slots contained air customs houses. After city generation it had 31 slots and 20 customs houses, including 18 land houses. The routine at `0x2BAD60` ran 29 times. All input category fields were readable, and none matched category 20. The equal counts of calls and new slots do not identify which calls added land houses. The game completed initialization.
+
+### Unfiltered placement check in 0.3.8
+
+Version 0.3.8 logs the input asset name, category, position, angle, status, and slot counts before and after each of the first 256 placement calls. It records calls with any input category. Compare the inputs and slot counts with the final land customs houses. The trace makes no changes to the stock placement inputs.
+
+`./build.cmd` passed. The staged DLL in `build/tesmio-customs-inputs/plugins` matches the build output. Its SHA-256 is `3f88041ce2a010138980b6915934473e76a49cba4953f102c422712315c0c8dd`. The in-game check is pending.
 
 Use the default generator settings and **Don't build anything**. In **Advanced Map Generator**, select **Generate**, then select **Create new default map**. Read the local log after the user reports that the map loaded.
 
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
-$runtime = (Resolve-Path '.\build\tesmio-customs-phases').Path
+$runtime = (Resolve-Path '.\build\tesmio-customs-inputs').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
