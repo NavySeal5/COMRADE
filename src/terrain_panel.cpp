@@ -61,8 +61,6 @@ TerrainSetup settings;
 DepositSetup depositSettings;
 CustomsSetup customsSettings;
 Biome biomeSettings = Biome::Default;
-int selectedDeposit = 0;
-int selectedFaction = 0;
 auto showDeposits = [] {
     std::array<bool, map_generator::depositNames.size()> visible{};
     visible.fill(true);
@@ -550,12 +548,9 @@ void DrawCustomsLegend()
     }
 }
 
-void DrawPreview(bool current)
+void DrawPreview(bool current, float imageSize, bool legendBeside)
 {
-    const auto screen = ImGui::GetIO().DisplaySize;
-    const float imageSize = std::clamp(std::min(screen.x * 0.40f, screen.y * 0.49f), 220.0f, 410.0f);
     ImGui::BeginGroup();
-    ImGui::Checkbox("Show customs houses", &showCustoms);
     ImGui::BeginGroup();
     const auto corner = ImGui::GetCursorScreenPos();
     bool imageHovered = false;
@@ -567,8 +562,11 @@ void DrawPreview(bool current)
                                                 IM_COL32(22, 31, 38, 255));
         ImGui::Dummy({imageSize, imageSize});
     }
-    ImGui::SameLine(0.0f, 14.0f);
+    if (legendBeside) ImGui::SameLine(0.0f, 14.0f);
+    ImGui::BeginGroup();
     DrawDepositLegend();
+    ImGui::Checkbox("Customs houses", &showCustoms);
+    ImGui::EndGroup();
     if (previewTexture) DrawLayers(corner, imageSize, imageHovered);
     ImGui::EndGroup();
     if (!previewTexture) {
@@ -593,10 +591,6 @@ void DrawPreview(bool current)
         if (showCustoms) {
             if (previewSettings.customs.enabled) {
                 DrawCustomsLegend();
-                if (ImGui::TreeNode("Customs counts")) {
-                    DrawCustomsCounts();
-                    ImGui::TreePop();
-                }
                 ImGui::TextDisabled("The game checks each site during launch.");
             } else {
                 ImGui::TextDisabled("The game selects stock customs sites at launch.");
@@ -608,72 +602,147 @@ void DrawPreview(bool current)
 
 void DrawBiomeSelection()
 {
-    if (!ImGui::BeginCombo("Biome", biomes[BiomeIndex(biomeSettings)].name)) return;
+    ImGui::TextUnformatted("Biome");
     for (std::size_t index = 0; index < biomes.size(); ++index) {
         const auto biome = static_cast<Biome>(index);
         const bool available = biome == Biome::Default || test_map_handoff::BiomeAvailable(biome);
-        if (ImGui::Selectable(biomes[index].name, biome == biomeSettings,
-                               available ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled)) {
-            biomeSettings = biome;
-        }
-        if (biome == biomeSettings) ImGui::SetItemDefaultFocus();
+        if (index % 2 != 0) ImGui::SameLine(138.0f);
+        ImGui::BeginDisabled(!available);
+        if (ImGui::RadioButton(biomes[index].name, biome == biomeSettings)) biomeSettings = biome;
+        ImGui::EndDisabled();
     }
-    ImGui::EndCombo();
+}
+
+constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
+constexpr auto tableStyle = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH;
+
+void DrawTerrainSettings()
+{
+    DrawBiomeSelection();
+    if (settings.generatorVersion == 1 && ImGui::Button("Use new terrain and deposits")) {
+        settings.generatorVersion = map_generator::latestGeneratorVersion;
+    }
+    ImGui::Spacing();
+    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
+    ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+    ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
+    ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
+    ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
+}
+
+void DrawDepositSettings()
+{
+    if (!ImGui::BeginTable("Deposit settings", 4, tableStyle)) return;
+    ImGui::TableSetupColumn("Generate", ImGuiTableColumnFlags_WidthStretch, 1.4f);
+    ImGui::TableSetupColumn("Richness (%)", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Area (km2)", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Spacing (km)", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableHeadersRow();
+    for (std::size_t type = 0; type < depositSettings.size(); ++type) {
+        auto& resource = depositSettings[type];
+        ImGui::PushID(static_cast<int>(type));
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::Checkbox(map_generator::depositNames[type], &resource.enabled);
+        ImGui::BeginDisabled(!resource.enabled);
+        ImGui::TableSetColumnIndex(1);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::SliderInt("##Richness", &resource.richness, 0, 100, "%d", clamp);
+        ImGui::TableSetColumnIndex(2);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::SliderFloat("##Patch area", &resource.areaKm2, 0.25f, 4.0f, "%.2f", clamp);
+        ImGui::TableSetColumnIndex(3);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::SliderFloat("##Patch spacing", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
+        ImGui::EndDisabled();
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+}
+
+void DrawCustomsSettings()
+{
+    const bool available = test_map_handoff::CustomsAvailable();
+    ImGui::BeginDisabled(!available);
+    ImGui::Checkbox("Set customs house counts", &customsSettings.enabled);
+    ImGui::BeginDisabled(!customsSettings.enabled);
+    if (ImGui::BeginTable("Customs settings", 3, tableStyle)) {
+        ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthStretch, 1.7f);
+        ImGui::TableSetupColumn("West", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableSetupColumn("Soviet", ImGuiTableColumnFlags_WidthStretch);
+        ImGui::TableHeadersRow();
+        for (std::size_t type = 0; type < map_generator::customsTypes.size(); ++type) {
+            ImGui::PushID(static_cast<int>(type));
+            ImGui::TableNextRow();
+            ImGui::TableSetColumnIndex(0);
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextUnformatted(map_generator::customsTypes[type]);
+            for (std::size_t faction = 0; faction < customsSettings.counts.size(); ++faction) {
+                ImGui::TableSetColumnIndex(static_cast<int>(faction) + 1);
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderInt(faction == 0 ? "##West" : "##Soviet", &customsSettings.counts[faction][type],
+                                 0, CustomsSetup::maxCount, "%d", clamp);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndTable();
+    }
+    ImGui::SliderFloat("Min. spacing (km)", &customsSettings.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
+    ImGui::EndDisabled();
+    ImGui::EndDisabled();
+    if (!available) ImGui::TextDisabled("Customs controls are unavailable on this build.");
+    if (preview && previewSettings.customs.enabled && customsSettings.enabled) {
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Customs counts from the last preview");
+        DrawCustomsCounts();
+    }
+}
+
+void DrawSettingsTabs()
+{
+    if (!ImGui::BeginTabBar("Map settings")) return;
+    if (ImGui::BeginTabItem("Terrain")) {
+        DrawTerrainSettings();
+        ImGui::EndTabItem();
+    }
+    if (ImGui::BeginTabItem("Deposits")) {
+        DrawDepositSettings();
+        ImGui::EndTabItem();
+    }
+    if (ImGui::BeginTabItem("Customs houses")) {
+        DrawCustomsSettings();
+        ImGui::EndTabItem();
+    }
+    ImGui::EndTabBar();
 }
 }
 
 Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 {
-    ImGui::BeginGroup();
+    const auto screen = ImGui::GetIO().DisplaySize;
+    const bool stacked = screen.x < 820.0f;
+    const bool legendBeside = screen.x >= 1000.0f;
+    const float legendWidth = legendBeside ? 180.0f : 0.0f;
+    const float settingsWidth = stacked ? std::max(240.0f, screen.x - 76.0f) :
+        std::clamp(screen.x * 0.27f, 365.0f, 440.0f);
+    const float mapWidth = screen.x - 76.0f - (stacked ? 0.0f : settingsWidth) - legendWidth;
+    const float imageSize = std::clamp(std::min(mapWidth, screen.y * 0.59f), 180.0f, 560.0f);
+    const float width = stacked ? settingsWidth : settingsWidth + imageSize + legendWidth + 20.0f;
+    if (!ImGui::BeginTable("Map workspace", stacked ? 1 : 2, ImGuiTableFlags_SizingFixedFit, {width, 0})) {
+        return escapePressed ? Action::Escape : Action::KeepOpen;
+    }
+    ImGui::TableSetupColumn("Settings", ImGuiTableColumnFlags_WidthFixed, settingsWidth);
+    if (!stacked) ImGui::TableSetupColumn("Preview", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(0);
     ImGui::BeginDisabled(generating || test_map_handoff::Armed());
     ImGui::PushItemWidth(170.0f);
     if (ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) {
         sharingMessage = nullptr;
     }
     DrawSharingControls();
-    constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
-    if (ImGui::TreeNodeEx("Terrain", ImGuiTreeNodeFlags_DefaultOpen)) {
-        DrawBiomeSelection();
-        if (settings.generatorVersion == 1 && ImGui::Button("Use new terrain and deposits")) {
-            settings.generatorVersion = map_generator::latestGeneratorVersion;
-        }
-        ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
-        ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
-        ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
-        ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
-        ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
-        ImGui::TreePop();
-    }
-    if (ImGui::TreeNode("Deposits")) {
-        ImGui::Combo("Resource", &selectedDeposit, map_generator::depositNames.data(),
-                     static_cast<int>(map_generator::depositNames.size()));
-        auto& resource = depositSettings[static_cast<std::size_t>(selectedDeposit)];
-        ImGui::Checkbox("Available", &resource.enabled);
-        ImGui::BeginDisabled(!resource.enabled);
-        ImGui::SliderInt("Richness (%)", &resource.richness, 0, 100, "%d", clamp);
-        ImGui::SliderFloat("Patch area (km2)", &resource.areaKm2, 0.25f, 4.0f, "%.2f", clamp);
-        ImGui::SliderFloat("Patch spacing (km)", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
-        ImGui::EndDisabled();
-        ImGui::TreePop();
-    }
-    if (ImGui::TreeNode("Customs houses")) {
-        ImGui::BeginDisabled(!test_map_handoff::CustomsAvailable());
-        ImGui::Checkbox("Set customs house counts", &customsSettings.enabled);
-        ImGui::BeginDisabled(!customsSettings.enabled);
-        ImGui::Combo("Faction", &selectedFaction, map_generator::customsFactions.data(),
-                     static_cast<int>(map_generator::customsFactions.size()));
-        ImGui::PushID(selectedFaction);
-        auto& counts = customsSettings.counts[static_cast<std::size_t>(selectedFaction)];
-        for (std::size_t type = 0; type < counts.size(); ++type) {
-            ImGui::SliderInt(map_generator::customsTypes[type], &counts[type], 0, CustomsSetup::maxCount, "%d", clamp);
-        }
-        ImGui::PopID();
-        ImGui::SliderFloat("Min. spacing (km)", &customsSettings.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
-        ImGui::EndDisabled();
-        ImGui::EndDisabled();
-        if (!test_map_handoff::CustomsAvailable()) ImGui::TextDisabled("Customs controls are unavailable on this build.");
-        ImGui::TreePop();
-    }
+    ImGui::Spacing();
+    DrawSettingsTabs();
     ImGui::PopItemWidth();
     ImGui::EndDisabled();
 
@@ -728,11 +797,15 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     }
     ImGui::Spacing();
     const bool backPressed = ImGui::Button("Back", {110, 28});
-    ImGui::EndGroup();
-    if (escapePressed || backPressed) return escapePressed ? Action::Escape : Action::Back;
+    if (escapePressed || backPressed) {
+        ImGui::EndTable();
+        return escapePressed ? Action::Escape : Action::Back;
+    }
     const bool ready = ReadResult(device, host, current, valid);
-    ImGui::SameLine(0, 22.0f);
-    DrawPreview(valid && current == previewSettings);
+    if (stacked) ImGui::TableNextRow();
+    ImGui::TableSetColumnIndex(stacked ? 0 : 1);
+    DrawPreview(valid && current == previewSettings, imageSize, legendBeside);
+    ImGui::EndTable();
     return ready ? Action::Launch : Action::KeepOpen;
 }
 

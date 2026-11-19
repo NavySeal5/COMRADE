@@ -626,3 +626,13 @@ Each deposit type has a checkbox in the color key. The checkboxes start selected
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-preview-checkboxes/plugins` matches the build. SHA-256 `c92b2293a30613c086b6b36f437531c4a854eb20a4b8e8926796cb6ecd7bc669`. |
 | Deposit visibility | Pass in local check | `build/check_preview.cmd` checked rendering with all types, each type alone, coal and gravel together, and no types. Visibility changes kept the map settings and did not request another generation. |
 | In-game layout and controls | Pending | Check the larger panel and preview. Clear and select checkboxes for more than one deposit type. |
+
+### Tabbed workspace in 0.9.2
+
+The **Terrain**, **Deposits**, and **Customs houses** tabs show the controls for one group at a time. The Deposits tab has one row per resource. The Customs houses tab shows both factions in the same table. The map and its visibility controls stay on the screen as the player changes tabs. The map is 560 pixels wide at 1920 × 1080. On smaller screens it scales to fit, and the legend can move below the map.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-tabbed-workspace/plugins` matches the build. SHA-256 `0bedc9e1d7fdced464cf72727e310f2dbacbb0dc2e262f2f7b0a32b661ffc7cd`. |
+| Tab switching and preview size | Pass in local check | `build/check_preview.cmd` switched through all three tabs. The map drew at 560 pixels without horizontal clipping on each tab at 1920 × 1080. The 1280 × 720 check drew the map at about 425 pixels. Tab changes did not request a generation. |
+| In-game layout and controls | Pending | Open all three tabs. Check the map size, the deposit and customs tables, and the preview checkboxes. |

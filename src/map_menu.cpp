@@ -170,6 +170,13 @@ void SetMenuStyle(ImGuiIO& io)
     colors[ImGuiCol_FrameBgActive] = colors[ImGuiCol_ButtonActive] = colors[ImGuiCol_HeaderActive] = pressed;
     colors[ImGuiCol_Button] = colors[ImGuiCol_Header] = button;
     colors[ImGuiCol_CheckMark] = colors[ImGuiCol_SliderGrab] = colors[ImGuiCol_SliderGrabActive] = accent;
+    colors[ImGuiCol_Tab] = colors[ImGuiCol_TabDimmed] = button;
+    colors[ImGuiCol_TabHovered] = hover;
+    colors[ImGuiCol_TabSelected] = colors[ImGuiCol_TabDimmedSelected] = field;
+    colors[ImGuiCol_TabSelectedOverline] = colors[ImGuiCol_TabDimmedSelectedOverline] = accent;
+    colors[ImGuiCol_TableHeaderBg] = button;
+    colors[ImGuiCol_TableBorderLight] = {border.x, border.y, border.z, 0.4f};
+    colors[ImGuiCol_TableRowBgAlt] = {button.x, button.y, button.z, 0.25f};
     colors[ImGuiCol_TextSelectedBg] = {0.73f, 0.36f, 0.29f, 0.45f};
 
     char windows[MAX_PATH];
@@ -342,7 +349,6 @@ void DrawMenu()
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, display, IM_COL32(0, 0, 0, 125));
         ImGui::SetNextWindowPos({display.x * 0.5f, display.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
         ImGui::SetNextWindowSizeConstraints({0, 0}, {display.x - 32.0f, display.y - 32.0f});
-        // A combo popup needs to keep focus on the following frames.
         if (openedThisFrame) ImGui::SetNextWindowFocus();
         ImGui::Begin("##MapGeneratorPanel", nullptr, flags);
         ImGui::PushFont(nullptr, 18.0f);
