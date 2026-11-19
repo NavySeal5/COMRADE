@@ -98,7 +98,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 - Refresh the preview when the panel opens or a map setting changes. Wait until the player releases a slider or completes a text edit.
 - Check terrain orientation and layer alignment. Handle repeated requests, rapid settings changes, and return to the main menu while a preview is running.
 
-**Check.** Compare the preview and loaded map for coastline, hill regions, deposit locations, and customs sites. Check that a newer request takes priority over a preview in progress. Verify that **Preview** stops before full-resolution generation and creates no game files.
+**Check.** Compare the preview and loaded map for coastline, hill regions, deposit locations, and customs sites. Check that a newer request takes priority over a preview in progress. Verify that the preview stops before full-resolution generation and creates no game files.
 
 ## Step 8. Add clipboard sharing
 

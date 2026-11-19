@@ -778,3 +778,14 @@ The panel requests a preview on open and after a valid map setting changes. It w
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-ui-cleanup/plugins` matches the build. SHA-256 `5ba70f951c6db28e60dc3f744a52d7c100f930827610ddb4a4880e77b96c22c1`. |
 | Automatic preview and slider release | Pass in local checks | The preview check moved the gravel count slider through two positions while held. It saw no request during the drag and one preview after release. It also checked automatic preview on open, deposit toggle and reroll, window layout, and request replacement. The setup sharing check passed. |
 | In-game automatic preview | Pending | Open the panel. Drag a slider and hold it, then release it. Check the map before and after release. Change a checkbox and check that the map refreshes. |
+
+### Preview controls in 0.10.11
+
+The preview refreshes automatically. The panel no longer shows a preview button or a progress message for preview work. It still shows progress during full map generation.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Automatic preview in 0.10.10 | Pass for refresh | The user observed repeated previews and the brief status message. The loader log reports version 0.10.10 and completed previews. Slider release timing was checked locally. |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `c7541318f90cf9489448cf4219af265d23bbc6a5f472e9c8888ba323295f6887`. The previous launcher DLL was in use. |
+| Preview controls and slider release | Pass in local checks | The preview check captured panel text while a preview request was in progress. It verified removal of the button and status text, automatic refresh, and the slider release rule. The setup sharing check passed. |
+| In-game preview controls | Pending | Change a map setting and check that the preview refreshes and **Back** stays in place. |

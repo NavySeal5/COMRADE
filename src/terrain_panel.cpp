@@ -657,9 +657,7 @@ void DrawPreview(bool current, float imageSize, bool legendBeside)
     ImGui::EndGroup();
     if (previewTexture) DrawLayers(corner, imageSize, imageHovered);
     ImGui::EndGroup();
-    if (!previewTexture) {
-        ImGui::TextDisabled("Select Preview to see the terrain.");
-    } else {
+    if (previewTexture) {
         const auto& setup = previewSettings.setup;
         if (!current) ImGui::Text("Preview is out of date. Seed %llu.", static_cast<unsigned long long>(setup.seed));
         if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
@@ -914,22 +912,16 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
             error = "Generation canceled.";
         }
     } else {
-        ImGui::BeginDisabled(!valid || generating);
-        if (ImGui::Button("Preview")) Run({current, false, false});
-        ImGui::SameLine();
-        ImGui::BeginDisabled(!canLaunchBiome || needsEmptyMap);
+        ImGui::BeginDisabled(!valid || !canLaunchBiome || needsEmptyMap);
         if (needsApproval) {
             if (ImGui::Button(shortage ? "Use available sites" : "Generate without road access")) Run({current, true, true});
         } else if (ImGui::Button("Generate")) {
             Run({current, true, false});
         }
         ImGui::EndDisabled();
-        ImGui::EndDisabled();
     }
     if (!valid) ImGui::TextDisabled("Check the seed and map settings.");
-    else if (queued || (pending.valid() && !discard)) {
-        ImGui::TextDisabled(generating ? "Generating map..." : "Preparing preview...");
-    }
+    else if (generating) ImGui::TextDisabled("Generating map...");
     else if (error) ImGui::TextWrapped("%s", error);
     else if (!test_map_handoff::Available()) ImGui::TextDisabled("Map launch is unavailable on this build.");
     else if (!canLaunchBiome) ImGui::TextWrapped("This biome is not available in the game.");
