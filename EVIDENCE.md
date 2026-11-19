@@ -636,3 +636,13 @@ The **Terrain**, **Deposits**, and **Customs houses** tabs show the controls for
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-tabbed-workspace/plugins` matches the build. SHA-256 `0bedc9e1d7fdced464cf72727e310f2dbacbb0dc2e262f2f7b0a32b661ffc7cd`. |
 | Tab switching and preview size | Pass in local check | `build/check_preview.cmd` switched through all three tabs. The map drew at 560 pixels without horizontal clipping on each tab at 1920 × 1080. The 1280 × 720 check drew the map at about 425 pixels. Tab changes did not request a generation. |
 | In-game layout and controls | Pending | Open all three tabs. Check the map size, the deposit and customs tables, and the preview checkboxes. |
+
+### Fixed panel size in 0.9.3
+
+The generator window keeps the same size and position at a given screen resolution. Tabs, status messages, and preview results scroll inside the window if they need more space.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-fixed-panel/plugins` matches the build. SHA-256 `e18b1bbc30e20458672399f1a0b924357d4197d15650aae796c48c2e8508e2e8`. |
+| Window size and position | Pass in local check | `build/check_preview.cmd` compared window bounds with different tabs, status messages, and preview states at 1920 × 1080. The window and preview scaled at 1280 × 720, then kept the same bounds when a message appeared. |
+| In-game layout | Pending | Compare the panel bounds before and after a preview and a clipboard message. |

@@ -299,15 +299,15 @@ bool InitGui(IDXGISwapChain* swap)
 
 void DrawMenu()
 {
-    constexpr auto flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                           ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize;
+    constexpr auto flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                           ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings;
     auto& io = ImGui::GetIO();
     const auto display = io.DisplaySize;
     bool launcherHovered = false;
     bool openedThisFrame = false;
     if (!panelOpen) {
         ImGui::SetNextWindowPos({display.x * 0.50f, display.y * 0.77f}, ImGuiCond_Always, {0.5f, 0.0f});
-        ImGui::Begin("##MapGeneratorButton", nullptr, flags);
+        ImGui::Begin("##MapGeneratorButton", nullptr, flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::PushFont(nullptr, 18.0f);
         if (ImGui::Button("Advanced Map Generator", {245, 38})) {
             panelOpen = true;
@@ -348,7 +348,8 @@ void DrawMenu()
     if (panelOpen) {
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, display, IM_COL32(0, 0, 0, 125));
         ImGui::SetNextWindowPos({display.x * 0.5f, display.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
-        ImGui::SetNextWindowSizeConstraints({0, 0}, {display.x - 32.0f, display.y - 32.0f});
+        const auto size = terrain_panel::WindowSize();
+        ImGui::SetNextWindowSize({size.width, size.height}, ImGuiCond_Always);
         if (openedThisFrame) ImGui::SetNextWindowFocus();
         ImGui::Begin("##MapGeneratorPanel", nullptr, flags);
         ImGui::PushFont(nullptr, 18.0f);

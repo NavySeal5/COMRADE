@@ -715,9 +715,16 @@ void DrawSettingsTabs()
     }
     ImGui::EndTabBar();
 }
-}
 
-Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
+struct WorkspaceLayout {
+    bool stacked;
+    bool legendBeside;
+    float settingsWidth;
+    float imageSize;
+    float width;
+};
+
+WorkspaceLayout GetWorkspaceLayout()
 {
     const auto screen = ImGui::GetIO().DisplaySize;
     const bool stacked = screen.x < 820.0f;
@@ -728,6 +735,24 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const float mapWidth = screen.x - 76.0f - (stacked ? 0.0f : settingsWidth) - legendWidth;
     const float imageSize = std::clamp(std::min(mapWidth, screen.y * 0.59f), 180.0f, 560.0f);
     const float width = stacked ? settingsWidth : settingsWidth + imageSize + legendWidth + 20.0f;
+    return {stacked, legendBeside, settingsWidth, imageSize, width};
+}
+}
+
+PanelSize WindowSize()
+{
+    const auto layout = GetWorkspaceLayout();
+    const auto screen = ImGui::GetIO().DisplaySize;
+    const auto& style = ImGui::GetStyle();
+    const float width = layout.width + 2.0f * style.WindowPadding.x + style.ScrollbarSize + 4.0f;
+    const float height = layout.stacked ? screen.y : layout.imageSize + 245.0f;
+    return {std::min(width, std::max(32.0f, screen.x - 32.0f)),
+            std::min(height, std::max(32.0f, screen.y - 32.0f))};
+}
+
+Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
+{
+    const auto [stacked, legendBeside, settingsWidth, imageSize, width] = GetWorkspaceLayout();
     if (!ImGui::BeginTable("Map workspace", stacked ? 1 : 2, ImGuiTableFlags_SizingFixedFit, {width, 0})) {
         return escapePressed ? Action::Escape : Action::KeepOpen;
     }
