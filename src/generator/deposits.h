@@ -7,9 +7,11 @@
 #include <vector>
 
 namespace map_generator {
-inline constexpr std::array depositNames{"Coal", "Iron", "Oil", "Uranium", "Bauxite"};
-inline constexpr std::array depositCounts{5, 5, 4, 3, 3};
+inline constexpr std::array depositNames{"Coal", "Iron", "Oil", "Uranium", "Bauxite", "Gravel"};
+inline constexpr std::array depositCounts{5, 5, 4, 3, 3, 5};
+inline constexpr std::size_t gravelIndex = depositNames.size() - 1;
 inline constexpr int resourceMapSize = 1024;
+inline constexpr int gravelMaskSize = 2048;
 
 struct DepositSettings {
     bool enabled = true;
@@ -33,6 +35,7 @@ struct DepositPatch {
 
 using DepositPlan = std::array<std::vector<DepositPatch>, depositNames.size()>;
 using ResourceMaps = std::array<std::vector<std::uint32_t>, 2>;
+using GravelMask = std::vector<std::uint8_t>;
 // The native texture getter returns oil, iron and coal in bytes 2, 1 and 0.
 // The second map uses bytes 2 and 1 for uranium and bauxite.
 inline constexpr std::array<std::uint32_t, 2> depositMasks{0x00FFFFFF, 0x00FFFF00};
@@ -40,4 +43,5 @@ inline constexpr std::array<std::uint32_t, 2> depositMasks{0x00FFFFFF, 0x00FFFF0
 bool IsValid(const DepositSetup& setup);
 DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
+GravelMask MakeGravelMask(const DepositPlan& plan);
 }

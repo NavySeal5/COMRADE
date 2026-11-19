@@ -33,6 +33,7 @@ struct Work {
     std::shared_ptr<const TerrainLayout> layout;
     DepositPlan plan;
     map_generator::ResourceMaps resourceMaps;
+    map_generator::GravelMask gravel;
     std::vector<float> samples;
     bool full = false;
 };
@@ -55,7 +56,7 @@ void StartWork(TerrainSetup setup, DepositSetup deposits, bool full)
 {
     auto cached = setup == previewSetup ? preview : nullptr;
     std::packaged_task<Work()> work([setup, deposits, full, cached = std::move(cached)] {
-        Work result{setup, deposits, cached, {}, {}, {}, full};
+        Work result{setup, deposits, cached, {}, {}, {}, {}, full};
         if (!result.layout) {
             result.layout = std::make_shared<TerrainLayout>(map_generator::GenerateDefaultTerrain(setup));
         }
@@ -63,6 +64,7 @@ void StartWork(TerrainSetup setup, DepositSetup deposits, bool full)
         if (full) {
             result.samples = map_generator::MakeGameHeightmap(*result.layout);
             result.resourceMaps = map_generator::MakeResourceMaps(result.plan);
+            result.gravel = map_generator::MakeGravelMask(result.plan);
         }
         return result;
     });
@@ -121,7 +123,7 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
         previewDepositSetup = result.deposits;
         previewDeposits = std::move(result.plan);
         if (result.full) {
-            if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps))) {
+            if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps), std::move(result.gravel))) {
                 error = "The game could not prepare this map for launch.";
                 return false;
             }

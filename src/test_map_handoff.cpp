@@ -31,10 +31,12 @@ using SetColor = void (*)(void*, int, int, unsigned long);
 using PlaceBuilding = void (*)(void*, const void*, bool, bool, std::uintptr_t, int, bool, bool);
 using map_generator::HeightmapDds;
 using map_generator::ResourceMaps;
+using map_generator::GravelMask;
 
 struct GeneratedMap {
     HeightmapDds heightmap;
     ResourceMaps resources;
+    GravelMask gravel;
 };
 
 constexpr char engineName[] = "C3DDLL64.dll";
@@ -71,6 +73,8 @@ constexpr std::size_t buildingsRva = 0x9E6A18;
 struct Position { float x, y, z; };
 struct BuildingRange { std::uintptr_t begin, end; };
 constexpr int resourceMapSize = map_generator::resourceMapSize;
+constexpr int gravelMaskSize = map_generator::gravelMaskSize;
+constexpr std::size_t gameObjectRva = 0x9941F0;
 constexpr int referenceColumn = 256;
 constexpr int referenceRow = 675;
 constexpr int referenceOuter = 24;
@@ -93,6 +97,7 @@ SetColor setColor = nullptr;
 bool referenceDepositAvailable = false;
 bool generatedDepositsAvailable = false;
 GetTexture getTexture = nullptr;
+GetTexture getMaskTexture = nullptr;
 GetInt getWidth = nullptr;
 GetInt getHeight = nullptr;
 GetInt getFormat = nullptr;
@@ -204,36 +209,31 @@ bool ReferenceSiteIsFlat(const HeightmapDds& image)
     return true;
 }
 
-void* GetResourceTexture(std::uintptr_t game, std::size_t index)
+bool CheckColorTexture(void* texture, int size)
 {
-    constexpr std::size_t resourceMapOffset = 0xF00;
     constexpr std::size_t textureWidthOffset = 0x14;
     constexpr std::size_t textureHeightOffset = 0x18;
     constexpr std::size_t openSlot = 0x80 / sizeof(void*);
     constexpr std::size_t closeSlot = 0x90 / sizeof(void*);
     constexpr std::size_t getSlot = 0xA0 / sizeof(void*);
     constexpr std::size_t setSlot = 0xB8 / sizeof(void*);
-    std::uintptr_t resource = 0;
+    const auto resource = reinterpret_cast<std::uintptr_t>(texture);
     void** table = nullptr;
     int width = 0;
     int height = 0;
-    if (!ReadGameData(game + resourceMapOffset + index * sizeof(void*), resource) || !resource ||
-        !ReadGameData(resource + textureWidthOffset, width) || width != resourceMapSize ||
-        !ReadGameData(resource + textureHeightOffset, height) || height != resourceMapSize ||
-        !ReadGameData(resource, table) || !table || !host->readablePtr(table, (setSlot + 1) * sizeof(void*)) ||
-        table[openSlot] != reinterpret_cast<void*>(openTexture) ||
-        table[closeSlot] != reinterpret_cast<void*>(closeTexture) ||
-        table[getSlot] != reinterpret_cast<void*>(getColor) || table[setSlot] != reinterpret_cast<void*>(setColor)) {
-        return nullptr;
-    }
-    return reinterpret_cast<void*>(resource);
+    return resource && ReadGameData(resource + textureWidthOffset, width) && width == size &&
+        ReadGameData(resource + textureHeightOffset, height) && height == size &&
+        ReadGameData(resource, table) && table && host->readablePtr(table, (setSlot + 1) * sizeof(void*)) &&
+        table[openSlot] == reinterpret_cast<void*>(openTexture) &&
+        table[closeSlot] == reinterpret_cast<void*>(closeTexture) &&
+        table[getSlot] == reinterpret_cast<void*>(getColor) && table[setSlot] == reinterpret_cast<void*>(setColor);
 }
 
-bool OpenResourceTexture(void* texture)
+bool OpenColorTexture(void* texture, int size)
 {
     constexpr std::size_t mappedDataOffset = 0x158;
     constexpr std::size_t rowPitchOffset = 0x160;
-    constexpr unsigned rowSize = resourceMapSize * sizeof(unsigned long);
+    const auto rowSize = static_cast<unsigned>(size * sizeof(unsigned long));
 
     const auto resource = reinterpret_cast<std::uintptr_t>(texture);
     openTexture(texture);
@@ -242,7 +242,7 @@ bool OpenResourceTexture(void* texture)
     if (!ReadGameData(resource + mappedDataOffset, pixels) || !pixels) return false;
     if (!ReadGameData(resource + rowPitchOffset, pitch) || pitch < rowSize ||
         pitch > 65536 || pitch % sizeof(unsigned long) ||
-        !host->readablePtr(pixels, static_cast<std::size_t>(pitch) * (resourceMapSize - 1) + rowSize)) {
+        !host->readablePtr(pixels, static_cast<std::size_t>(pitch) * (size - 1) + rowSize)) {
         closeTexture(texture);
         return false;
     }
@@ -271,23 +271,47 @@ bool WriteReferenceDeposit(void* texture)
     return center == referenceInnerRichness && band == referenceOuterRichness && outside == 0;
 }
 
+template<class Pixel>
+bool WriteDepositTexture(void* texture, const std::vector<Pixel>& values, int size,
+                         unsigned long mask, std::uint64_t& checksum)
+{
+    bool verified = true;
+    checksum = 14695981039346656037ULL;
+    for (int row = 0; row < size; ++row) {
+        for (int column = 0; column < size; ++column) {
+            const auto expected = static_cast<unsigned long>(values[row * size + column]);
+            const auto previous = getColor(texture, column, row);
+            const auto color = (previous & ~mask) | expected;
+            if (color != previous) setColor(texture, column, row, color);
+            const auto actual = getColor(texture, column, row);
+            verified &= actual == color;
+            checksum = (checksum ^ (actual & mask)) * 1099511628211ULL;
+        }
+    }
+    closeTexture(texture);
+    return verified;
+}
+
 bool WriteDeposits(const ResourceMaps& maps)
 {
-    constexpr std::size_t gameObjectRva = 0x9941F0;
+    constexpr std::size_t resourceMapOffset = 0xF00;
+    constexpr std::size_t resourceMap2Offset = 0xF08;
     std::uintptr_t game = 0;
     if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game) return false;
 
-    auto* first = GetResourceTexture(game, 0);
-    auto* second = referenceDepositAvailable ? nullptr : GetResourceTexture(game, 1);
-    if (!first || (!referenceDepositAvailable && (!second || second == first))) return false;
-    if (!OpenResourceTexture(first)) return false;
+    void* first = nullptr;
+    void* second = nullptr;
+    if (!ReadGameData(game + resourceMapOffset, first) || !CheckColorTexture(first, resourceMapSize)) return false;
+    if (!referenceDepositAvailable && (!ReadGameData(game + resourceMap2Offset, second) ||
+        second == first || !CheckColorTexture(second, resourceMapSize))) return false;
+    if (!OpenColorTexture(first, resourceMapSize)) return false;
     if (referenceDepositAvailable) {
         const auto written = WriteReferenceDeposit(first);
         closeTexture(first);
         return written;
     }
     // Validate both writable maps before updating either one.
-    if (!OpenResourceTexture(second)) {
+    if (!OpenColorTexture(second, resourceMapSize)) {
         closeTexture(first);
         return false;
     }
@@ -297,22 +321,30 @@ bool WriteDeposits(const ResourceMaps& maps)
     for (std::size_t index = 0; index < maps.size(); ++index) {
         auto* texture = textures[index];
         const auto mask = static_cast<unsigned long>(map_generator::depositMasks[index]);
-        std::uint64_t checksum = 14695981039346656037ULL;
-        for (int row = 0; row < resourceMapSize; ++row) {
-            for (int column = 0; column < resourceMapSize; ++column) {
-                const auto expected = static_cast<unsigned long>(maps[index][row * resourceMapSize + column]);
-                const auto previous = getColor(texture, column, row);
-                const auto color = (previous & ~mask) | expected;
-                if (color != previous) setColor(texture, column, row, color);
-                const auto actual = getColor(texture, column, row) & mask;
-                verified &= actual == expected;
-                checksum = (checksum ^ actual) * 1099511628211ULL;
-            }
-        }
-        closeTexture(texture);
+        std::uint64_t checksum = 0;
+        verified &= WriteDepositTexture(texture, maps[index], resourceMapSize, mask, checksum);
         host->log("advanced-map-generator deposit texture %zu checksum %016llx.", index + 1,
                   static_cast<unsigned long long>(checksum));
     }
+    return verified;
+}
+
+bool WriteGravel(const GravelMask& mask)
+{
+    constexpr std::size_t terrainOffset = 0xED8;
+    constexpr std::size_t maskTextureOffset = 0x158;
+    constexpr unsigned long gravelComponentMask = 0xFF;
+    std::uintptr_t game = 0;
+    std::uintptr_t terrain = 0;
+    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game ||
+        !ReadGameData(game + terrainOffset, terrain) || !terrain ||
+        !host->readablePtr(reinterpret_cast<void*>(terrain), maskTextureOffset + sizeof(void*))) return false;
+
+    auto* texture = getMaskTexture(reinterpret_cast<void*>(terrain));
+    if (!CheckColorTexture(texture, gravelMaskSize) || !OpenColorTexture(texture, gravelMaskSize)) return false;
+    std::uint64_t checksum = 0;
+    const bool verified = WriteDepositTexture(texture, mask, gravelMaskSize, gravelComponentMask, checksum);
+    host->log("advanced-map-generator gravel mask checksum %016llx.", static_cast<unsigned long long>(checksum));
     return verified;
 }
 
@@ -477,6 +509,10 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         if (applied) {
             const bool written = WriteDeposits(activeMap->resources);
             host->log("advanced-map-generator deposit write check %s.", written ? "passed" : "failed");
+            if (!referenceDepositAvailable) {
+                const bool gravelWritten = WriteGravel(activeMap->gravel);
+                host->log("advanced-map-generator gravel write check %s.", gravelWritten ? "passed" : "failed");
+            }
         }
         activeMap.reset();
     } else if (customsProbeActive && caller == host->exeBase + citiesPauseRva + sizeof(citiesPauseCall)) {
@@ -526,6 +562,7 @@ void Install(const TsmHost& services)
     generatedDepositsAvailable = installed &&
         std::memcmp(host->exeBase + resourceGenerationRva, resourceGenerationCall, sizeof(resourceGenerationCall)) == 0 &&
         std::memcmp(host->exeBase + treesPauseRva, treesPauseCall, sizeof(treesPauseCall)) == 0 &&
+        Bind(getMaskTexture, "?GetMaskTexture@C3D_TERRAIN@@QEAAPEAVC3DAPI_TEXTURE@@XZ", 0x295A0) &&
         Bind(getColor, "?TextureAccesGetTexel@C3DAPI_D3D11_TEXTURE@@UEAAKHH@Z", 0x19080) &&
         Bind(setColor, "?TextureAccesSetTexel@C3DAPI_D3D11_TEXTURE@@UEAAXHHK@Z", 0x19100);
     host->log("advanced-map-generator generated deposits %s.", generatedDepositsAvailable ? "available" : "disabled");
@@ -557,9 +594,10 @@ bool Armed()
     return armed;
 }
 
-bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps)
+bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gravel)
 {
     if (!Available() || heightmap.size() != HeightmapDds::size * HeightmapDds::size ||
+        gravel.size() != gravelMaskSize * gravelMaskSize ||
         std::any_of(resourceMaps.begin(), resourceMaps.end(), [](const auto& map) {
             return map.size() != resourceMapSize * resourceMapSize;
         })) {
@@ -568,6 +606,7 @@ bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps)
     auto input = std::make_unique<GeneratedMap>();
     input->heightmap.samples = std::move(heightmap);
     input->resources = std::move(resourceMaps);
+    input->gravel = std::move(gravel);
     std::lock_guard lock(requestMutex);
     request = std::move(input);
     armed = true;

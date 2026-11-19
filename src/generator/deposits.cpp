@@ -37,6 +37,27 @@ auto UnsuitableCells(const TerrainLayout& terrain)
     }
     return sums;
 }
+
+template<class Write>
+void RasterizePatch(const DepositPatch& patch, int size, Write write)
+{
+    const int scale = size / resourceMapSize;
+    const int centerX = patch.column * scale;
+    const int centerY = patch.row * scale;
+    const float radius = patch.radius * scale;
+    const auto extent = static_cast<int>(std::ceil(radius));
+    for (int row = centerY - extent; row <= centerY + extent; ++row) {
+        for (int column = centerX - extent; column <= centerX + extent; ++column) {
+            const int dx = column - centerX;
+            const int dy = row - centerY;
+            const float distance = std::sqrt(static_cast<float>(dx * dx + dy * dy));
+            if (distance > radius) continue;
+            const auto falloff = std::clamp((1.0f - distance / radius) * 4.0f, 0.0f, 1.0f);
+            const auto richness = std::max(1U, static_cast<unsigned>(patch.richness * (0.25f + 0.75f * falloff) + 0.5f));
+            write(row * size + column, richness);
+        }
+    }
+}
 }
 
 bool IsValid(const DepositSetup& setup)
@@ -97,23 +118,26 @@ ResourceMaps MakeResourceMaps(const DepositPlan& plan)
     constexpr std::array shifts{0, 8, 16, 16, 8};
     ResourceMaps maps;
     for (auto& map : maps) map.resize(size * size);
-    for (std::size_t type = 0; type < plan.size(); ++type) {
+    for (std::size_t type = 0; type < shifts.size(); ++type) {
         auto& map = maps[type >= 3];
+        const auto shift = shifts[type];
         for (const auto& patch : plan[type]) {
-            const auto extent = static_cast<int>(std::ceil(patch.radius));
-            for (int row = patch.row - extent; row <= patch.row + extent; ++row) {
-                for (int column = patch.column - extent; column <= patch.column + extent; ++column) {
-                    const int dx = column - patch.column;
-                    const int dy = row - patch.row;
-                    const float distance = std::sqrt(static_cast<float>(dx * dx + dy * dy));
-                    if (distance > patch.radius) continue;
-                    const auto falloff = std::clamp((1.0f - distance / patch.radius) * 4.0f, 0.0f, 1.0f);
-                    const auto richness = std::max(1U, static_cast<unsigned>(patch.richness * (0.25f + 0.75f * falloff) + 0.5f));
-                    map[row * size + column] |= richness << shifts[type];
-                }
-            }
+            RasterizePatch(patch, size, [&map, shift](int index, unsigned richness) {
+                map[index] |= richness << shift;
+            });
         }
     }
     return maps;
+}
+
+GravelMask MakeGravelMask(const DepositPlan& plan)
+{
+    GravelMask mask(gravelMaskSize * gravelMaskSize);
+    for (const auto& patch : plan[gravelIndex]) {
+        RasterizePatch(patch, gravelMaskSize, [&mask](int index, unsigned richness) {
+            mask[index] = static_cast<std::uint8_t>(richness);
+        });
+    }
+    return mask;
 }
 }

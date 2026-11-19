@@ -398,7 +398,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Generated coal, iron, oil, uranium, and bauxite | Save and reload passed in 0.4.2 | Both saved resource maps matched the live texture checksums. The user confirmed that the deposits stayed visible after reload. Per-resource placement previews still need checks. |
 | Coal availability | Pass in 0.4.1 | The user confirmed that the coal layer was empty with coal off. The saved coal-off map had zero coal texels, and both saved maps matched the live texture checksums. |
 | Resource dropdown | Fail in 0.4.1, pass in 0.4.2 | Version 0.4.2 gives the panel focus when it opens. The user confirmed that all deposit controls worked in game. |
-| Gravel | Pending | Check the terrain material layer and quarry placement separately. |
+| Seeded gravel | Pass offline in 0.4.3 | The mask repeated with the same seed. Turning gravel off cleared the mask. Quarry placement and saved mask checks are pending in game. |
 
 ### Reference coal test in 0.4.0
 
@@ -461,6 +461,25 @@ In **Deposits**, select **Iron**, then **Bauxite**, then **Coal** in the **Resou
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
 $runtime = (Resolve-Path '.\build\tesmio-deposit-dropdown').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+### Seeded gravel in 0.4.3
+
+**Gravel** uses the same availability, richness, area, and spacing controls as other deposits. The default is five patches. The generator rasterizes the patches at the native 2,048 × 2,048 mask size. The stock quarry reads component 2 of this terrain mask. The stock rock brush uses the low byte of the native packed color for that same component. The runtime replaces this byte and checks the complete color value after the write. It keeps the other material bytes. [TesmioLoader terrain mask notes](https://github.com/MaxLegend/TesmioLoader/blob/master/docs/02-findings.md#the-terrain-material-mask)
+
+The installed `GetMaskTexture` export at `C3DDLL64.dll` RVA `0x295A0` reads the mask at terrain offset `0x158`. The installed `EditMask` uses the same texture access functions as the deposit textures. The prior seed 1 save and the stock blank landscape both have 2,048 × 2,048 `mask.dds` files with four 8-bit components. Component 2 is byte 2 in these files.
+
+`./build.cmd` and `.\build\check_deposits.cmd` passed. On the seed 1 reference, the gravel mask had five patches and 52,385 nonzero texels. The five centers reached byte 191. A repeat with seed 1 matched byte for byte, seed 2 changed the layout, and the gravel-off mask contained only zeros. The two resource-map checksums matched 0.4.1. The expected gravel checksum is `8efc3b9e1c510196`.
+
+The staged DLL in `build/tesmio-gravel/plugins` matches the build output. Its SHA-256 is `cca1a10a792b3b3931af59366bde454f959330dd6cede3ed1cee1faf61d51949`. In-game mask readback, the quarry preview, and save and reload are pending.
+
+Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-gravel').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
