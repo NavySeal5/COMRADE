@@ -968,3 +968,13 @@ When a player pastes an older setup, the panel raises beach angles below 5 degre
 | Deposit randomization and counts | Pass in local checks | Setup sharing, deposit control, and preview checks passed. The 128-seed check kept all six checkbox states and border distances and included both count limits. The checks also covered setup import and resource generation with an unchecked resource. |
 | Beach angle limits | Pass in local checks | The beach check tested fixed and varied angles at the new limits across 12 layouts. The 5 degree fixed setting measured 5 degrees. The 45 degree fixed setting measured approximately 42.39 degrees across the waterline because of the land and seabed height limits. |
 | In-game controls | Pending | Clear a resource checkbox and select **Randomize**. Check that the checkbox stays clear. Check both count limits under **Deposits** and the angle limits in both modes under **Terrain**. |
+
+### Deposit preview refresh and seeds in 0.13.3
+
+Wait for a settings control to complete an edit before starting a new preview. A control outside the settings group does not delay the request. The latest requested preview can finish while the player makes another edit. **Reroll** selects a new random seed for one resource. The preview log records changes to resource settings.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-deposit-preview/plugins` matches the build. SHA-256 `db4a31cddb35b97c90ed8b0ce95b12362769655b1b43eb61f915dec0ba4f41dc`. |
+| Preview refresh and seed | Pass in local checks | `build/check_preview.cmd` checked the preview after count, density, and border sliders were released. It also checked checkbox changes, **Randomize**, and **Reroll**. A committed change refreshed the preview with another control active. The reroll changed only the selected resource seed. Setup sharing and deposit control checks also passed. |
+| In-game deposit preview | Pending | Show Coal in the preview legend. Change its count in **Deposits** and release the slider. Select **Reroll** twice and check the Coal patches and seed after each click. |

@@ -240,9 +240,12 @@ const char* SetupErrorText(SetupError status)
 std::uint64_t RandomSeed(std::uint64_t previous)
 {
     static std::random_device random;
-    const auto high = static_cast<std::uint64_t>(random());
-    const auto seed = (high << 32) | random();
-    return seed == previous ? seed + 1 : seed;
+    std::uint64_t seed;
+    do {
+        const auto high = static_cast<std::uint64_t>(random());
+        seed = (high << 32) | random();
+    } while (seed == previous);
+    return seed;
 }
 
 DepositSetup WithRandomDepositSeeds(DepositSetup deposits)
@@ -440,6 +443,7 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             requestedSettings.reset();
             return false;
         }
+        const auto previousDeposits = previewSettings.deposits;
         if (preview != result.layout || previewSettings.biome != result.settings.biome || !previewTexture) {
             preview = std::move(result.layout);
             UploadPreview(device, result.settings.biome);
@@ -496,6 +500,13 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         host.log("advanced-map-generator preview beach %s, angle %.2f to %.2f deg.",
                  beach.varied ? "varied" : "fixed", beach.varied ? beach.minAngle : beach.fixedAngle,
                  beach.varied ? beach.maxAngle : beach.fixedAngle);
+        for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
+            const auto& resource = result.settings.deposits.resources[type];
+            if (resource == previousDeposits.resources[type]) continue;
+            host.log("advanced-map-generator preview %s deposits: %zu/%d patches, seed %llu, richness %d%%, density %d.",
+                     map_generator::depositNames[type], previewDeposits[type].size(), resource.RequestedCount(),
+                     static_cast<unsigned long long>(resource.seed), resource.richness, resource.density);
+        }
     } catch (const std::exception&) {
         error = "Map generation failed. Try again with the same settings.";
     }
@@ -950,7 +961,13 @@ void DrawDepositSettings(bool validSeed)
         ImGui::EndDisabled();
         ImGui::TableSetColumnIndex(4);
         ImGui::BeginDisabled(!validSeed || resource.RequestedCount() == 0);
-        if (ImGui::Button("Reroll")) ++resource.seed;
+        if (ImGui::Button("Reroll")) {
+            try {
+                resource.seed = RandomSeed(resource.seed);
+            } catch (const std::exception&) {
+                error = "Cannot select a deposit seed. Try again.";
+            }
+        }
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
             ImGui::SetTooltip("%s deposit seed %llu", map_generator::depositNames[type],
@@ -1066,13 +1083,15 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     ImGui::TableSetColumnIndex(0);
     ImGui::BeginDisabled(generating || test_map_handoff::Armed());
     ImGui::PushItemWidth(170.0f);
+    ImGui::BeginGroup();
     EditSeed();
     DrawSharingControls();
     std::uint64_t seed = 0;
     const bool validSeed = map_generator::ParseSeed(seedText, seed);
     ImGui::Spacing();
     DrawSettingsTabs(validSeed);
-    const bool editing = ImGui::IsAnyItemActive();
+    ImGui::EndGroup();
+    const bool editing = ImGui::IsItemActive();
     ImGui::PopItemWidth();
     ImGui::EndDisabled();
 
@@ -1122,7 +1141,10 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         return escapePressed ? Action::Escape : Action::Back;
     }
     if (valid && !editing && !generating && !test_map_handoff::Armed()) RefreshPreview(current);
-    const bool ready = ReadResult(device, host, current, valid);
+    // While a control is active, only values from the last request can update the preview.
+    const bool ready = editing && requestedSettings
+        ? ReadResult(device, host, *requestedSettings, true)
+        : ReadResult(device, host, current, valid);
     if (stacked) ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(stacked ? 0 : 1);
     DrawPreview(imageSize, legendBeside);
