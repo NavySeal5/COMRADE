@@ -312,6 +312,7 @@ void DrawMenu()
         ImGui::Begin("##MapGeneratorButton", nullptr, flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::PushFont(nullptr, 18.0f);
         if (ImGui::Button("Advanced Map Generator", {245, 38})) {
+            terrain_panel::Open();
             panelOpen = true;
             openedThisFrame = true;
             host->log("advanced-map-generator panel opened.");

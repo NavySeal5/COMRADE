@@ -748,3 +748,13 @@ The user marked five blocks for removal. They contain the new seed confirmation,
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The game held the DLL in `build/tesmio-current` open, so the updated DLL was staged in `build/tesmio-ui-cleanup/plugins`. Both build and staged DLL have SHA-256 `d37b0318f5dd1f4b64dada5d7ccaca6d3916e5545c09a0d048e32437b6af51e4`. |
 | Preview and seed controls | Pass in local checks | The preview check captured rendered text and checked the map and legend positions. The sharing check confirmed that **New seed** changes the seed and refreshes the preview without a confirmation message. |
 | In-game text cleanup | Pending | Select **New seed**, open **Deposits**, enable **Hard Steel**, and preview with custom customs counts. Check the five marked areas from the user screenshot. |
+
+### Random map and deposit seeds in 0.10.8
+
+The first panel open in a game session selects a random map seed and six random deposit seeds. Reopening the panel keeps these values. **New seed**, a different pasted seed, and a valid edit that changes the map seed also select new seeds for all deposits. **Paste setup** restores the seeds in the setup code.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-ui-cleanup/plugins` matches the build. SHA-256 `38a1d856d88cb7fa5f03de0946da7b5ace0f918d299bd67b9e1774c9adbdb55b`. |
+| Seed controls and preview | Pass in local checks | The sharing check verified first open, reopen, **New seed**, changed and repeated pasted seeds, a typed edit, and restoration from a setup code. It checked all six deposit seeds and the other deposit settings. The preview layout and queue checks passed. |
+| In-game seeds | Pending | Open the panel, then check **Deposits** → **Advanced**. Select **New seed** and check that the map seed and all six deposit seeds change. |

@@ -224,14 +224,35 @@ const char* SetupErrorText(SetupError status)
     }
 }
 
+std::uint64_t RandomSeed(std::uint64_t previous)
+{
+    static std::random_device random;
+    const auto high = static_cast<std::uint64_t>(random());
+    const auto seed = (high << 32) | random();
+    return seed == previous ? seed + 1 : seed;
+}
+
+DepositSetup WithRandomDepositSeeds(DepositSetup deposits)
+{
+    for (auto& resource : deposits.resources) {
+        resource.seed = RandomSeed(resource.seed);
+    }
+    return deposits;
+}
+
+void WriteSeedText()
+{
+    const auto end = std::to_chars(seedText, seedText + sizeof(seedText) - 1, settings.seed).ptr;
+    *end = '\0';
+}
+
 void ApplySharedSettings(const MapSettings& value)
 {
     settings = value.setup;
     depositSettings = value.deposits;
     customsSettings = value.customs;
     biomeSettings = value.biome;
-    const auto end = std::to_chars(seedText, seedText + sizeof(seedText) - 1, settings.seed).ptr;
-    *end = '\0';
+    WriteSeedText();
     Run({value, false, false});
 }
 
@@ -244,11 +265,8 @@ void Share(SharingAction action)
     MapSettings value{terrain, depositSettings, customsSettings, biomeSettings};
     switch (action) {
     case SharingAction::NewSeed: {
-        std::random_device random;
-        const auto high = static_cast<std::uint64_t>(random());
-        auto seed = (high << 32) | random();
-        if (validSeed && seed == terrain.seed) ++seed;
-        value.setup.seed = seed;
+        value.setup.seed = RandomSeed(terrain.seed);
+        value.deposits = WithRandomDepositSeeds(value.deposits);
         ApplySharedSettings(value);
         SetSharingMessage(nullptr);
         break;
@@ -279,6 +297,9 @@ void Share(SharingAction action)
                 SetSharingMessage("Paste a decimal seed from 0 to 18446744073709551615.", true);
                 break;
             }
+            if (value.setup.seed != settings.seed) {
+                value.deposits = WithRandomDepositSeeds(value.deposits);
+            }
             ApplySharedSettings(value);
             SetSharingMessage("Seed applied.");
         } else {
@@ -296,6 +317,22 @@ void Share(SharingAction action)
         }
         break;
     }
+    }
+}
+
+void EditSeed()
+{
+    ImGui::SetNextItemWidth(220.0f);
+    if (!ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) return;
+    SetSharingMessage(nullptr);
+    std::uint64_t seed = 0;
+    if (!map_generator::ParseSeed(seedText, seed) || seed == settings.seed) return;
+    try {
+        depositSettings = WithRandomDepositSeeds(depositSettings);
+        settings.seed = seed;
+    } catch (const std::exception&) {
+        WriteSeedText();
+        SetSharingMessage("Cannot select deposit seeds. Try again.", true);
     }
 }
 
@@ -823,9 +860,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     ImGui::TableSetColumnIndex(0);
     ImGui::BeginDisabled(generating || test_map_handoff::Armed());
     ImGui::PushItemWidth(170.0f);
-    if (ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) {
-        sharingMessage = nullptr;
-    }
+    EditSeed();
     DrawSharingControls();
     std::uint64_t seed = 0;
     const bool validSeed = map_generator::ParseSeed(seedText, seed);
@@ -896,6 +931,21 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     DrawPreview(valid && current == previewSettings, imageSize, legendBeside);
     ImGui::EndTable();
     return ready ? Action::Launch : Action::KeepOpen;
+}
+
+void Open()
+{
+    static bool initialized = false;
+    if (initialized) return;
+    try {
+        const auto seed = RandomSeed(settings.seed);
+        depositSettings = WithRandomDepositSeeds(depositSettings);
+        settings.seed = seed;
+        WriteSeedText();
+        initialized = true;
+    } catch (const std::exception&) {
+        SetSharingMessage("Cannot select a random seed. Try New seed.", true);
+    }
 }
 
 void Close()

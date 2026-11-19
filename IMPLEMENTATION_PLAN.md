@@ -40,7 +40,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 - Define reproducibility for the same generator version, map data, and supported game build. Compare the terrain and deposit output data and the customs layout. Verify the locations, variants, and factions that the game actually placed. Save metadata is outside this comparison.
 - Sample the layout on a small grid for the preview. Use an in-memory image and layout data. In the Random Map screen, build full-resolution game files and start a world only when the player selects **Generate**. Display elevation and water, with layers for deposits and customs houses. Include a legend for richness, factions, and road and rail access.
 - Show planned counts and mark sites that require final game validation. Use one setup snapshot for each request. Discard obsolete results when settings change. Mark an old preview as out of date. Generate from the current setup and report any game placement failure that changes the planned layout.
-- Accept an unsigned 64-bit seed as decimal text. **New seed** selects a new value. **Copy seed** copies the value as plain text. **Paste seed** changes only the seed and refreshes the preview.
+- Accept an unsigned 64-bit seed as decimal text. Select a random map seed and random deposit seeds on first open. **New seed**, a different pasted seed, or a valid edit that changes the map seed also selects new deposit seeds. **Copy seed** copies the map seed as plain text. **Paste seed** refreshes the preview.
 - **Copy setup** copies a single-line JSON text code. Include a format identifier, a format version, the generator version, the map data identifier, the seed as a decimal string, and all effective map settings. **Paste setup** validates the entire code before it changes any fields. Refresh the preview after a successful paste. Keep the current setup when validation fails. Give a specific error for an unsupported format, generator version, map data version, or biome.
 
 ## Step 1. Set up the plugin and record the baseline
@@ -103,7 +103,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 - Implement and validate both text formats. Include every effective generator setting in the setup code. Apply a complete validated setup in one operation.
 - Add the seed and setup controls to the panel. Show success and validation messages close to the controls.
 
-**Check.** Paste a seed into a different setup and check that all other fields retain their values. Paste a setup after a restart and compare the preview and generated layout with the original. Check an invalid seed, a malformed setup, an unsupported version, and an unavailable biome.
+**Check.** Paste a different seed and check that the deposit seeds change. Check that the other map settings keep their values. Paste a setup after a restart and compare the preview and generated layout with the original. Check an invalid seed, a malformed setup, an unsupported version, and an unavailable biome.
 
 ## Step 9. Complete the new-game flow
 
