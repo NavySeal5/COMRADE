@@ -1185,3 +1185,14 @@ Generator 22 adds height, width, and direction controls for the spine and basin 
 | Rift valley and setup sharing | Pass in local checks | The wall profile responded to slope and height. The river kept its route. Format 13 restored the settings. All 18 tested generator 21 elevation grids matched the previous build. |
 | Preview controls | Pass in local checks | The new controls appeared for their landscapes. Changes to the deposit checkbox, plateau count, and river count refreshed the preview. |
 | In-game generation | Pending | Use seed `59` for all four presets. Check the long-axis direction and deposit overlays, then generate Mesa country with three rivers and six plateaus. Check the river and wall slope in Rift valley. |
+
+### Mountain ranges in 0.21.0
+
+Generator 23 adds **Mountain ranges**. The range count accepts 2 to 8 and starts at 4. The maximum height accepts 40 to 440 m above the plain and starts at 350 m. Setup format 14 stores both controls.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `36d8e08101be5f1fb2cd2a486b19248c8c8b8ae92b8928072ab06964a42fbbc3` matches the DLL in `build/tesmio-mountain-ranges/plugins`. |
+| Range count, borders, and height | Pass in local checks | All 700 layouts across 100 seeds and all supported counts had separate raised regions at the test contour. The border and its inner margin stayed flat. The highest point met the selected height at both limits. |
+| Preview, sharing, and handoff | Pass in local checks | Both controls appeared in the Terrain tab. Changing the values refreshed the preview and the full map data passed the test handoff. Format 14 restored both settings and the same terrain. A format 13 setup still decoded. |
+| In-game terrain | Pending | Select **Mountain ranges** with seed `59`. Compare 2 and 8 ranges, then generate a map with 8 ranges at 350 m and check the ridges and borders. |

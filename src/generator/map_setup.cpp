@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 13;
+constexpr int formatVersion = 14;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -199,7 +199,7 @@ bool Field(const Members& members, std::string_view name, Value& value)
     return Read(Find(members, name), value);
 }
 
-bool ReadRelief(const Members& terrain, ReliefSettings& relief)
+bool ReadRelief(const Members& terrain, ReliefSettings& relief, int version)
 {
     const auto readRidge = [](const Members& settings, std::string_view name, RidgeSettings& ridge) {
         Members fields;
@@ -208,11 +208,12 @@ bool ReadRelief(const Members& terrain, ReliefSettings& relief)
                Field(fields, "angle", ridge.angle) && Field(fields, "raisedDepositsOnly", ridge.raisedDepositsOnly);
     };
     Members fields;
-    return Field(terrain, "relief", fields) && fields.size() == 7 &&
+    return Field(terrain, "relief", fields) && fields.size() == (version >= 14 ? 9U : 7U) &&
            readRidge(fields, "spine", relief.spine) && readRidge(fields, "basin", relief.basin) &&
            Field(fields, "plateaus", relief.plateaus) && Field(fields, "plateauHeight", relief.plateauHeight) &&
            Field(fields, "mesaRivers", relief.mesaRivers) && Field(fields, "valleyHeight", relief.valleyHeight) &&
-           Field(fields, "valleySlope", relief.valleySlope);
+           Field(fields, "valleySlope", relief.valleySlope) &&
+           (version < 14 || (Field(fields, "ranges", relief.ranges) && Field(fields, "rangeHeight", relief.rangeHeight)));
 }
 
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
@@ -247,7 +248,7 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
          (version < 9 || Field(islands, "minimumAreaKm2", terrain.islands.minimumAreaKm2)) &&
          (version < 10 || Field(islands, "borderConnections", terrain.islands.borderConnections)))) return false;
     Members shape;
-    return (version < 13 || ReadRelief(fields, terrain.relief)) && (version < 11 ||
+    return (version < 13 || ReadRelief(fields, terrain.relief, version)) && (version < 11 ||
         (Field(fields, "shape", shape) && shape.size() == (version >= 12 ? 4U : 3U) &&
          Field(shape, "atollBridges", terrain.shape.atollBridges) && Field(shape, "deltaArms", terrain.shape.deltaArms) &&
          Field(shape, "rivers", terrain.shape.rivers) &&
@@ -417,7 +418,8 @@ std::string EncodeSetup(const MapSettings& settings)
             {"relief", Object({{"spine", encodeRidge(relief.spine)}, {"basin", encodeRidge(relief.basin)},
                                 {"plateaus", NumberText(relief.plateaus)}, {"plateauHeight", NumberText(relief.plateauHeight)},
                                 {"mesaRivers", NumberText(relief.mesaRivers)}, {"valleyHeight", NumberText(relief.valleyHeight)},
-                                {"valleySlope", NumberText(relief.valleySlope)}})}})},
+                                {"valleySlope", NumberText(relief.valleySlope)}, {"ranges", NumberText(relief.ranges)},
+                                {"rangeHeight", NumberText(relief.rangeHeight)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

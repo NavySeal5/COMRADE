@@ -466,6 +466,10 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             case Landscape::RiftValley:
                 host.log("advanced-map-generator rift valley river: %s.", shape.riftRiver ? "on" : "off");
                 break;
+            case Landscape::MountainRanges:
+                host.log("advanced-map-generator mountain ranges: %d/%d, maximum height %d m.",
+                         preview->rangeCount, current.setup.relief.ranges, current.setup.relief.rangeHeight);
+                break;
             case Landscape::Rivers:
                 if (map_generator::UsesLakeCoverage(current.setup)) {
                     host.log("advanced-map-generator river count: %d, lake coverage %.1f%%, target %d%%.",
@@ -795,8 +799,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     const bool islandsOmitted = layout.undersizedIslandCount > 0;
     const bool plateausMissed = setup.landscape == Landscape::MesaCountry &&
         setup.generatorVersion >= map_generator::reliefControlsVersion && layout.plateauCount < setup.relief.plateaus;
+    const bool rangesMissed = setup.landscape == Landscape::MountainRanges && layout.rangeCount < setup.relief.ranges;
     if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !islandsOmitted && !connectionsMissed &&
-        !plateausMissed && !customs.NeedsApproval()) return;
+        !plateausMissed && !rangesMissed && !customs.NeedsApproval()) return;
 
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::Dummy({24.0f, 24.0f});
@@ -834,6 +839,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     }
     if (plateausMissed) {
         ImGui::Text("Plateaus, requested %d, preview %d", setup.relief.plateaus, layout.plateauCount);
+    }
+    if (rangesMissed) {
+        ImGui::Text("Mountain ranges, requested %d, preview %d", setup.relief.ranges, layout.rangeCount);
     }
     if (customs.Shortage()) {
         ImGui::TextUnformatted("Some customs houses do not fit.");
@@ -953,6 +961,11 @@ void DrawLandscapeShapeSettings()
         ImGui::SliderInt("River count", &relief.mesaRivers, 1, ReliefSettings::maxMesaRivers, "%d", clamp);
         ImGui::SliderInt("Plateau count", &relief.plateaus, 1, ReliefSettings::maxPlateaus, "%d", clamp);
         ImGui::SliderInt("Max plateau height (m)", &relief.plateauHeight, ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
+        break;
+    case Landscape::MountainRanges:
+        ImGui::SliderInt("Range count", &relief.ranges, ReliefSettings::minRanges, ReliefSettings::maxRanges, "%d", clamp);
+        ImGui::SliderInt("Max range height (m)", &relief.rangeHeight,
+                         ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
         break;
     case Landscape::RiftValley:
         ImGui::Checkbox("River on valley floor", &shape.riftRiver);

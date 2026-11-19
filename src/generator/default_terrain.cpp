@@ -1866,8 +1866,78 @@ std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>
     return relief;
 }
 
+std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout& layout)
+{
+    struct Site { Point centre; float clearance; float preference; };
+    auto seed = Mix(setup.seed ^ 0xcd51a9e8fb87a661ULL);
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    std::vector<Site> sites;
+    for (int y = first + 16; y <= last - 16; y += 4) {
+        for (int x = first + 16; x <= last - 16; x += 4) {
+            const int toBorder = std::min({x - first, last - x, y - first, last - y});
+            sites.push_back({{x, y}, static_cast<float>(toBorder) - 8.0f, draw()});
+        }
+    }
+
+    const float radiusLimit = 73.0f / std::sqrt(static_cast<float>(setup.relief.ranges));
+    std::vector<float> relief(size * size);
+    float peak = 0.0f;
+    for (int i = 0; i < setup.relief.ranges; ++i) {
+        const float desiredRadius = radiusLimit * std::lerp(0.77f, 1.0f, draw());
+        const auto score = [&](const Site& site) {
+            return site.clearance >= 14.0f ? std::min(desiredRadius, site.clearance) + 8.0f * site.preference : -1.0f;
+        };
+        const auto best = std::ranges::max_element(sites, {}, score);
+        const float radius = std::min(desiredRadius, best->clearance);
+        if (radius < 14.0f) break;
+
+        const auto [cx, cy] = best->centre;
+        const float direction = std::numbers::pi_v<float> * draw();
+        const float cosine = std::cos(direction);
+        const float sine = std::sin(direction);
+        const float phase = 2.0f * std::numbers::pi_v<float> * draw();
+        const float bend = std::lerp(0.15f, 0.26f, draw());
+        const float frequency = std::lerp(3.3f, 5.6f, draw());
+        const float baseWidth = std::lerp(0.20f, 0.29f, draw());
+        const float rise = std::lerp(0.62f, 1.0f, draw());
+        const auto detailSeed = Next(seed);
+        const int extent = static_cast<int>(std::ceil(radius));
+        for (int y = cy - extent; y <= cy + extent; ++y) {
+            for (int x = cx - extent; x <= cx + extent; ++x) {
+                const float dx = (x - cx) / radius, dy = (y - cy) / radius;
+                if (dx * dx + dy * dy >= 1.0f) continue;
+                const float along = (dx * cosine + dy * sine) / 0.84f;
+                const float taper = Smooth((1.0f - std::abs(along)) / 0.38f);
+                if (taper <= 0.0f) continue;
+                const float across = dy * cosine - dx * sine;
+                const float ridge = bend * std::sin(frequency * along + phase) + 0.047f * std::sin(10.4f * along - phase);
+                const float roughness = Noise(detailSeed, x, y, 9) - 0.5f;
+                const float width = baseWidth * (0.46f + 0.54f * taper) * (1.0f + 0.25f * roughness);
+                const float distance = std::abs(across - ridge);
+                const float foothills = Smooth(1.0f - distance / width);
+                const float crest = Smooth(1.0f - distance / (0.64f * width));
+                const float summits = 0.48f + 0.18f * std::cos(10.2f * along + phase) + 0.12f * roughness;
+                const float height = rise * taper * (0.52f * foothills + summits * crest);
+                relief[Index(x, y)] = height;
+                peak = std::max(peak, height);
+            }
+        }
+        for (auto& site : sites) {
+            const float separation = std::hypot(static_cast<float>(site.centre.x - cx), static_cast<float>(site.centre.y - cy));
+            site.clearance = std::min(site.clearance, separation - radius - 5.0f);
+        }
+        ++layout.rangeCount;
+    }
+    if (peak > 0.0f) {
+        const float scale = setup.relief.rangeHeight / peak;
+        for (auto& height : relief) height = std::min(height * scale, static_cast<float>(setup.relief.rangeHeight));
+    }
+    return relief;
+}
+
 std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
 {
+    if (setup.landscape == Landscape::MountainRanges) return ShapeMountainRanges(setup, layout);
     const bool adjustable = setup.generatorVersion >= reliefControlsVersion;
     if (adjustable && setup.landscape == Landscape::MesaCountry) return ShapeMesaCountry(setup, river, layout);
     const bool spine = adjustable && setup.landscape == Landscape::MountainSpine;
@@ -2027,9 +2097,13 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= reliefLandformsVersion ||
             (!UsesLandformRelief(setup.landscape) && !shape.riftRiver)) &&
            (setup.generatorVersion >= reliefControlsVersion || relief == ReliefSettings{}) &&
+           (setup.generatorVersion >= mountainRangesVersion ||
+            (setup.landscape != Landscape::MountainRanges && relief.ranges == ReliefSettings::defaultRanges &&
+             relief.rangeHeight == ReliefSettings::defaultRangeHeight)) &&
            validRidge(relief.spine, ReliefSettings::minSpineWidth, ReliefSettings::maxSpineWidth) &&
            validRidge(relief.basin, ReliefSettings::minBasinWidth, ReliefSettings::maxBasinWidth) &&
-           validHeight(relief.plateauHeight) && validHeight(relief.valleyHeight) &&
+           validHeight(relief.plateauHeight) && validHeight(relief.valleyHeight) && validHeight(relief.rangeHeight) &&
+           relief.ranges >= ReliefSettings::minRanges && relief.ranges <= ReliefSettings::maxRanges &&
            relief.plateaus >= 1 && relief.plateaus <= ReliefSettings::maxPlateaus &&
            relief.mesaRivers >= 1 && relief.mesaRivers <= ReliefSettings::maxMesaRivers &&
            relief.valleySlope >= ReliefSettings::minValleySlope && relief.valleySlope <= ReliefSettings::maxValleySlope &&

@@ -20,11 +20,12 @@ inline constexpr int reliefLandformsVersion = 19;
 inline constexpr int fjordWaterMinimumVersion = 20;
 inline constexpr int smoothShoreVersion = 21;
 inline constexpr int reliefControlsVersion = 22;
-inline constexpr int latestGeneratorVersion = reliefControlsVersion;
+inline constexpr int mountainRangesVersion = 23;
+inline constexpr int latestGeneratorVersion = mountainRangesVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
-    MountainSpine, HighBasin, MesaCountry, VolcanicCaldera, RiftValley
+    MountainSpine, HighBasin, MesaCountry, VolcanicCaldera, RiftValley, MountainRanges
 };
 
 struct WaterCoverageRange {
@@ -56,6 +57,7 @@ inline constexpr std::array landscapePresets{
     LandscapePreset{"mesa-country", "Mesa country", 0, 0, {0, 0}},
     LandscapePreset{"volcanic-caldera", "Volcanic caldera", 0, 0, {0, 0}},
     LandscapePreset{"rift-valley", "Rift valley", 0, 0, {0, 0}},
+    LandscapePreset{"mountain-ranges", "Mountain ranges", 0, 0, {0, 0}},
 };
 
 struct BeachSettings {
@@ -113,6 +115,10 @@ struct ReliefSettings {
     static constexpr int maxHeight = 440;
     static constexpr int maxPlateaus = 12;
     static constexpr int maxMesaRivers = 3;
+    static constexpr int minRanges = 2;
+    static constexpr int maxRanges = 8;
+    static constexpr int defaultRanges = 4;
+    static constexpr int defaultRangeHeight = 350;
     static constexpr int minValleySlope = 5;
     static constexpr int maxValleySlope = 45;
     static constexpr float minSpineWidth = 2.0f;
@@ -126,6 +132,8 @@ struct ReliefSettings {
     int mesaRivers = 1;
     int valleyHeight = 290;
     int valleySlope = 12;
+    int ranges = defaultRanges;
+    int rangeHeight = defaultRangeHeight;
 
     bool operator==(const ReliefSettings&) const = default;
 };
@@ -150,7 +158,7 @@ struct TerrainSetup {
 
 inline bool UsesLandformRelief(Landscape landscape)
 {
-    return landscape >= Landscape::MountainSpine && landscape <= Landscape::RiftValley;
+    return landscape >= Landscape::MountainSpine && landscape <= Landscape::MountainRanges;
 }
 
 inline bool UsesLakeCoverage(const TerrainSetup& setup)
@@ -188,6 +196,7 @@ struct TerrainLayout {
     bool smoothShore = false;
     float minimumDepositElevation = 2.0f;
     int plateauCount = 0;
+    int rangeCount = 0;
 };
 
 bool ParseSeed(std::string_view text, std::uint64_t& value);
