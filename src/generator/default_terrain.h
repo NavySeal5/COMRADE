@@ -10,7 +10,8 @@ inline constexpr int islandControlsVersion = 9;
 inline constexpr int landscapeTypesVersion = 10;
 inline constexpr int minIslandAreaVersion = 11;
 inline constexpr int landscapeBorderVersion = 12;
-inline constexpr int latestGeneratorVersion = landscapeBorderVersion;
+inline constexpr int landscapeShapeControlsVersion = 13;
+inline constexpr int latestGeneratorVersion = landscapeShapeControlsVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
 
@@ -61,6 +62,17 @@ struct IslandSettings {
     bool operator==(const IslandSettings&) const = default;
 };
 
+struct LandscapeShapeSettings {
+    static constexpr int maxAtollBridges = 4;
+    static constexpr int maxDeltaArms = 6;
+    static constexpr int maxRivers = 8;
+    int atollBridges = 0;
+    int deltaArms = 3;
+    int rivers = 3;
+
+    bool operator==(const LandscapeShapeSettings&) const = default;
+};
+
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
     std::uint64_t seed = 1;
@@ -73,6 +85,7 @@ struct TerrainSetup {
     Landscape landscape = Landscape::Classic;
     BeachSettings beach{};
     IslandSettings islands{};
+    LandscapeShapeSettings shape{};
 
     bool operator==(const TerrainSetup&) const = default;
 };

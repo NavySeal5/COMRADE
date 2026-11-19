@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 10;
+constexpr int formatVersion = 11;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -202,7 +202,7 @@ bool Field(const Members& members, std::string_view name, Value& value)
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
 {
     Members fields;
-    const std::size_t fieldCount = version >= 8 ? 8U : version >= 6 ? 7U : version >= 5 ? 6U : 5U;
+    const std::size_t fieldCount = version >= 11 ? 9U : version >= 8 ? 8U : version >= 6 ? 7U : version >= 5 ? 6U : 5U;
     if (!Field(root, "terrain", fields) || fields.size() != fieldCount ||
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
         !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
@@ -222,12 +222,17 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
         return false;
     }
     Members islands;
-    return version < 8 ||
-        (Field(fields, "islands", islands) && islands.size() == (version >= 10 ? 5U : version >= 9 ? 4U : 3U) &&
+    if (version >= 8 &&
+        !(Field(fields, "islands", islands) && islands.size() == (version >= 10 ? 5U : version >= 9 ? 4U : 3U) &&
          Field(islands, "count", terrain.islands.count) && Field(islands, "areaKm2", terrain.islands.areaKm2) &&
          Field(islands, "gapKm", terrain.islands.gapKm) &&
          (version < 9 || Field(islands, "minimumAreaKm2", terrain.islands.minimumAreaKm2)) &&
-         (version < 10 || Field(islands, "borderConnections", terrain.islands.borderConnections)));
+         (version < 10 || Field(islands, "borderConnections", terrain.islands.borderConnections)))) return false;
+    Members shape;
+    return version < 11 ||
+        (Field(fields, "shape", shape) && shape.size() == 3 &&
+         Field(shape, "atollBridges", terrain.shape.atollBridges) && Field(shape, "deltaArms", terrain.shape.deltaArms) &&
+         Field(shape, "rivers", terrain.shape.rivers));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -380,7 +385,10 @@ std::string EncodeSetup(const MapSettings& settings)
                                 {"areaKm2", NumberText(terrain.islands.areaKm2)},
                                 {"gapKm", NumberText(terrain.islands.gapKm)},
                                 {"minimumAreaKm2", NumberText(terrain.islands.minimumAreaKm2)},
-                                {"borderConnections", NumberText(terrain.islands.borderConnections)}})}})},
+                                {"borderConnections", NumberText(terrain.islands.borderConnections)}})},
+            {"shape", Object({{"atollBridges", NumberText(terrain.shape.atollBridges)},
+                               {"deltaArms", NumberText(terrain.shape.deltaArms)},
+                               {"rivers", NumberText(terrain.shape.rivers)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

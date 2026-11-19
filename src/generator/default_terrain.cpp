@@ -194,8 +194,101 @@ std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::ve
 
 IslandSettings ActiveIslandSettings(const TerrainSetup& setup)
 {
-    return setup.landscape == Landscape::Archipelago && setup.generatorVersion >= islandControlsVersion
-        ? setup.islands : IslandSettings{};
+    if (setup.landscape != Landscape::Archipelago || setup.generatorVersion < islandControlsVersion) return {};
+    auto islands = setup.islands;
+    if (setup.generatorVersion >= landscapeShapeControlsVersion) {
+        islands.areaKm2 = 0.0f;
+        islands.minimumAreaKm2 = 0.0f;
+    }
+    return islands;
+}
+
+float AttachmentCentre(std::uint64_t seed, bool opposite = false)
+{
+    const float shift = 24.0f * (Noise(seed ^ 0x267dULL, 0, 0, 1) - 0.5f);
+    return edgeMiddle + (opposite ? -shift : shift);
+}
+
+float PeninsulaCentre(std::uint64_t seed, float depth)
+{
+    const float phase = 2.0f * std::numbers::pi_v<float> * Noise(seed ^ 0xd11ULL, 0, 0, 1);
+    return edgeMiddle + 42.0f * std::sin((depth / edgeSpan - 0.40f) * 2.9f + phase * 0.10f);
+}
+
+float AtollRadius(float du, float dv, float phase)
+{
+    const float angle = std::atan2(dv, du);
+    return 57.0f + 5.0f * std::sin(angle * 3.0f + phase) + 3.0f * std::sin(angle * 5.0f - phase);
+}
+
+struct RiverPath {
+    Point start;
+    Point end;
+    float phase;
+    float bend;
+};
+
+Point RiverEndpoint(int side, int offset)
+{
+    switch (side) {
+    case 0: return {0, offset};
+    case 1: return {offset, edgeSpan};
+    case 2: return {edgeSpan, offset};
+    default: return {offset, 0};
+    }
+}
+
+std::vector<RiverPath> MakeRiverPaths(std::uint64_t seed, int count)
+{
+    std::vector<RiverPath> rivers;
+    for (int i = 0; i < count; ++i) {
+        Point start{}, end{};
+        float bestScore = -1.0f;
+        for (int attempt = 0; attempt < 8; ++attempt) {
+            const int side = static_cast<int>(Next(seed) % 4);
+            const int endSide = (side + 1 + static_cast<int>(Next(seed) % 3)) % 4;
+            const auto a = RiverEndpoint(side, 20 + static_cast<int>(Next(seed) % 165));
+            const auto b = RiverEndpoint(endSide, 20 + static_cast<int>(Next(seed) % 165));
+            const float dx = static_cast<float>(b.x - a.x), dy = static_cast<float>(b.y - a.y);
+            const float length = std::hypot(dx, dy);
+            float mouthSpacing = 50.0f;
+            float angleVariation = 1.0f;
+            for (const auto& other : rivers) {
+                for (Point mouth : {other.start, other.end}) {
+                    const auto distance = [mouth](Point point) {
+                        return std::hypot(static_cast<float>(point.x - mouth.x), static_cast<float>(point.y - mouth.y));
+                    };
+                    mouthSpacing = std::min({mouthSpacing, distance(a), distance(b)});
+                }
+                const float ox = static_cast<float>(other.end.x - other.start.x);
+                const float oy = static_cast<float>(other.end.y - other.start.y);
+                angleVariation = std::min(angleVariation, std::abs(dx * oy - dy * ox) / (length * std::hypot(ox, oy)));
+            }
+            const float score = mouthSpacing + 30.0f * angleVariation + 0.22f * std::min(205.0f, length) -
+                                0.60f * std::max(0.0f, 115.0f - length);
+            if (attempt == 0 || score > bestScore) {
+                start = a;
+                end = b;
+                bestScore = score;
+            }
+        }
+        rivers.push_back({start, end, 0.01f * static_cast<float>(Next(seed) % 629),
+                          10.0f + static_cast<float>(Next(seed) % 16)});
+    }
+    return rivers;
+}
+
+float RiverDistance(const RiverPath& river, int u, int v)
+{
+    const float dx = static_cast<float>(river.end.x - river.start.x);
+    const float dy = static_cast<float>(river.end.y - river.start.y);
+    const float length = std::hypot(dx, dy);
+    const float px = static_cast<float>(u - river.start.x), py = static_cast<float>(v - river.start.y);
+    const float t = std::clamp((px * dx + py * dy) / (length * length), 0.0f, 1.0f);
+    const float perpendicular = (py * dx - px * dy) / length;
+    const float curve = river.bend * std::sin(std::numbers::pi_v<float> * t) *
+        std::sin(8.0f * t + river.phase);
+    return std::abs(perpendicular - curve);
 }
 
 void ReserveIslandGaps(std::vector<LandCell>& cells, const std::vector<int>& regions, float gapKm)
@@ -252,6 +345,7 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     const auto islandSettings = ActiveIslandSettings(setup);
     const bool customGap = islandSettings.gapKm > 0.0f;
     const bool shapedBorder = setup.generatorVersion >= landscapeBorderVersion;
+    const bool revisedShape = setup.generatorVersion >= landscapeShapeControlsVersion;
     auto state = seed;
     const auto anchors = MakeIslandAnchors(state, detailed && islands, variedIslands, islandSettings.count);
     const int anchorCount = static_cast<int>(anchors.size());
@@ -283,6 +377,15 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     const std::array splitCores{Point{35 + static_cast<int>(Next(state) % 33), 48 + static_cast<int>(Next(state) % 108)},
                                 Point{136 + static_cast<int>(Next(state) % 33), 48 + static_cast<int>(Next(state) % 108)}};
     const float phase = 2.0f * std::numbers::pi_v<float> * Noise(seed ^ 0xd11ULL, 0, 0, 1);
+    const auto rivers = revisedShape && setup.landscape == Landscape::Rivers ?
+        MakeRiverPaths(seed ^ 0x892c34ULL, setup.shape.rivers) : std::vector<RiverPath>{};
+    float riverLength = 0.0f;
+    for (const auto& path : rivers) {
+        riverLength += std::hypot(static_cast<float>(path.end.x - path.start.x),
+                                  static_cast<float>(path.end.y - path.start.y));
+    }
+    const float riverWidth = std::clamp(0.0047f * setup.waterPercent * playSide * playSide /
+                                        std::max(1.0f, riverLength), 1.65f, 22.0f);
     const float turns = 0.65f + Noise(seed ^ 0x931fULL, 0, 0, 1) * 0.65f;
     const float offset = 88.0f + 28.0f * Noise(seed ^ 0xa52ULL, 0, 0, 1);
     std::array<int, playSide> straitCentre{}, straitHalfWidth{};
@@ -313,7 +416,11 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                 if (std::abs(across) <= straitHalfWidth[v]) continue;
                 const int side = across > 0;
                 const Point core = detailed ? splitCores[side] : Point{side ? 155 : 49, 100};
-                cell = {side, std::sqrt(static_cast<float>(distanceSquared(core))) + detail,
+                const float shoreDepth = static_cast<float>(side ? edgeSpan - u : u);
+                const float rank = revisedShape
+                    ? std::hypot(shoreDepth * 0.88f, (v - AttachmentCentre(seed, side)) * 0.91f) + 0.48f * detail
+                    : std::sqrt(static_cast<float>(distanceSquared(core))) + detail;
+                cell = {side, rank,
                         -static_cast<float>(std::abs(across) - (detailed ? straitHalfWidth[v] : 0))};
             } else if (islands) {
                 const auto warp = [&](std::uint64_t salt) {
@@ -369,6 +476,11 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                 };
                 float rank = 0.0f;
                 switch (setup.landscape) {
+                case Landscape::Mainland:
+                    rank = revisedShape
+                        ? std::hypot(u * 0.88f, (v - AttachmentCentre(seed)) * 0.78f) + 0.58f * detail
+                        : std::hypot(du, dv) + detail;
+                    break;
                 case Landscape::Peninsula: {
                     if (shapedBorder) {
                         const float t = u / static_cast<float>(edgeSpan);
@@ -388,8 +500,7 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                 }
                 case Landscape::Atoll: {
                     const float radius = std::hypot(du, dv);
-                    const float outline = 57.0f + 5.0f * std::sin(std::atan2(dv, du) * 3.0f + phase) +
-                                          3.0f * std::sin(std::atan2(dv, du) * 5.0f - phase);
+                    const float outline = AtollRadius(du, dv, phase);
                     rank = std::abs(radius - outline) * 1.75f + 2.0f * detail;
                     if (radius < 28.0f + 2.0f * std::sin(std::atan2(dv, du) * 2.0f)) {
                         cell = {-1, 0.0f, 0.0f}; // Keep the lagoon open.
@@ -440,12 +551,18 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                         rank = 0.24f * v + 0.10f * std::abs(du) + 0.42f * detail;
                         if (v >= shore) {
                             cell = {-1, 0.0f, 0.0f};
-                        } else if (v >= 22) {
+                        } else if (revisedShape || v >= 22) {
                             const float centre = edgeMiddle + 11.0f * std::sin(v / 35.0f + phase);
-                            const float spread = std::clamp((v - 36.0f) / 124.0f, 0.0f, 1.0f);
-                            for (const float branch : {-1.0f, 0.0f, 1.0f}) {
+                            const int arms = revisedShape ? setup.shape.deltaArms : 3;
+                            const float fork = revisedShape ? 0.40f * DeltaShore(setup, seed, static_cast<int>(edgeMiddle)) : 36.0f;
+                            const float fanLength = revisedShape ? std::max(14.0f, shore - fork) : 124.0f;
+                            const float spread = std::clamp((v - fork) / fanLength, 0.0f, 1.0f);
+                            for (int arm = 0; arm < arms; ++arm) {
+                                const float branch = arms == 1 ? 0.0f : 2.0f * arm / (arms - 1) - 1.0f;
                                 const float curve = branch * spread * (35.0f + 19.0f * spread);
-                                reserveChannel(std::abs(u - centre - curve), branch == 0.0f ? 2.8f : 1.9f);
+                                const float width = revisedShape ? std::lerp(3.3f, 2.0f, spread) :
+                                    branch == 0.0f ? 2.8f : 1.9f;
+                                reserveChannel(std::abs(u - centre - curve), width);
                             }
                         }
                         break;
@@ -463,6 +580,13 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                     break;
                 }
                 case Landscape::Rivers: {
+                    if (revisedShape) {
+                        rank = 29.0f * Noise(seed ^ 0x8fabULL, x, y, 70) + 0.60f * detail;
+                        for (const auto& river : rivers) {
+                            reserveChannel(RiverDistance(river, u, v), riverWidth);
+                        }
+                        break;
+                    }
                     if (shapedBorder) {
                         const float width = std::clamp(0.30f * setup.waterPercent, 2.0f, 19.0f);
                         rank = 29.0f * Noise(seed ^ 0x8fabULL, x, y, 70) + 0.60f * detail;
@@ -524,10 +648,21 @@ struct LandApproach {
     float depth;
 };
 
-std::vector<LandApproach> LandscapeApproaches(Landscape landscape, std::uint64_t seed)
+std::vector<LandApproach> LandscapeApproaches(const TerrainSetup& setup, std::uint64_t seed)
 {
     const float shift = 24.0f * (Noise(seed ^ 0x267dULL, 0, 0, 1) - 0.5f);
-    switch (landscape) {
+    if (setup.generatorVersion >= landscapeShapeControlsVersion) {
+        const float scale = std::clamp(std::sqrt((100 - setup.waterPercent) / 60.0f), 0.23f, 1.16f);
+        switch (setup.landscape) {
+        case Landscape::Mainland: return {{0, AttachmentCentre(seed), 89.0f * scale, 61.0f * scale}};
+        case Landscape::SplitMainland:
+            return {{0, AttachmentCentre(seed), 74.0f * scale, 53.0f * scale},
+                    {1, AttachmentCentre(seed, true), 74.0f * scale, 53.0f * scale}};
+        case Landscape::Peninsula: return {{0, PeninsulaCentre(seed, 0.0f), 90.0f * scale, 65.0f * scale}};
+        default: break;
+        }
+    }
+    switch (setup.landscape) {
     case Landscape::Mainland: return {{0, edgeMiddle + shift, 76.0f, 58.0f}};
     case Landscape::SplitMainland: return {{0, edgeMiddle + shift, 73.0f, 47.0f}, {1, edgeMiddle - shift, 70.0f, 47.0f}};
     case Landscape::Peninsula: return {{0, 91.0f + shift, 61.0f, 64.0f}};
@@ -537,21 +672,42 @@ std::vector<LandApproach> LandscapeApproaches(Landscape landscape, std::uint64_t
 }
 
 bool InsideApproach(const LandApproach& approach, const std::array<int, 4>& distances, int u, int v,
-                    std::uint64_t seed)
+                    std::uint64_t seed, bool followPeninsula)
 {
     const float depth = static_cast<float>(distances[approach.side]);
     if (depth >= approach.depth) return false;
     const int along = approach.side < 2 ? v : u;
     const float curve = 14.0f * (Noise(seed ^ (0x751bULL + approach.side), static_cast<int>(depth), 0, 36) - 0.5f);
+    const float offset = followPeninsula ? along - PeninsulaCentre(seed, depth) : along - approach.centre - curve;
     const float t = depth / approach.depth;
     const float taper = std::sqrt(1.0f - t * t);
-    return std::abs(along - approach.centre - curve) < approach.halfWidth * taper;
+    return std::abs(offset) < approach.halfWidth * taper;
+}
+
+bool AtollApproach(const TerrainSetup& setup, std::uint64_t seed, const std::array<int, 4>& distances, int u, int v)
+{
+    const int firstSide = static_cast<int>((seed >> 8) & 3U);
+    constexpr std::array sides{0, 1, 2, 3};
+    for (int i = 0; i < setup.shape.atollBridges; ++i) {
+        const int side = sides[(firstSide + i) % sides.size()];
+        const float depth = static_cast<float>(distances[side]);
+        if (depth >= 61.0f) continue;
+        const int along = side < 2 ? v : u;
+        const float offset = 30.0f * (Noise(seed ^ 0x233dULL, side, 0, 1) - 0.5f);
+        const float centre = edgeMiddle + offset * (1.0f - depth / 75.0f);
+        const float width = 5.2f + 2.5f * std::pow(2.0f * depth / 61.0f - 1.0f, 2.0f);
+        if (std::abs(along - centre) <= width) return true;
+    }
+    return false;
 }
 
 void ShapePresetBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, const TerrainSetup& setup)
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
-    const auto approaches = LandscapeApproaches(setup.landscape, seed);
+    const auto approaches = LandscapeApproaches(setup, seed);
+    const bool revisedShape = setup.generatorVersion >= landscapeShapeControlsVersion;
+    const bool followPeninsula = revisedShape && setup.landscape == Landscape::Peninsula;
+    const float atollPhase = 2.0f * std::numbers::pi_v<float> * Noise(seed ^ 0xd11ULL, 0, 0, 1);
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) {
             const int index = Index(x, y);
@@ -579,8 +735,18 @@ void ShapePresetBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, con
                 dry[index] = std::ranges::min(distances) <= bank;
                 continue;
             }
+            if (revisedShape && setup.landscape == Landscape::Atoll) {
+                const float du = u - edgeMiddle, dv = v - edgeMiddle;
+                const bool ring = std::abs(std::hypot(du, dv) - AtollRadius(du, dv, atollPhase)) <= 1.9f;
+                if (ring || AtollApproach(setup, seed, distances, u, v)) {
+                    dry[index] = true;
+                } else if (std::ranges::min(distances) < 10) {
+                    cell.region = -1;
+                }
+                continue;
+            }
             const bool root = std::ranges::any_of(approaches, [&](const auto& approach) {
-                return InsideApproach(approach, distances, u, v, seed);
+                return InsideApproach(approach, distances, u, v, seed, followPeninsula);
             });
             const bool neck = setup.landscape == Landscape::Isthmus && std::abs(v - edgeMiddle) <= 5.0f;
             if (root || neck) {
@@ -625,6 +791,7 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
                           int regionLandLimit)
 {
     const auto seed = Mix(setup.seed ^ 0x29e52ULL);
+    const bool revisedShape = setup.generatorVersion >= landscapeShapeControlsVersion;
     std::array<int, regionLimit> cores;
     cores.fill(-1);
     for (int y = first + 5; y <= last - 5; ++y) {
@@ -674,6 +841,18 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
         }
     }
 
+    if (revisedShape) {
+        cores.fill(-1);
+        const auto shoreRank = [&](int index) {
+            return cells[index].rank + 1.6f * std::max(0, distance[index] - 12);
+        };
+        for (int index : route) {
+            if (distance[index] < 9) continue;
+            auto& core = cores[cells[index].region];
+            if (core < 0 || shoreRank(index) < shoreRank(core)) core = index;
+        }
+    }
+
     std::vector<int> candidates;
     for (int core : cores) if (core >= 0 && towardEdge[core] >= 0) candidates.push_back(core);
     std::ranges::stable_sort(candidates, std::ranges::less{}, [&](int core) {
@@ -692,7 +871,9 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
         for (int point = core;; point = towardEdge[point]) {
             const int x = point % size, y = point / size;
             const float t = static_cast<float>(distance[point]) / std::max(1, distance[core]);
-            const float width = 3.4f + 2.0f * std::pow(2.0f * t - 1.0f, 2.0f) +
+            const float baseWidth = revisedShape ? 5.2f : 3.4f;
+            const float endWidth = revisedShape ? 2.8f : 2.0f;
+            const float width = baseWidth + endWidth * std::pow(2.0f * t - 1.0f, 2.0f) +
                                 0.8f * (Noise(seed, x, y, 15) - 0.5f);
             const int reach = static_cast<int>(std::ceil(width));
             for (int row = std::max(first, y - reach); row <= std::min(last, y + reach); ++row) {
@@ -710,7 +891,14 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
             if (point == root) break;
         }
         if (land > regionLandLimit) continue;
-        for (std::size_t i = 0; i < dry.size(); ++i) if (approach[i]) dry[i] = true;
+        for (int i = 0; i < static_cast<int>(dry.size()); ++i) {
+            if (approach[i]) dry[i] = true;
+            if (revisedShape && cells[i].region == region) {
+                const float fromCore = std::hypot(static_cast<float>(i % size - core % size),
+                                                  static_cast<float>(i / size - core / size));
+                cells[i].rank = 0.33f * cells[i].rank + 0.88f * fromCore;
+            }
+        }
         ++connected;
     }
     for (int y = first; y <= last; ++y) {
@@ -1178,6 +1366,7 @@ bool IsValid(const TerrainSetup& setup)
 {
     const auto& beach = setup.beach;
     const auto& islands = setup.islands;
+    const auto& shape = setup.shape;
     return setup.waterPercent >= 0 && setup.waterPercent <= 100 &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
@@ -1194,6 +1383,10 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= islandControlsVersion || islands == IslandSettings{}) &&
            (setup.generatorVersion >= minIslandAreaVersion || islands.minimumAreaKm2 == 0.0f) &&
            (setup.generatorVersion >= landscapeBorderVersion || islands.borderConnections == IslandSettings::defaultBorderConnections) &&
+           (setup.generatorVersion >= landscapeShapeControlsVersion || shape == LandscapeShapeSettings{}) &&
+           shape.atollBridges >= 0 && shape.atollBridges <= LandscapeShapeSettings::maxAtollBridges &&
+           shape.deltaArms >= 1 && shape.deltaArms <= LandscapeShapeSettings::maxDeltaArms &&
+           shape.rivers >= 1 && shape.rivers <= LandscapeShapeSettings::maxRivers &&
            islands.count >= 0 && islands.count <= IslandSettings::maxCount &&
            islands.borderConnections >= 0 && islands.borderConnections <= IslandSettings::maxCount &&
            (islands.areaKm2 == 0.0f || islands.areaKm2 >= IslandSettings::minAreaKm2) &&

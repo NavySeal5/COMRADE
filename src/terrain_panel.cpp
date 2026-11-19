@@ -451,6 +451,16 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         previewSettings = result.settings;
         previewDeposits = std::move(result.plan);
         previewCustoms = std::move(result.customsPlan);
+        if (current.setup.generatorVersion >= map_generator::landscapeShapeControlsVersion) {
+            using map_generator::Landscape;
+            const auto& shape = current.setup.shape;
+            switch (current.setup.landscape) {
+            case Landscape::Atoll: host.log("advanced-map-generator atoll land bridges: %d.", shape.atollBridges); break;
+            case Landscape::RiverDelta: host.log("advanced-map-generator delta arms: %d.", shape.deltaArms); break;
+            case Landscape::Rivers: host.log("advanced-map-generator river count: %d.", shape.rivers); break;
+            default: break;
+            }
+        }
         if (current.setup.landscape == map_generator::Landscape::Archipelago &&
             current.setup.generatorVersion >= map_generator::islandControlsVersion) {
             const auto& islands = current.setup.islands;
@@ -861,20 +871,6 @@ void DrawIslandSettings()
         previewSettings.setup.generatorVersion >= map_generator::islandControlsVersion) {
         ImGui::SetTooltip("Islands in preview: %d", preview->islandCount);
     }
-    if (settings.generatorVersion >= map_generator::minIslandAreaVersion) {
-        if (ImGui::SliderFloat("Min island area (km2)", &islands.minimumAreaKm2, 0.0f, IslandSettings::maxAreaKm2,
-                               islands.minimumAreaKm2 == 0.0f ? "Auto" : "%.1f", clamp) && islands.minimumAreaKm2 > 0.0f) {
-            islands.minimumAreaKm2 = std::max(islands.minimumAreaKm2, IslandSettings::minAreaKm2);
-            if (islands.areaKm2 > 0.0f) islands.areaKm2 = std::max(islands.areaKm2, islands.minimumAreaKm2);
-        }
-        ImGui::SetItemTooltip("Islands below this area are removed. A larger minimum can reduce water coverage.");
-    }
-    if (ImGui::SliderFloat("Max island area (km2)", &islands.areaKm2, 0.0f, IslandSettings::maxAreaKm2,
-                           islands.areaKm2 == 0.0f ? "Auto" : "%.1f", clamp) && islands.areaKm2 > 0.0f) {
-        islands.areaKm2 = std::max(islands.areaKm2, IslandSettings::minAreaKm2);
-        islands.minimumAreaKm2 = std::min(islands.minimumAreaKm2, islands.areaKm2);
-    }
-    ImGui::SetItemTooltip("A smaller area limit can increase water coverage.");
     ImGui::SliderFloat("Min island gap (km)", &islands.gapKm, 0.0f, IslandSettings::maxGapKm,
                        islands.gapKm == 0.0f ? "Auto" : "%.2f", clamp);
     ImGui::SetItemTooltip("Minimum water gap between island regions.");
@@ -887,11 +883,32 @@ void DrawIslandSettings()
     }
 }
 
+void DrawLandscapeShapeSettings()
+{
+    using map_generator::Landscape;
+    using map_generator::LandscapeShapeSettings;
+    if (settings.generatorVersion < map_generator::landscapeShapeControlsVersion) return;
+    auto& shape = settings.shape;
+    switch (settings.landscape) {
+    case Landscape::Atoll:
+        ImGui::SliderInt("Atoll land bridges", &shape.atollBridges, 0, LandscapeShapeSettings::maxAtollBridges, "%d", clamp);
+        break;
+    case Landscape::RiverDelta:
+        ImGui::SliderInt("Delta arms", &shape.deltaArms, 1, LandscapeShapeSettings::maxDeltaArms, "%d", clamp);
+        break;
+    case Landscape::Rivers:
+        ImGui::SliderInt("River count", &shape.rivers, 1, LandscapeShapeSettings::maxRivers, "%d", clamp);
+        break;
+    default: break;
+    }
+}
+
 void DrawTerrainSettings()
 {
     DrawBiomeSelection();
     if (settings.generatorVersion < map_generator::latestGeneratorVersion && ImGui::Button("Use current generator")) {
         settings.generatorVersion = map_generator::latestGeneratorVersion;
+        settings.islands.areaKm2 = settings.islands.minimumAreaKm2 = 0.0f;
     }
     ImGui::Spacing();
     using map_generator::Landscape;
@@ -902,6 +919,7 @@ void DrawTerrainSettings()
             if (ImGui::Selectable(preset.name, index == selected) && index != selected) {
                 settings.landscape = static_cast<Landscape>(index);
                 settings.generatorVersion = map_generator::latestGeneratorVersion;
+                settings.islands.areaKm2 = settings.islands.minimumAreaKm2 = 0.0f;
                 settings.waterPercent = preset.waterPercent;
                 settings.coastPercent = preset.coastPercent;
             }
@@ -920,6 +938,7 @@ void DrawTerrainSettings()
     if (settings.landscape == Landscape::Archipelago && settings.generatorVersion >= map_generator::islandControlsVersion) {
         DrawIslandSettings();
     }
+    DrawLandscapeShapeSettings();
     using map_generator::BeachSettings;
     auto& beach = settings.beach;
     int beachMode = beach.varied ? 1 : 0;

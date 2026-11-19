@@ -1041,3 +1041,15 @@ Generator version 12 gives each landscape its own approach to the playable borde
 | Shape and water coverage | Pass in local checks | The border check used 32 seeds for each of the nine shaped presets. The border shapes and default water targets passed. Test layouts for 0, 1, 3, and 6 island connections matched all 32 seeds for each count and stayed within the 5 km² island cap. Reviewed the final terrain images for all nine presets. |
 | Preview, sharing, and compatibility | Pass in local checks | Preview and setup sharing checks passed. The terrain checksums matched across 792 layouts in generator versions 1 to 11. Both checksums were `2ba14f85e2aa8997`. |
 | In-game border shapes | Pending | Compare zero and three land connections on the same Archipelago seed. Check River Delta for opposite sea and land edges with transitions along the flanks. |
+
+### Landscape shape controls in 0.17.0
+
+Generator 13 aligns the Mainland, Split Mainland, and Peninsula land shapes with their border approaches. Connected Archipelago islands grow closer to the playable edge and use wider approaches. The current generator does not use the retired island area controls. Atoll supports zero to four land bridges. River Delta begins at the land edge and supports one to six arms. Rivers supports one to eight seeded paths with different directions. The paths can cross. Setup format 11 stores these controls. Earlier setups retain their generator version.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | The build from staged source passed. The DLL in `build/tesmio-landscape-shapes/plugins` matches the build. SHA-256 `26bf6621b0ea05c3f71f42fc03d409a4abc6112fc010ed500be774befbfd9a5a`. |
+| Mainland connections and peninsula shape | Pass in local checks | Used reported seeds `9690176138721174259` and `11782734344554235044` from 42% to 84% water. Across Mainland, Split Mainland, and Peninsula, no detached body larger than two terrain cells remained after a three-cell shoreline inset. The water targets matched. |
+| Island and river controls | Pass in local checks | Tested 20 seeds. Atoll met all bridge counts from zero to four. Archipelago met the three-connection target on all seeds. River Delta had a land-edge inlet and a sea edge for the tested arm counts of one, three, and six. Eight rivers gave at least eight border mouths on all seeds. |
+| Preview, sharing, and compatibility | Pass in local checks | Preview and setup sharing checks passed. They checked the new controls, removal of the old area controls, and setup code validation. Terrain checksums matched the previous source across 972 layouts for generator versions 1 to 12. |
+| In-game landscape checks | Pending | Compare the reported Mainland and Peninsula seeds. Check Archipelago access, Atoll bridge counts, Delta arms and inlet, and Rivers count on one seed each. |

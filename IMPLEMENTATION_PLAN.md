@@ -21,12 +21,13 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | --- | --- |
 | Landscape | General shape of the playable land. **Classic** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. The sliders can then change both values. |
 | Island count | Target of 1 to 32 islands in **Archipelago**. **Auto** uses the seed to select the count. The warning icon shows the requested and actual count when they differ. |
-| Min island area (km²) | Area from 0.1 to 6 km² inside the playable border. The generator grows islands to this area where space permits. It removes smaller islands and shows a warning. **Auto** uses the default growth rules. |
-| Max island area (km²) | Area limit from 0.1 to 6 km² for each island region inside the playable border. **Auto** uses the water target to allocate the available land. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
 | Coastal border (%) | Percentage of the playable perimeter that touches ocean water. Classic and earlier generator versions use a slider. The current generator uses the border shape of the selected preset. The water coverage tooltip shows both measurements. |
 | Islands with land access | Target number of Archipelago islands with a land approach to the playable border. Each selected island gets one approach. The other islands stay offshore. Select zero for an offshore map. |
+| Atoll land bridges | Number of land bridges from the ring to the playable border, from 0 to 4. |
+| Delta arms | Number of river arms, from 1 to 6. The river starts at the land edge and flows to the open sea. |
+| River count | Number of rivers, from 1 to 8. The map seed controls the direction and curve of each river. Rivers can cross. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
@@ -45,11 +46,11 @@ Use the stock playable area and its border for map settings. Measure water cover
 
 ## Landscape connections
 
-- **Mainland** has a broad land approach on one side. **Peninsula** has a root on one side and a tapered arm inland.
-- **Split mainland** gives each landmass an approach on its own side and keeps the strait open. **Isthmus** joins its opposite approaches through a narrow neck.
-- **Archipelago** uses the requested number of island connections where they fit. Keep each approach inside its island region and its area limit. Report a shortage in the warning tooltip.
-- **Atoll** stays offshore and keeps its lagoon. **Fjord** opens its inlets toward one sea-facing side and connects to land on the back.
-- **River delta** has an open sea side, an opposite land side, and two shores along the flanks. **Rivers** keep border land along the banks and leave the river mouths open.
+- **Mainland** and **Split mainland** grow from their border approaches to keep each main landmass attached. **Split mainland** keeps the strait open. **Isthmus** joins its opposite approaches through a narrow neck.
+- **Peninsula** follows the curve of its main landmass at the border. The approach gets wider when the water target leaves more land.
+- **Archipelago** uses the requested number of island connections where they fit. Bring the connected islands closer to the border and keep the other islands offshore. Report a shortage in the warning tooltip.
+- **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** opens its inlets toward one sea-facing side and connects to land on the back.
+- **River delta** has an open sea side, an opposite land side with the river inlet, and two shores along the flanks. **Rivers** keep border land along the banks and leave the river mouths open.
 
 ## Generation, preview, and sharing rules
 
