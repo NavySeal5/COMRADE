@@ -29,6 +29,8 @@ using SetSample = void (*)(void*, int, int, float);
 using GetColor = unsigned long (*)(void*, int, int);
 using SetColor = void (*)(void*, int, int, unsigned long);
 using PlaceBuilding = void (*)(void*, const void*, bool, bool, std::uintptr_t, int, bool, bool);
+using FindTool = const void* (*)(void*, const char*);
+using map_generator::CustomsPlan;
 using map_generator::HeightmapDds;
 using map_generator::ResourceMaps;
 using map_generator::GravelMask;
@@ -37,6 +39,7 @@ struct GeneratedMap {
     HeightmapDds heightmap;
     ResourceMaps resources;
     GravelMask gravel;
+    CustomsPlan customs;
 };
 
 constexpr char engineName[] = "C3DDLL64.dll";
@@ -50,6 +53,15 @@ constexpr std::size_t treesPauseRva = 0x437CF3;
 constexpr std::size_t citiesPauseRva = 0x437D2E;
 constexpr std::size_t buildingsPauseRva = 0x437D61;
 constexpr std::size_t placeBuildingRva = 0x2BAD60;
+constexpr std::size_t findToolRva = 0x3AAA0;
+constexpr std::size_t prepareToolRva = 0x2B9360;
+constexpr std::size_t worldRva = 0x9D4F10;
+constexpr std::size_t initialBuildingsRva = 0x9E8E68;
+constexpr std::size_t cityGenerationModeOffset = 0xB00;
+constexpr std::size_t placementOriginOffset = 0xF6C;
+constexpr std::size_t placementAngleOffset = 0xF94;
+constexpr std::size_t selectedToolOffset = 0xD428;
+constexpr std::size_t placementStatusOffset = 0x11A10;
 constexpr std::size_t collisionCallRva = 0x24C4FD;
 constexpr std::size_t mapNameRva = 0x9962B0;
 constexpr std::size_t defaultHeightScaleRva = 0x90AFAC;
@@ -68,6 +80,22 @@ constexpr unsigned char placeBuildingPrologue[] = {
     0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
     0x48, 0x8D, 0xAC, 0x24, 0xD8, 0x53, 0xFF, 0xFF
 };
+constexpr unsigned char findToolPrologue[] = {
+    0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18
+};
+constexpr unsigned char prepareToolPrologue[] = {
+    0x40, 0x55, 0x41, 0x55, 0x41, 0x56, 0x48, 0x8D, 0xAC, 0x24, 0x40, 0xFA, 0xFF, 0xFF
+};
+struct BorderCall {
+    std::size_t rva;
+    unsigned char bytes[5];
+};
+constexpr BorderCall borderCalls[] = {
+    {0x4E7EC6, {0xE8, 0x95, 0x2E, 0xDD, 0xFF}},
+    {0x4E84B6, {0xE8, 0xA5, 0x28, 0xDD, 0xFF}},
+    {0x4E89C6, {0xE8, 0x95, 0x23, 0xDD, 0xFF}},
+    {0x4E8E98, {0xE8, 0xC3, 0x1E, 0xDD, 0xFF}},
+};
 constexpr std::size_t categoryOffset = 0x360;
 constexpr std::size_t buildingsRva = 0x9E6A18;
 struct Position { float x, y, z; };
@@ -85,7 +113,12 @@ constexpr unsigned long coalMask = 0x000000FF;
 
 const TsmHost* host = nullptr;
 bool customsProbeAvailable = false;
+bool customPlacementAvailable = false;
 thread_local bool customsProbeActive = false;
+thread_local bool replaceLandCustoms = false;
+thread_local unsigned skippedLandCustoms = 0;
+thread_local CustomsPlan pendingCustoms;
+thread_local std::array<const void*, map_generator::customsTypes.size()> customsTools{};
 thread_local unsigned placementCalls = 0;
 thread_local unsigned customsCalls = 0;
 thread_local unsigned unreadablePlacementTypes = 0;
@@ -349,12 +382,32 @@ bool WriteGravel(const GravelMask& mask)
     return verified;
 }
 
-bool IsStockCustomsAsset(std::string_view asset)
+std::string_view AssetName(std::string_view asset)
 {
     const auto separator = asset.find_last_of("/\\");
     if (separator != std::string_view::npos) asset.remove_prefix(separator + 1);
     if (asset.starts_with("MIRRORZ_")) asset.remove_prefix(sizeof("MIRRORZ_") - 1);
+    return asset;
+}
+
+bool IsStockCustomsAsset(std::string_view asset)
+{
+    asset = AssetName(asset);
     return asset.starts_with("zoll_") || asset.starts_with("DLC3_customs_");
+}
+
+bool IsLandCustomsAsset(std::string_view asset)
+{
+    asset = AssetName(asset);
+    return std::find(map_generator::customsAssets.begin(), map_generator::customsAssets.end(), asset) !=
+        map_generator::customsAssets.end();
+}
+
+template <typename T>
+void WriteWorld(std::size_t offset, const T& value)
+{
+    auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    std::memcpy(world + offset, &value, sizeof(value));
 }
 
 void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fourth,
@@ -364,9 +417,6 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
     const auto base = reinterpret_cast<std::uintptr_t>(host->exeBase);
     const auto worldAddress = reinterpret_cast<std::uintptr_t>(world);
     const auto typeAddress = reinterpret_cast<std::uintptr_t>(type);
-    constexpr std::size_t placementOriginOffset = 0xF6C;
-    constexpr std::size_t placementAngleOffset = 0xF94;
-    constexpr std::size_t placementStatusOffset = 0x11A10;
     constexpr unsigned maxLoggedCalls = 256;
     Position position{};
     float angle = 0.0f;
@@ -383,6 +433,15 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
         } else if (IsStockCustomsAsset(name)) {
             ++customsCalls;
         }
+    }
+    if (replaceLandCustoms && worldAddress == base + worldRva && IsLandCustomsAsset(name) &&
+        std::any_of(std::begin(borderCalls), std::end(borderCalls), [caller, base](const auto& call) {
+            return caller == base + call.rva + sizeof(call.bytes);
+        })) {
+        // A failure other than 10 advances the stock loop to the next candidate.
+        WriteWorld(placementStatusOffset, 1);
+        ++skippedLandCustoms;
+        return;
     }
     const bool sample = traceCall && placementCalls <= maxLoggedCalls;
     const bool observed = sample && world &&
@@ -403,7 +462,7 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
     }
 }
 
-void LogCustomsHouses(const char* phase)
+void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
 {
     constexpr std::size_t typeOffset = 0x318;
     constexpr std::size_t transformZOffset = 0x340;
@@ -424,6 +483,9 @@ void LogCustomsHouses(const char* phase)
 
     unsigned houses = 0;
     unsigned unreadable = 0;
+    std::array<bool, map_generator::customsFactions.size() * map_generator::customsTypes.size() *
+        map_generator::CustomsSetup::maxCount> matched{};
+    unsigned extra = 0;
     for (auto slot = buildings.begin; slot < buildings.end; slot += sizeof(std::uintptr_t)) {
         std::uintptr_t building = 0;
         std::uintptr_t type = 0;
@@ -457,10 +519,106 @@ void LogCustomsHouses(const char* phase)
         host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f (category %d, faction code %d, local Z=(%.3f, %.3f, %.3f)).",
                   phase, name, origin.x, origin.y, origin.z, category, faction,
                   transformZ.x, transformZ.y, transformZ.z);
+        if (!plan || !IsLandCustomsAsset(name)) continue;
+        bool found = false;
+        for (std::size_t index = 0; index < plan->sites.size(); ++index) {
+            const auto& site = plan->sites[index];
+            if (!matched[index] && AssetName(name) == map_generator::customsAssets[site.type] &&
+                faction == map_generator::customsFactionCodes[site.faction] &&
+                std::hypot(origin.x - site.x, origin.z - site.z) <= 2.0f) {
+                matched[index] = true;
+                found = true;
+                break;
+            }
+        }
+        if (!found) ++extra;
     }
     const auto slots = static_cast<unsigned>((buildings.end - buildings.begin) / sizeof(std::uintptr_t));
     host->log("advanced-map-generator customs %s: %u houses in %u building slots, %u unreadable entries.",
               phase, houses, slots, unreadable);
+    if (!plan) return;
+    map_generator::CustomsCounts placed{};
+    for (std::size_t index = 0; index < plan->sites.size(); ++index) {
+        const auto& site = plan->sites[index];
+        if (matched[index]) {
+            ++placed[site.faction][site.type];
+        } else {
+            host->log("advanced-map-generator missing customs house: %s, %s at x=%.0f z=%.0f.",
+                      map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
+                      site.x, site.z);
+        }
+    }
+    for (std::size_t faction = 0; faction < placed.size(); ++faction) {
+        for (std::size_t type = 0; type < placed[faction].size(); ++type) {
+            host->log("advanced-map-generator customs %s, %s: requested %d, planned %d, placed %d.",
+                      map_generator::customsFactions[faction], map_generator::customsTypes[type],
+                      plan->setup.counts[faction][type], plan->planned[faction][type], placed[faction][type]);
+        }
+    }
+    host->log("advanced-map-generator customs placement check %s. Skipped %u stock calls. Found %u extra land houses.",
+              placed == plan->planned && extra == 0 && unreadable == 0 ? "passed" : "failed",
+              skippedLandCustoms, extra);
+}
+
+bool PrepareCustoms()
+{
+    if (!EmptyMapSelected()) return false;
+    const auto findTool = reinterpret_cast<FindTool>(host->exeBase + findToolRva);
+    auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    for (const auto& site : pendingCustoms.sites) {
+        auto& tool = customsTools[site.type];
+        if (!tool) tool = findTool(world, map_generator::customsAssets[site.type]);
+        char name[64]{};
+        if (!tool || !ReadGameData(reinterpret_cast<std::uintptr_t>(tool), name) ||
+            !std::memchr(name, '\0', sizeof(name)) || AssetName(name) != map_generator::customsAssets[site.type]) {
+            host->log("advanced-map-generator customs tool unavailable: %s.", map_generator::customsAssets[site.type]);
+            return false;
+        }
+    }
+    return true;
+}
+
+void BuildCustoms()
+{
+    auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    const auto address = reinterpret_cast<std::uintptr_t>(world);
+    const auto prepareTool = reinterpret_cast<Action>(host->exeBase + prepareToolRva);
+    Position savedOrigin{};
+    float savedAngle = 0;
+    const void* savedTool = nullptr;
+    std::array<int, 3> savedStatus{};
+    int savedMode = 0;
+    if (!ReadGameData(address + placementOriginOffset, savedOrigin) ||
+        !ReadGameData(address + placementAngleOffset, savedAngle) ||
+        !ReadGameData(address + selectedToolOffset, savedTool) ||
+        !ReadGameData(address + placementStatusOffset, savedStatus) ||
+        !ReadGameData(address + cityGenerationModeOffset, savedMode)) {
+        host->log("advanced-map-generator customs placement state unavailable.");
+        return;
+    }
+    // The game sets this field to zero around its city generation call.
+    WriteWorld(cityGenerationModeOffset, 0);
+    for (const auto& site : pendingCustoms.sites) {
+        const auto* tool = customsTools[site.type];
+        WriteWorld(placementOriginOffset, Position{site.x, site.height, site.z});
+        WriteWorld(placementAngleOffset, site.angle);
+        WriteWorld(selectedToolOffset, tool);
+        WriteWorld(placementStatusOffset, -1);
+        prepareTool(world);
+        int status = 10;
+        for (int attempt = 0; attempt < 15 && status == 10; ++attempt) {
+            originalPlaceBuilding(world, tool, false, true, 0, -1, false, true);
+            if (!ReadGameData(address + placementStatusOffset, status)) break;
+        }
+        host->log("advanced-map-generator customs attempt: %s, %s at x=%.0f y=%.2f z=%.0f, status %d.",
+                  map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
+                  site.x, site.height, site.z, status);
+    }
+    WriteWorld(placementOriginOffset, savedOrigin);
+    WriteWorld(placementAngleOffset, savedAngle);
+    WriteWorld(selectedToolOffset, savedTool);
+    WriteWorld(placementStatusOffset, savedStatus);
+    WriteWorld(cityGenerationModeOffset, savedMode);
 }
 
 void BeginTerrainPass()
@@ -499,6 +657,10 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         customsProbeActive = false;
         activeMap.reset();
         pendingGravel = {};
+        pendingCustoms = {};
+        customsTools = {};
+        replaceLandCustoms = false;
+        skippedLandCustoms = 0;
         if (armed) BeginTerrainPass();
     } else if (activeMap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
         if (referenceDepositAvailable && applied && !ReferenceSiteIsFlat(activeMap->heightmap)) {
@@ -514,10 +676,15 @@ void WINAPI ObserveLoadingPause(DWORD duration)
             if (!referenceDepositAvailable) {
                 pendingGravel = std::move(activeMap->gravel);
             }
+            pendingCustoms = std::move(activeMap->customs);
         }
         activeMap.reset();
     } else if (customsProbeActive && caller == host->exeBase + citiesPauseRva + sizeof(citiesPauseCall)) {
         LogCustomsHouses("before city generation");
+        if (pendingCustoms.setup.enabled) {
+            replaceLandCustoms = customPlacementAvailable && PrepareCustoms();
+            if (!replaceLandCustoms) host->log("advanced-map-generator custom customs unavailable. The game kept stock placement.");
+        }
     } else if (caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
         if (!pendingGravel.empty()) {
             // The tree generator writes the stock rock layer after the resource pass.
@@ -527,9 +694,13 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         }
         if (customsProbeActive) {
             customsProbeActive = false;
+            const bool buildCustoms = std::exchange(replaceLandCustoms, false);
+            if (buildCustoms) BuildCustoms();
             host->log("advanced-map-generator placement trace totals: %u calls, %u customs calls, %u unreadable types.",
                       placementCalls, customsCalls, unreadablePlacementTypes);
-            LogCustomsHouses("after city generation");
+            LogCustomsHouses("after city generation", buildCustoms ? &pendingCustoms : nullptr);
+            pendingCustoms = {};
+            customsTools = {};
         }
     }
     originalPause(duration);
@@ -591,6 +762,13 @@ void Install(const TsmHost& services)
             reinterpret_cast<void*>(ObserveBuildingPlacement), reinterpret_cast<void**>(&originalPlaceBuilding),
             placeBuildingPrologue, sizeof(placeBuildingPrologue), "Advanced Map Generator customs placement trace");
         host->log("advanced-map-generator customs placement trace %s.", traceReady ? "available" : "disabled");
+        customPlacementAvailable = traceReady &&
+            std::memcmp(host->exeBase + findToolRva, findToolPrologue, sizeof(findToolPrologue)) == 0 &&
+            std::memcmp(host->exeBase + prepareToolRva, prepareToolPrologue, sizeof(prepareToolPrologue)) == 0 &&
+            std::all_of(std::begin(borderCalls), std::end(borderCalls), [](const auto& call) {
+                return std::memcmp(host->exeBase + call.rva, call.bytes, sizeof(call.bytes)) == 0;
+            });
+        host->log("advanced-map-generator customs controls %s.", customPlacementAvailable ? "available" : "disabled");
     }
 }
 
@@ -599,14 +777,26 @@ bool Available()
     return generatedDepositsAvailable;
 }
 
+bool CustomsAvailable()
+{
+    return customPlacementAvailable;
+}
+
+bool EmptyMapSelected()
+{
+    int mode = -1;
+    return ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + initialBuildingsRva), mode) && mode == 0;
+}
+
 bool Armed()
 {
     return armed;
 }
 
-bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gravel)
+bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gravel, CustomsPlan customs)
 {
     if (!Available() || heightmap.size() != HeightmapDds::size * HeightmapDds::size ||
+        (customs.setup.enabled && (!CustomsAvailable() || !EmptyMapSelected())) ||
         gravel.size() != gravelMaskSize * gravelMaskSize ||
         std::any_of(resourceMaps.begin(), resourceMaps.end(), [](const auto& map) {
             return map.size() != resourceMapSize * resourceMapSize;
@@ -617,6 +807,7 @@ bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gra
     input->heightmap.samples = std::move(heightmap);
     input->resources = std::move(resourceMaps);
     input->gravel = std::move(gravel);
+    input->customs = std::move(customs);
     std::lock_guard lock(requestMutex);
     request = std::move(input);
     armed = true;

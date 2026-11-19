@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "default_terrain.h"
+#include "customs.h"
 #include "deposits.h"
 #include "imgui.h"
 #include "terrain_panel.h"
@@ -25,13 +26,17 @@ using map_generator::TerrainLayout;
 using map_generator::TerrainSetup;
 using map_generator::DepositSetup;
 using map_generator::DepositPlan;
+using map_generator::CustomsSetup;
+using map_generator::CustomsPlan;
 using Microsoft::WRL::ComPtr;
 
 struct Work {
     TerrainSetup setup;
     DepositSetup deposits;
+    CustomsSetup customs;
     std::shared_ptr<const TerrainLayout> layout;
     DepositPlan plan;
+    CustomsPlan customsPlan;
     map_generator::ResourceMaps resourceMaps;
     map_generator::GravelMask gravel;
     std::vector<float> samples;
@@ -40,11 +45,14 @@ struct Work {
 
 TerrainSetup settings;
 DepositSetup depositSettings;
+CustomsSetup customsSettings;
 int selectedDeposit = 0;
+int selectedFaction = 0;
 char seedText[21] = "1";
 TerrainSetup previewSetup;
 DepositSetup previewDepositSetup;
 DepositPlan previewDeposits;
+CustomsPlan previewCustoms;
 std::shared_ptr<const TerrainLayout> preview;
 ComPtr<ID3D11ShaderResourceView> previewTexture;
 std::future<Work> pending;
@@ -52,16 +60,22 @@ bool discard = false;
 bool generating = false;
 const char* error = nullptr;
 
-void StartWork(TerrainSetup setup, DepositSetup deposits, bool full)
+void StartWork(TerrainSetup setup, DepositSetup deposits, CustomsSetup customs, bool full, bool acceptShortage)
 {
     auto cached = setup == previewSetup ? preview : nullptr;
-    std::packaged_task<Work()> work([setup, deposits, full, cached = std::move(cached)] {
-        Work result{setup, deposits, cached, {}, {}, {}, {}, full};
+    std::packaged_task<Work()> work([setup, deposits, customs, full, acceptShortage, cached = std::move(cached)] {
+        Work result;
+        result.setup = setup;
+        result.deposits = deposits;
+        result.customs = customs;
+        result.layout = cached;
         if (!result.layout) {
             result.layout = std::make_shared<TerrainLayout>(map_generator::GenerateDefaultTerrain(setup));
         }
         result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, deposits);
-        if (full) {
+        result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, customs);
+        result.full = full && (!result.customsPlan.NeedsApproval() || acceptShortage);
+        if (result.full) {
             result.samples = map_generator::MakeGameHeightmap(*result.layout);
             result.resourceMaps = map_generator::MakeResourceMaps(result.plan);
             result.gravel = map_generator::MakeGravelMask(result.plan);
@@ -114,7 +128,8 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
     generating = false;
     try {
         auto result = pending.get();
-        if (discard || !valid || result.setup != setup || result.deposits != depositSettings) return false;
+        if (discard || !valid || result.setup != setup || result.deposits != depositSettings ||
+            result.customs != customsSettings) return false;
         if (preview != result.layout || !previewTexture) {
             preview = std::move(result.layout);
             previewSetup = result.setup;
@@ -122,8 +137,10 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
         }
         previewDepositSetup = result.deposits;
         previewDeposits = std::move(result.plan);
+        previewCustoms = std::move(result.customsPlan);
         if (result.full) {
-            if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps), std::move(result.gravel))) {
+            if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps),
+                                       std::move(result.gravel), previewCustoms)) {
                 error = "The game could not prepare this map for launch.";
                 return false;
             }
@@ -150,12 +167,33 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
     return false;
 }
 
-void Run(TerrainSetup setup, bool full)
+void Run(TerrainSetup setup, bool full, bool acceptShortage = false)
 {
     try {
-        StartWork(setup, depositSettings, full);
+        StartWork(setup, depositSettings, customsSettings, full, acceptShortage);
     } catch (const std::exception&) {
         error = "Terrain generation could not start. Try again.";
+    }
+}
+
+bool CurrentCustomsPreview(const TerrainSetup& setup, bool valid)
+{
+    return valid && preview && setup == previewSetup && customsSettings.enabled && previewCustoms.setup == customsSettings;
+}
+
+void DrawCustomsCounts()
+{
+    ImGui::TextUnformatted("Planned customs houses");
+    for (std::size_t faction = 0; faction < map_generator::customsFactions.size(); ++faction) {
+        ImGui::TextUnformatted(map_generator::customsFactions[faction]);
+        const auto& planned = previewCustoms.planned[faction];
+        const auto& requested = customsSettings.counts[faction];
+        for (std::size_t type = 0; type < planned.size(); ++type) {
+            ImGui::BulletText("%s  %d of %d", map_generator::customsTypes[type], planned[type], requested[type]);
+        }
+        if (!previewCustoms.HasRoadAccess(faction)) {
+            ImGui::TextUnformatted("No road access for this faction.");
+        }
     }
 }
 
@@ -181,7 +219,8 @@ void DrawPreview(const TerrainSetup& setup, bool valid)
         ImGui::Text("Water %.1f%%   Coast %.1f%%", preview->waterPercent, preview->coastPercent);
         ImGui::Text("Hills %d of %d   Max slope %.1f deg", preview->hillCount,
                     previewSetup.hillCount, preview->maxHillSlope);
-        if (!valid || setup != previewSetup || depositSettings != previewDepositSetup) {
+        if (!valid || setup != previewSetup || depositSettings != previewDepositSetup ||
+            customsSettings != previewCustoms.setup) {
             ImGui::TextDisabled("Preview is out of date.");
         } else if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
                    preview->hillCount != setup.hillCount) {
@@ -189,6 +228,7 @@ void DrawPreview(const TerrainSetup& setup, bool valid)
         } else {
             ImGui::TextDisabled("Estimates. The line marks the playable border.");
         }
+        if (CurrentCustomsPreview(setup, valid)) DrawCustomsCounts();
         if (valid && setup == previewSetup && depositSettings == previewDepositSetup) {
             const auto type = static_cast<std::size_t>(selectedDeposit);
             const auto& resource = depositSettings[type];
@@ -228,6 +268,24 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
         ImGui::EndDisabled();
         ImGui::TreePop();
     }
+    if (ImGui::TreeNode("Customs houses")) {
+        ImGui::BeginDisabled(!test_map_handoff::CustomsAvailable());
+        ImGui::Checkbox("Set customs house counts", &customsSettings.enabled);
+        ImGui::BeginDisabled(!customsSettings.enabled);
+        ImGui::Combo("Faction", &selectedFaction, map_generator::customsFactions.data(),
+                     static_cast<int>(map_generator::customsFactions.size()));
+        ImGui::PushID(selectedFaction);
+        auto& counts = customsSettings.counts[static_cast<std::size_t>(selectedFaction)];
+        for (std::size_t type = 0; type < counts.size(); ++type) {
+            ImGui::SliderInt(map_generator::customsTypes[type], &counts[type], 0, CustomsSetup::maxCount, "%d", clamp);
+        }
+        ImGui::PopID();
+        ImGui::SliderFloat("Min. spacing (km)", &customsSettings.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
+        ImGui::EndDisabled();
+        ImGui::EndDisabled();
+        if (!test_map_handoff::CustomsAvailable()) ImGui::TextDisabled("Customs controls are unavailable on this build.");
+        ImGui::TreePop();
+    }
     ImGui::PopItemWidth();
     ImGui::EndDisabled();
 
@@ -235,6 +293,9 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
     const bool valid = map_generator::ParseSeed(seedText, setup.seed) && map_generator::IsValid(setup) &&
                        map_generator::IsValid(depositSettings);
     const auto ready = ReadResult(device, host, setup, valid);
+    const bool needsApproval = CurrentCustomsPreview(setup, valid) && previewCustoms.NeedsApproval();
+    const bool shortage = needsApproval && previewCustoms.Shortage();
+    const bool needsEmptyMap = customsSettings.enabled && !test_map_handoff::EmptyMapSelected();
     ImGui::Spacing();
     if (test_map_handoff::Armed()) {
         if (ImGui::Button("Cancel launch")) test_map_handoff::Cancel();
@@ -242,8 +303,12 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
         ImGui::BeginDisabled(!valid || pending.valid());
         if (ImGui::Button("Preview")) Run(setup, false);
         ImGui::SameLine();
-        ImGui::BeginDisabled(!test_map_handoff::Available());
-        if (ImGui::Button("Generate")) Run(setup, true);
+        ImGui::BeginDisabled(!test_map_handoff::Available() || needsEmptyMap);
+        if (needsApproval) {
+            if (ImGui::Button(shortage ? "Use available sites" : "Generate without road access")) Run(setup, true, true);
+        } else if (ImGui::Button("Generate")) {
+            Run(setup, true);
+        }
         ImGui::EndDisabled();
         ImGui::EndDisabled();
     }
@@ -251,6 +316,8 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
     else if (pending.valid() && !discard) ImGui::TextDisabled(generating ? "Generating map..." : "Preparing preview...");
     else if (error) ImGui::TextWrapped("%s", error);
     else if (!test_map_handoff::Available()) ImGui::TextDisabled("Map launch is unavailable on this build.");
+    else if (needsEmptyMap) ImGui::TextWrapped("Select Don't build anything in Random Map Settings.");
+    else if (shortage) ImGui::TextWrapped("Some houses do not fit. Edit the settings or use the available sites.");
     ImGui::EndGroup();
     ImGui::SameLine(0, 22.0f);
     DrawPreview(setup, valid);

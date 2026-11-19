@@ -486,6 +486,23 @@ The 0.4.4 in-game test used seed 1, gravel area 3.10 km2, spacing 2 km, and rich
 
 The user checked the quarry preview on the patch and on grass, placed quarries, and confirmed production after reload. The updated log is `build/tesmio-gravel-late/step5-0.4.4-quarry-check.log`. It records successful initialization after `23110 - quarry` loaded and the next autosave. Both saves contain the stock `gravel_mine_big` asset identifier in `buildings_game.bin`.
 
+## Step 6. Per-faction customs controls
+
+Advanced Map Generator 0.5.0. The controls apply to empty default maps. Select **Set customs house counts** to change land customs placement. Each faction accepts 0 to 8 houses of each stock type. The minimum straight-line distance between houses of the same faction is adjustable from 0 to 6 km.
+
+The planner checks sites at 40 m intervals on the stock borders at ±8,000 m. It uses a square around each site to check dry ground, slope, and room for the building and its connections. The half-width is 100 m for road, 140 m for road and rail, and 210 m for large road and rail. Each checked cell must be at least 2 m above water and have a grade of 7% or less. The planner tries the larger types first in seed order. The preview shows the number of sites that this selection pass found. The user must approve a shortage or a faction with no road customs house before launch.
+
+The plugin checks the tool lookup, tool preparation, and four stock border call sites against WRSR 1.1.1.13. On an enabled empty map, it skips the three stock land variants at those call sites and uses the stock placement routine at the planned sites. It checks the building list before startup completes. The log records the requested, planned, and placed counts by faction and type. It gives the coordinates of each missing house and records any extra land houses. The stock air houses stay in the building list.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-customs-controls/plugins` matches the build. SHA-256 `652453cb7874dbdf21a745e81c92b49b5b263b923fd90f9dccf4da5a456c3cff`. |
+| Planner | Pass | The local check at `build/check_customs.cmd` passed. Seed 1 gave West counts 2, 1, 1 and Soviet counts 1, 0, 1. It checked repeatable sites, a different seed, border sides, angles, 2 km spacing, a faction with zero houses, all counts at zero, wet and steep ground, and a spacing shortage. |
+| Native call sites | Pass | The installed executable matched both native function prologues, the four land placement calls, and both loading pauses. |
+| Game launch and committed layout | Pending | Check seed 1 with the planner test counts. Compare all six planned houses and both stock air houses with the local loader log. |
+| Connections, trade, and reload | Pending | Check the road and rail connections, trade in dollars and rubles, then save and reload a test map. |
+| Shortage and zero-count launch | Pending | Check the warning and approval for a wet border and a faction with all counts at zero. |
+
 Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
 
 ```powershell
