@@ -395,9 +395,9 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Resource map and texture calls | Pass offline | The installed game uses the first resource texture at game object offset `0xF00`. The `TextureAccesGetTexel` and `TextureAccesSetTexel` exports match the expected DirectX 11 entries. |
 | Coal location and persistence | Pass in 0.4.0 | The screenshot shows the coal square at the expected minimap location and the mine preview on it. The user confirmed that the patch survived reload. |
 | Reference coal richness bytes | Pass in 0.4.0 | The texture readback and the saved DDS match the center, band, and outside values. The test did not record numeric values from the mine preview. |
-| Generated coal, iron, oil, uranium, and bauxite | Texture write passed in 0.4.1 | The default map matched both offline checksums. The five minimap layers, placement previews, and saved maps still need checks. |
-| Coal availability | Pass in 0.4.1 | The user confirmed that the in-game coal layer was empty with coal off. Both coal-off generations passed texture readback and gave the same checksums. The saved-map comparison is pending. |
-| Resource dropdown | Fail in 0.4.1, pass offline in 0.4.2 | In 0.4.1 the panel took focus back from the dropdown each frame. Version 0.4.2 gives the panel focus when it opens. The in-game check is pending. |
+| Generated coal, iron, oil, uranium, and bauxite | Save and reload passed in 0.4.2 | Both saved resource maps matched the live texture checksums. The user confirmed that the deposits stayed visible after reload. Per-resource placement previews still need checks. |
+| Coal availability | Pass in 0.4.1 | The user confirmed that the coal layer was empty with coal off. The saved coal-off map had zero coal texels, and both saved maps matched the live texture checksums. |
+| Resource dropdown | Fail in 0.4.1, pass in 0.4.2 | Version 0.4.2 gives the panel focus when it opens. The user confirmed that all deposit controls worked in game. |
 | Gravel | Pending | Check the terrain material layer and quarry placement separately. |
 
 ### Reference coal test in 0.4.0
@@ -451,6 +451,10 @@ The 0.4.1 log is `build/tesmio-seeded-deposits/step5-0.4.1-game-check.log`. The 
 ### Resource dropdown in 0.4.2
 
 The generator panel now requests focus only when it opens. The dropdown can keep focus until the user makes a selection. `./build.cmd` passed. The offline ImGui test `.\build\check_deposit_dropdown.cmd` replayed the same mouse input for both versions of the focus logic. The previous logic could not select Iron. The new logic selected Iron. The staged DLL in `build/tesmio-deposit-dropdown/plugins` matches the build output. Its SHA-256 is `15fc6792713fefcce842228aef72c5a3fa4d41deb699189efe34726b9368c0cd`.
+
+The user confirmed the controls and the seeded deposit reload. The 0.4.2 log is `build/tesmio-deposit-dropdown/step5-0.4.2-save-reload-check.log`. The game initialized after it loaded `5068 - Coal off` and `25920 - Seeded deposits`. The saved resource maps gave the same packed checksums as the live texture reads.
+
+The `25920 - Seeded deposits` map used seed 1. The test used 100% oil richness, 3.33 km2 oil patch area, 0.13 km oil spacing, and 30% uranium richness. Oil covered 34,900 texels and reached byte 255. Uranium covered 7,851 texels and reached byte 77. The saved map also contained coal, iron, and bauxite. Its checksums were `f68bbd8bc255ace6` and `d1bd05f7f4470a25`. The `5068 - Coal off` map had zero coal texels and nonzero texels for the other four resources. Its checksums were `8984d395f8e75025` and `870e73f2e82f0a25`.
 
 In **Deposits**, select **Iron**, then **Bauxite**, then **Coal** in the **Resource** dropdown. Generate the default map with all five resources available. Check the five minimap layers, then save as **COMRADE Seeded Deposits** and reload. Read the log and saved textures after the user reports the result.
 
