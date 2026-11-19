@@ -931,3 +931,16 @@ Setup format 6 stores the mode and angles. Older setup codes use the previous fi
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-deposit-randomize/plugins` matches the build. SHA-256 `2efdecf0ef1b2c48e1611951b9174c7d04ab94b669848a2bed7fab1224d19967`. |
 | Random values and preview | Pass in local checks | The preview check sampled 24,576 resource rolls and kept all border distances. Counts were 10 or lower in 75.4% of rolls, spacing was 2 km or lower in 76.4%, and mean richness was 50.4%. The button produced one preview refresh. Setup sharing and deposit controls passed. |
 | In-game randomization | Pending | Set a resource's **Border** to a nonzero value in **Deposits** → **Advanced**. Select **Randomize** and check that the border value stays in place. |
+
+### Deposit density in 0.13.0
+
+Each resource has a **Density** control. At 100%, the full patch uses the selected richness. Lower values give more variation within the patch. The maximum stays at the selected richness. The map and resource seeds give a repeatable pattern. **Randomize** includes density.
+
+New setups start at 100% density. Setup format 7 stores density. Older setup codes retain their original edge falloff until a density is selected. The panel shows **Classic** for that falloff.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-deposit-density/plugins` matches the build. SHA-256 `7a3e6b3501c7cbd463f257fbba1289941d1930bc29274332496a17be83dd5d13`. |
+| Resource and gravel textures | Pass in local check | `build/check_density.cmd` checked all six resources at 100%, 45%, and 0% density. At 75% richness, every sample inside the 100% patches was byte 191. At 0% density, each resource had at least 183 distinct values from byte 1 through 191. Patch positions and footprints stayed the same, and the previous texture checksums matched in Classic mode. |
+| Preview and sharing | Pass in local checks | The preview check changed density and verified the refresh after slider release. The setup sharing and deposit controls checks passed. |
+| In-game deposit density | Pending | Keep richness at 75%, then compare the same resource at 100% and 20% density. Generate one map and compare the richness at several points within a patch. |

@@ -18,6 +18,7 @@ inline constexpr int gravelMaskSize = 2048;
 inline constexpr std::size_t depositOutlineSize = 32;
 
 struct DepositSettings {
+    static constexpr int legacyDensity = -1;
     static constexpr int maxCount = 32;
     static constexpr float minAllowedArea = 0.05f;
     static constexpr float maxAllowedArea = 2.0f;
@@ -31,6 +32,7 @@ struct DepositSettings {
     int count = 5;
     std::uint64_t seed = 0;
     float borderDistanceKm = 0.0f;
+    int density = 100;
 
     int RequestedCount() const { return enabled && richness > 0 ? count : 0; }
 
@@ -57,6 +59,8 @@ struct DepositPatch {
     float radius;
     std::uint8_t richness;
     std::array<float, depositOutlineSize> outline{};
+    int density = DepositSettings::legacyDensity;
+    std::uint64_t patternSeed = 0;
 
     bool operator==(const DepositPatch&) const = default;
 };
@@ -75,6 +79,7 @@ std::array<float, 2> DepositOutlineOffset(const DepositPatch& patch, std::size_t
 float DepositRadiusAt(const DepositPatch& patch, float dx, float dy);
 float DepositAreaKm2(const DepositPatch& patch);
 unsigned DepositRichnessAt(unsigned peak, float radiusFraction);
+unsigned DepositRichnessAt(const DepositPatch& patch, float dx, float dy);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan);
 }

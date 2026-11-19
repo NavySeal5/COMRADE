@@ -213,13 +213,10 @@ void RasterizePatch(const DepositPatch& patch, int size, Write write)
     const auto extent = static_cast<int>(std::ceil(BoundingRadius(patch) * scale));
     for (int row = centerY - extent; row <= centerY + extent; ++row) {
         for (int column = centerX - extent; column <= centerX + extent; ++column) {
-            const int dx = column - centerX;
-            const int dy = row - centerY;
-            const float distance = std::sqrt(static_cast<float>(dx * dx + dy * dy));
-            const float radius = DepositRadiusAt(patch, static_cast<float>(dx), static_cast<float>(dy)) * scale;
-            if (distance > radius) continue;
-            const auto richness = DepositRichnessAt(patch.richness, distance / radius);
-            write(row * size + column, richness);
+            const float dx = static_cast<float>(column - centerX) / scale;
+            const float dy = static_cast<float>(row - centerY) / scale;
+            const auto richness = DepositRichnessAt(patch, dx, dy);
+            if (richness > 0) write(row * size + column, richness);
         }
     }
 }
@@ -253,6 +250,44 @@ unsigned DepositRichnessAt(unsigned peak, float radiusFraction)
     return std::max(1U, static_cast<unsigned>(peak * (0.25f + 0.75f * falloff) + 0.5f));
 }
 
+namespace {
+float DepositNoise(std::uint64_t seed, float x, float y)
+{
+    const int column = static_cast<int>(std::floor(x));
+    const int row = static_cast<int>(std::floor(y));
+    const auto lattice = [seed](int u, int v) {
+        const auto bits = Mix(seed ^ (static_cast<std::uint64_t>(static_cast<std::uint32_t>(v)) << 32) ^
+                              static_cast<std::uint32_t>(u));
+        return static_cast<float>(bits >> 40) / 16777216.0f;
+    };
+    const auto smooth = [](float t) { return t * t * (3.0f - 2.0f * t); };
+    const float fx = smooth(x - column);
+    const float fy = smooth(y - row);
+    return std::lerp(std::lerp(lattice(column, row), lattice(column + 1, row), fx),
+                     std::lerp(lattice(column, row + 1), lattice(column + 1, row + 1), fx), fy);
+}
+}
+
+unsigned DepositRichnessAt(const DepositPatch& patch, float dx, float dy)
+{
+    const float radius = DepositRadiusAt(patch, dx, dy);
+    const float distance = std::sqrt(dx * dx + dy * dy);
+    if (distance > radius || patch.richness == 0) return 0;
+    if (patch.density == DepositSettings::legacyDensity) {
+        return DepositRichnessAt(patch.richness, distance / radius);
+    }
+    if (patch.density == 100) return patch.richness;
+
+    const float x = dx / patch.radius, y = dy / patch.radius;
+    const float broad = DepositNoise(patch.patternSeed, 2.5f * x, 2.5f * y);
+    const float detail = DepositNoise(patch.patternSeed ^ 0x8c1307edULL, 5.0f * x, 5.0f * y);
+    const float noise = std::clamp((0.75f * broad + 0.25f * detail - 0.18f) / 0.55f, 0.0f, 1.0f);
+    const float patterned = std::max(noise, 1.0f - 8.0f * (x * x + y * y));
+    const float floor = patch.density / 100.0f;
+    const float richness = patch.richness * std::lerp(floor, 1.0f, patterned);
+    return std::clamp(static_cast<unsigned>(richness + 0.5f), 1U, static_cast<unsigned>(patch.richness));
+}
+
 float DepositAreaKm2(const DepositPatch& patch)
 {
     const float radiusKm = patch.radius * texelMetres / 1000.0f;
@@ -264,6 +299,7 @@ bool IsValid(const DepositSetup& setup)
     return setup.steelSpacingKm >= 0.0f && setup.steelSpacingKm <= DepositSetup::maxSteelSpacingKm &&
         std::ranges::all_of(setup.resources, [](const DepositSettings& settings) {
             return settings.richness >= 0 && settings.richness <= 100 &&
+                   settings.density >= DepositSettings::legacyDensity && settings.density <= 100 &&
                    settings.minAreaKm2 >= DepositSettings::minAllowedArea &&
                    settings.minAreaKm2 <= settings.maxAreaKm2 &&
                    settings.maxAreaKm2 <= DepositSettings::maxAllowedArea &&
@@ -311,6 +347,8 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
             const float area = std::lerp(settings.minAreaKm2, settings.maxAreaKm2, fraction);
             const float radius = RadiusForArea(area);
             DepositPatch patch{0, 0, radius, richness};
+            patch.density = settings.density;
+            patch.patternSeed = Mix(sizeState ^ 0xe35a96e6efe17f91ULL);
             if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
             return patch;
         };

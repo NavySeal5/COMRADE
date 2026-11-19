@@ -28,6 +28,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
 | Deposit richness (%) | Deposit intensity for each type on a 0–100% scale. Check the in-game mine preview at known sample points. |
+| Deposit density (%) | At 100%, the full patch has the selected richness. Lower density gives more variation within the patch. The selected richness is the maximum. |
 | Deposit patch area (km²) | Target surface area of each patch for the selected type. Set both area limits from 0.05 to 2.00 km². Show the number and area of the patches that fit. Use a versioned default target count for each type. |
 | Deposit spacing (km) | Minimum horizontal distance between planned patch centres of the same type. Keep same-type patches distinct. |
 | Deposit border distance (km) | Minimum distance between the edge of a deposit patch and the playable border. Set this distance for each resource. |

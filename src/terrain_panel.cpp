@@ -273,6 +273,7 @@ DepositSetup RandomizedDeposits(DepositSetup deposits, std::uint64_t seed)
         resource.enabled = unit(random) < 0.85f;
         resource.count = static_cast<int>(std::lround(DepositSettings::maxCount * biased()));
         resource.richness = richness(random);
+        resource.density = static_cast<int>(std::lround(100.0f * biased()));
         const float firstArea = area();
         const float secondArea = area();
         resource.minAreaKm2 = std::min(firstArea, secondArea);
@@ -470,6 +471,9 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
                 host.log("advanced-map-generator %s requested %d patches, deposit seed %llu, minimum border distance %.2f km.",
                          map_generator::depositNames[type], resource.RequestedCount(),
                          static_cast<unsigned long long>(resource.seed), resource.borderDistanceKm);
+                if (resource.density >= 0) {
+                    host.log("advanced-map-generator %s deposit density %d%%.", map_generator::depositNames[type], resource.density);
+                }
                 for (const auto& patch : patches) {
                     host.log("advanced-map-generator %s center (%d, %d) radius %.3f texels, richness byte %u, area %.3f km2.",
                              map_generator::depositNames[type], patch.column, patch.row, patch.radius,
@@ -513,6 +517,42 @@ ImU32 DepositColor(std::size_t type, unsigned richness)
     return (depositColors[type] & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
 }
 
+void DrawDepositPattern(ImDrawList& draw, std::size_t type, const map_generator::DepositPatch& patch,
+                        ImVec2 center, float texelScale)
+{
+    constexpr int points = static_cast<int>(map_generator::depositOutlineSize);
+    constexpr int rings = 8;
+    draw.PrimReserve(3 * points * (2 * rings - 1), 1 + points * rings);
+    const unsigned first = draw._VtxCurrentIdx;
+    const auto uv = ImGui::GetFontTexUvWhitePixel();
+    draw.PrimWriteVtx(center, uv, DepositColor(type, patch.richness));
+    for (int ring = 0; ring < rings; ++ring) {
+        const float fraction = static_cast<float>(ring + 1) / rings;
+        for (int i = 0; i < points; ++i) {
+            const auto [x, y] = map_generator::DepositOutlineOffset(patch, points - 1 - i);
+            const auto richness = map_generator::DepositRichnessAt(patch, x * fraction * 0.995f, y * fraction * 0.995f);
+            draw.PrimWriteVtx({center.x + x * texelScale * fraction, center.y - y * texelScale * fraction},
+                              uv, DepositColor(type, richness));
+        }
+        const unsigned start = first + 1 + ring * points;
+        const auto triangle = [&](unsigned a, unsigned b, unsigned c) {
+            draw.PrimWriteIdx(static_cast<ImDrawIdx>(a));
+            draw.PrimWriteIdx(static_cast<ImDrawIdx>(b));
+            draw.PrimWriteIdx(static_cast<ImDrawIdx>(c));
+        };
+        for (int i = 0; i < points; ++i) {
+            const unsigned a = start + i;
+            const unsigned b = start + (i + 1) % points;
+            if (ring == 0) {
+                triangle(first, a, b);
+            } else {
+                triangle(a - points, a, b);
+                triangle(a - points, b, b - points);
+            }
+        }
+    }
+}
+
 void DrawDeposit(ImDrawList& draw, std::size_t type, const map_generator::DepositPatch& patch,
                  ImVec2 center, float texelScale)
 {
@@ -523,9 +563,15 @@ void DrawDeposit(ImDrawList& draw, std::size_t type, const map_generator::Deposi
         core[i] = {center.x + column * texelScale * 0.75f, center.y - row * texelScale * 0.75f};
     }
     const auto count = static_cast<int>(edge.size());
-    draw.AddConcavePolyFilled(edge.data(), count,
-                             DepositColor(type, map_generator::DepositRichnessAt(patch.richness, 0.94f)));
-    draw.AddConcavePolyFilled(core.data(), count, DepositColor(type, patch.richness));
+    if (patch.density == map_generator::DepositSettings::legacyDensity) {
+        draw.AddConcavePolyFilled(edge.data(), count,
+                                 DepositColor(type, map_generator::DepositRichnessAt(patch.richness, 0.94f)));
+        draw.AddConcavePolyFilled(core.data(), count, DepositColor(type, patch.richness));
+    } else if (patch.density == 100) {
+        draw.AddConcavePolyFilled(edge.data(), count, DepositColor(type, patch.richness));
+    } else {
+        DrawDepositPattern(draw, type, patch, center, texelScale);
+    }
     draw.AddPolyline(edge.data(), count, markerOutline, 2.5f, ImDrawFlags_Closed);
     draw.AddPolyline(edge.data(), count, depositColors[type], 1.2f, ImDrawFlags_Closed);
 }
@@ -560,6 +606,7 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
                  pixel(map_generator::WorldToPreview(edge, -edge)), borderColor);
     const auto mouse = ImGui::GetMousePos();
     std::array<const map_generator::DepositPatch*, map_generator::depositNames.size()> hoveredPatches{};
+    std::array<unsigned, map_generator::depositNames.size()> hoveredRichness{};
     const map_generator::CustomsSite* hoveredSite = nullptr;
     draw.PushClipRect(corner, {corner.x + size, corner.y + size}, true);
     const float texelScale = size / map_generator::resourceMapSize;
@@ -571,7 +618,11 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
             if (!hovered) continue;
             const float dx = (mouse.x - center.x) / texelScale;
             const float dy = (center.y - mouse.y) / texelScale;
-            if (std::hypot(dx, dy) <= map_generator::DepositRadiusAt(patch, dx, dy)) hoveredPatches[type] = &patch;
+            const auto richness = map_generator::DepositRichnessAt(patch, dx, dy);
+            if (richness > 0) {
+                hoveredPatches[type] = &patch;
+                hoveredRichness[type] = richness;
+            }
         }
     }
     if (showCustoms) {
@@ -596,8 +647,9 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
         ImGui::BeginTooltip();
         for (std::size_t type = 0; type < hoveredPatches.size(); ++type) {
             if (const auto* patch = hoveredPatches[type]) {
-                ImGui::Text("%s   %.0f%% peak richness   %.2f km2", map_generator::depositNames[type],
-                            patch->richness * (100.0 / 255.0), map_generator::DepositAreaKm2(*patch));
+                ImGui::Text("%s   %.0f%% richness here   %.0f%% max   %.2f km2", map_generator::depositNames[type],
+                            hoveredRichness[type] * (100.0 / 255.0), patch->richness * (100.0 / 255.0),
+                            map_generator::DepositAreaKm2(*patch));
             }
         }
         ImGui::EndTooltip();
@@ -864,10 +916,11 @@ void DrawDepositSettings(bool validSeed)
             error = "Cannot randomize deposits. Try again.";
         }
     }
-    if (!ImGui::BeginTable("Deposit settings", 4, tableStyle)) return;
+    if (!ImGui::BeginTable("Deposit settings", 5, tableStyle)) return;
     ImGui::TableSetupColumn("Generate", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 0.70f);
     ImGui::TableSetupColumn("Rich. %", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Density", ImGuiTableColumnFlags_WidthStretch);
     const float buttonWidth = ImGui::CalcTextSize("Reroll").x + 2.0f * ImGui::GetStyle().FramePadding.x;
     ImGui::TableSetupColumn("##Reroll controls", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
     ImGui::TableHeadersRow();
@@ -884,8 +937,17 @@ void DrawDepositSettings(bool validSeed)
         ImGui::TableSetColumnIndex(2);
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::SliderInt("##Richness", &resource.richness, 0, 100, "%d%%", clamp);
-        ImGui::EndDisabled();
         ImGui::TableSetColumnIndex(3);
+        ImGui::SetNextItemWidth(-1.0f);
+        const bool classic = resource.density == map_generator::DepositSettings::legacyDensity;
+        int density = classic ? 0 : resource.density;
+        if (ImGui::SliderInt("##Density", &density, 0, 100, classic ? "Classic" : "%d%%", clamp) ||
+            (classic && ImGui::IsItemDeactivated())) {
+            resource.density = density;
+        }
+        ImGui::SetItemTooltip("100%% gives the whole patch the selected richness.");
+        ImGui::EndDisabled();
+        ImGui::TableSetColumnIndex(4);
         ImGui::BeginDisabled(!validSeed || resource.RequestedCount() == 0);
         if (ImGui::Button("Reroll")) ++resource.seed;
         ImGui::EndDisabled();
