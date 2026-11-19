@@ -897,3 +897,14 @@ Generator version 6 creates 10 to 14 island regions, varies their sizes, and add
 | Landscape shapes and target percentages | Pass in local checks | On 64 seeds, **Archipelago** gave 10 to 14 connected landmasses at 65% water with either 75% or 100% coast, counting landmasses of at least 0.8 km². The smallest measured protected strait width was 1.64 km. The tested starting settings and the 25% water, 73% coast case met both targets within 0.5 percentage points on all 64 seeds. |
 | Reported seed and older setups | Pass in local checks | On seed `7601397895824282838`, the dry border spans with a continuous 547 m dry approach increased from 4.2% to 100% in the test with 25% water and 73% coast. The version 5 terrain checksum matched the 0.11.0 source over 72 layouts. The setup sharing and preview checks passed. |
 | In-game landscape detail | Pending | Use the screenshot seed and compare the three updated presets. Check **Mainland** with 25% water and 73% coastal border. |
+
+### Archipelago variety in 0.11.2
+
+Generator version 7 selects 7 to 20 land regions for **Archipelago**. The seed changes the positions of the land regions and the widths of the protected channels. Maps with fewer islands can have wider channels. Setup codes retain the selected generator version.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-island-variety/plugins` matches the build. SHA-256 `1dc0f0325b63af8d5aa385f2ffe05194a93182c7eba72563b5a0fa9a0d564fa7`. |
+| Island counts and channel widths | Pass in local checks | At 65% water with 75% or 100% coast and at the user's 78% water with 97% coast, 64 seeds gave 7 to 20 landmasses of at least 0.8 km². All tested water and coast targets were within 0.5 percentage points. At 78% water and 97% coast, the median distance from an island to its nearest neighboring shore rose from 0.61 km to 1.09 km. |
+| Compatibility and preview | Pass in local checks | The terrain checksums matched the prior source for 144 version 5 and 6 layouts. The preview and setup sharing checks passed. |
+| In-game island variety | Pending | Set **Archipelago** to 78% water and 97% coast. Select **New seed** several times and compare island counts and channel widths. |

@@ -112,9 +112,10 @@ std::vector<bool> PlaceClassicWater(const TerrainSetup& setup)
 
 constexpr std::array islandAnchors{Point{48, 49}, Point{155, 47}, Point{100, 103},
                                    Point{43, 151}, Point{156, 157}};
-constexpr int regionLimit = 14;
+constexpr int minIslandRegions = 7;
+constexpr int regionLimit = 20;
 
-std::vector<Point> MakeIslandAnchors(std::uint64_t& state, bool detailed)
+std::vector<Point> MakeIslandAnchors(std::uint64_t& state, bool detailed, bool varied)
 {
     if (!detailed) {
         std::vector<Point> anchors(islandAnchors.begin(), islandAnchors.end());
@@ -127,12 +128,14 @@ std::vector<Point> MakeIslandAnchors(std::uint64_t& state, bool detailed)
 
     constexpr int inset = 20;
     constexpr int span = playSide - 2 * inset;
-    const auto count = 10 + Next(state) % 5;
+    const auto draw = Next(state);
+    const auto count = varied ? minIslandRegions + draw % (regionLimit - minIslandRegions + 1) : 10 + draw % 5;
     std::vector<Point> anchors;
     while (anchors.size() < count) {
         Point best{};
         int bestScore = -1;
-        for (int attempt = 0; attempt < 32; ++attempt) {
+        const int attempts = varied ? 10 + static_cast<int>(Next(state) % 23) : 32;
+        for (int attempt = 0; attempt < attempts; ++attempt) {
             const Point point{inset + static_cast<int>(Next(state) % span), inset + static_cast<int>(Next(state) % span)};
             int score = playSide * playSide;
             for (const Point anchor : anchors) {
@@ -161,17 +164,24 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     const bool split = setup.landscape == Landscape::SplitMainland;
     const bool islands = setup.landscape == Landscape::Archipelago;
     const bool detailed = setup.generatorVersion >= 6;
+    const bool variedIslands = islands && setup.generatorVersion >= 7;
     const bool rotate = (seed & 1U) != 0;
     auto state = seed;
-    const auto anchors = MakeIslandAnchors(state, detailed && islands);
+    const auto anchors = MakeIslandAnchors(state, detailed && islands, variedIslands);
     const int anchorCount = static_cast<int>(anchors.size());
     std::array<std::array<float, regionLimit>, regionLimit> channelThresholds{};
     std::array<float, regionLimit> islandScale{};
+    const float density = static_cast<float>(anchorCount - minIslandRegions) / (regionLimit - minIslandRegions);
+    const float channelScaleMax = std::lerp(1.75f, 1.35f, density);
+    const float channelScale = std::lerp(0.85f, channelScaleMax, Noise(seed ^ 0x1ef43ULL, 0, 0, 1));
     for (int a = 0; a < anchorCount; ++a) {
         for (int b = a + 1; b < anchorCount; ++b) {
             const float dx = static_cast<float>(anchors[a].x - anchors[b].x);
             const float dy = static_cast<float>(anchors[a].y - anchors[b].y);
-            channelThresholds[a][b] = channelThresholds[b][a] = (detailed ? 6.0f : 8.0f) * std::hypot(dx, dy);
+            const float halfWidth = variedIslands
+                ? channelScale * (4.0f + 5.0f * Noise(seed ^ 0x6d2c9ULL, a * 17, b * 17, 17))
+                : detailed ? 3.0f : 4.0f;
+            channelThresholds[a][b] = channelThresholds[b][a] = 2.0f * halfWidth * std::hypot(dx, dy);
         }
         islandScale[a] = detailed ? 0.8f + 0.6f * Noise(seed, anchors[a].x, anchors[a].y, 31) : 1.0f;
     }
