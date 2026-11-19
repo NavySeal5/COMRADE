@@ -614,3 +614,15 @@ Setup codes from generator version 1 keep their original terrain and deposits. S
 | Mountain and deposit shapes | Pass | `build/check_shapes.cmd` checked seed repeatability, water coverage, slope, deposit area, and agreement between the deposit outline and the texture boundary. The seed 1 inland and coastal maps each gave five regions at 15°. The measured peak rises were 128.7 m and 131.7 m for a 160 m target. |
 | Older setups and preview modes | Pass in local checks | The version 1 setup round trip preserved its version. Its two ore checksums and gravel checksum matched the 0.8.0 baseline. The preview check drew all deposits, one type, and no deposits. The deposit, customs, and setup sharing checks passed. |
 | Game appearance and placement | Pending | Check the panel, legend, and all-deposits layer in the game. Compare mountain ridges and deposit outlines with a generated map. |
+
+### Preview size and deposit checkboxes in 0.9.1
+
+The preview is up to 410 pixels wide, compared with 320 pixels in 0.9.0. It scales with the screen. The panel grows to fit the preview and the wider map controls.
+
+Each deposit type has a checkbox in the color key. The checkboxes start selected. They control which patches are visible in the preview. Patch counts stay visible for all types.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-preview-checkboxes/plugins` matches the build. SHA-256 `c92b2293a30613c086b6b36f437531c4a854eb20a4b8e8926796cb6ecd7bc669`. |
+| Deposit visibility | Pass in local check | `build/check_preview.cmd` checked rendering with all types, each type alone, coal and gravel together, and no types. Visibility changes kept the map settings and did not request another generation. |
+| In-game layout and controls | Pending | Check the larger panel and preview. Clear and select checkboxes for more than one deposit type. |

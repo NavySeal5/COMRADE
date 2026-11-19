@@ -63,7 +63,11 @@ CustomsSetup customsSettings;
 Biome biomeSettings = Biome::Default;
 int selectedDeposit = 0;
 int selectedFaction = 0;
-int depositLayer = 1;
+auto showDeposits = [] {
+    std::array<bool, map_generator::depositNames.size()> visible{};
+    visible.fill(true);
+    return visible;
+}();
 bool showCustoms = true;
 char seedText[21] = "1";
 MapSettings previewSettings;
@@ -400,16 +404,7 @@ constexpr std::array depositColors{
     IM_COL32(137, 147, 194, 255), IM_COL32(248, 109, 56, 255), IM_COL32(46, 204, 234, 255),
     IM_COL32(221, 247, 72, 255), IM_COL32(236, 107, 198, 255), IM_COL32(253, 240, 212, 255),
 };
-constexpr auto depositLayers = [] {
-    std::array<const char*, map_generator::depositNames.size() + 2> labels{"None", "All deposits"};
-    std::copy(map_generator::depositNames.begin(), map_generator::depositNames.end(), labels.begin() + 2);
-    return labels;
-}();
-
-bool DepositVisible(std::size_t type)
-{
-    return depositLayer == 1 || depositLayer == static_cast<int>(type) + 2;
-}
+static_assert(depositColors.size() == map_generator::depositNames.size());
 
 ImU32 DepositColor(std::size_t type, unsigned richness)
 {
@@ -468,7 +463,7 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
     draw.PushClipRect(corner, {corner.x + size, corner.y + size}, true);
     const float texelScale = size / map_generator::resourceMapSize;
     for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
-        if (!DepositVisible(type)) continue;
+        if (!showDeposits[type]) continue;
         for (const auto& patch : previewDeposits[type]) {
             const auto center = pixel(map_generator::DepositToPreview(patch));
             DrawDeposit(draw, type, patch, center, texelScale);
@@ -508,33 +503,27 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
     }
 }
 
-void DrawLayerControls()
-{
-    ImGui::SetNextItemWidth(130.0f);
-    ImGui::Combo("Deposit layer", &depositLayer, depositLayers.data(), static_cast<int>(depositLayers.size()));
-    ImGui::Checkbox("Show customs houses", &showCustoms);
-}
-
 void DrawDepositLegend()
 {
     ImGui::BeginGroup();
     ImGui::TextUnformatted("Deposits");
     for (std::size_t type = 0; type < depositColors.size(); ++type) {
-        const auto origin = ImGui::GetCursorScreenPos();
+        auto origin = ImGui::GetCursorScreenPos();
+        origin.y += (ImGui::GetFrameHeight() - 12.0f) * 0.5f;
         const ImVec2 end{origin.x + 14.0f, origin.y + 12.0f};
         auto& draw = *ImGui::GetWindowDrawList();
         draw.AddRectFilled(origin, end, depositColors[type]);
         draw.AddRect(origin, end, markerOutline);
-        ImGui::Dummy({14.0f, ImGui::GetTextLineHeight()});
+        ImGui::Dummy({14.0f, ImGui::GetFrameHeight()});
         ImGui::SameLine();
-        if (previewTexture && DepositVisible(type)) {
+        ImGui::Checkbox(map_generator::depositNames[type], &showDeposits[type]);
+        if (previewTexture) {
             const auto& resource = previewSettings.deposits[type];
             const auto count = previewDeposits[type].size();
             const int target = resource.enabled && resource.richness > 0 ? map_generator::depositCounts[type] : 0;
-            ImGui::Text("%s  %zu/%d", map_generator::depositNames[type], count, target);
-            if (depositLayer > 1) ImGui::TextDisabled("%.2f km2 total", static_cast<double>(count) * resource.areaKm2);
-        } else {
-            ImGui::TextDisabled("%s", map_generator::depositNames[type]);
+            ImGui::SameLine();
+            ImGui::TextDisabled("%zu/%d", count, target);
+            ImGui::SetItemTooltip("%.2f km2 total", static_cast<double>(count) * resource.areaKm2);
         }
     }
     ImGui::TextDisabled("Brighter fill shows");
@@ -563,22 +552,24 @@ void DrawCustomsLegend()
 
 void DrawPreview(bool current)
 {
-    constexpr float imageSize = 320.0f;
+    const auto screen = ImGui::GetIO().DisplaySize;
+    const float imageSize = std::clamp(std::min(screen.x * 0.40f, screen.y * 0.49f), 220.0f, 410.0f);
     ImGui::BeginGroup();
-    DrawLayerControls();
+    ImGui::Checkbox("Show customs houses", &showCustoms);
     ImGui::BeginGroup();
+    const auto corner = ImGui::GetCursorScreenPos();
+    bool imageHovered = false;
     if (previewTexture) {
-        const auto corner = ImGui::GetCursorScreenPos();
         ImGui::Image(reinterpret_cast<ImTextureID>(previewTexture.Get()), {imageSize, imageSize});
-        DrawLayers(corner, imageSize, ImGui::IsItemHovered());
+        imageHovered = ImGui::IsItemHovered();
     } else {
-        const auto corner = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddRectFilled(corner, {corner.x + imageSize, corner.y + imageSize},
                                                 IM_COL32(22, 31, 38, 255));
         ImGui::Dummy({imageSize, imageSize});
     }
     ImGui::SameLine(0.0f, 14.0f);
     DrawDepositLegend();
+    if (previewTexture) DrawLayers(corner, imageSize, imageHovered);
     ImGui::EndGroup();
     if (!previewTexture) {
         ImGui::TextDisabled("Select Preview to see the terrain.");
@@ -635,7 +626,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 {
     ImGui::BeginGroup();
     ImGui::BeginDisabled(generating || test_map_handoff::Armed());
-    ImGui::PushItemWidth(150.0f);
+    ImGui::PushItemWidth(170.0f);
     if (ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) {
         sharingMessage = nullptr;
     }
