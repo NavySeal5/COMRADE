@@ -568,3 +568,30 @@ Advanced Map Generator 0.7.0. **Copy seed** writes unsigned decimal text. **Past
 | Game clipboard and restart | Pass by user check in 0.7.0 | The user confirmed that a seed paste kept the other settings, a setup paste restored the preview and map after restart, and invalid input gave the expected messages without changing the settings. The available loader log shows the original seed and four planned customs houses returning after a preview with a different seed and twelve houses. |
 
 The in-game log is `build/tesmio-clipboard-sharing/step8-0.7.0-clipboard-game-check.log`. It contains the preview checks from the last session. A comparison of both generation runs uses the user's in-game result.
+
+## Step 9. New-game flow and stock biomes
+
+Advanced Map Generator 0.8.0. The panel groups the map controls under **Terrain**, **Deposits**, and **Customs houses**. Select the biome under **Terrain**. After **Generate**, the stock screen names the map icon to select. The stock game applies the gameplay settings and loads the biome materials. The plugin supplies the generated data in memory for empty maps. It writes no temporary map files.
+
+The stock **Random Map Settings** screen has four map icons in this order.
+
+| Biome | Stock landscape | Terrain type |
+| --- | --- | ---: |
+| Default | `terrainblank` | 0 |
+| Desert | `dlc2/terrains_new/terrain_desert` | 1 |
+| Jungle | `dlc2/terrains_new/terrain_jungle` | 2 |
+| Siberia | `dlc2/terrains_new/terrain_siberia` | 3 |
+
+The stock menu checks access to the three DLC biomes at `0x28127F`. The plugin reads the same value and checks for the installed terrain files. The four paths use the same random generation call at `0x437CB7`. Its terrain conversion uses a 600 m scale and a −120 m offset before it rebuilds terrain collision. The stock `waterriver/script.ini` sets water height to 0 m. The plugin checks the loaded terrain type, scale, offset, and water height before it copies the heightmap. The stock game initializes resource textures before the plugin checks and applies the planned deposits.
+
+The preview uses a land color for each biome. The setup code stores the biome and its map data identifier. Default map codes from 0.7.0 remain valid. The other map data identifiers use `desert`, `jungle`, or `siberia` in place of `default`.
+
+**Cancel generation** discards the result of work in progress. **Cancel launch** discards a prepared map. Both keep the settings for a retry. If the player selects a different biome icon, the game loads that stock map and the plugin shows the reason when the player returns to Random Map Settings. A failed terrain, resource, gravel, or customs check also gives an error there.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-new-game-flow/plugins` matches the build. SHA-256 `819a5e0b19f87f4fb2db4f714c8f0566ac63d0c87adabdb5e38a758df9b88efe`. |
+| Stock paths and terrain properties | Pass by file and executable inspection | All four landscape scripts define a 20 km world with the same playable border. The alternate stock scripts select the intended material sets and terrain types. The executable uses one random terrain call for all four paths. |
+| Biome selection, cancel, and retry | Pass in local checks | `build/check_launch_flow.cmd` used test game data to verify the DLC gate, terrain checks, stock path match, mismatch error, cancellation, and retry. `build/check_preview.cmd` checked cancellation before launch and a new preview image when only the biome changed. |
+| Setup code compatibility | Pass in local checks | `build/check_sharing.cmd` checked the Default setup identifiers, round trips for all three alternate biomes, map data validation, and refusal to apply a setup with a biome that the game did not offer. |
+| In-game launch | Pending | Check Default and each enabled DLC biome. Compare materials, water, preview, and the stock start year and difficulty. Check cancellation and retry. |

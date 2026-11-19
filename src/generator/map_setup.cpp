@@ -11,8 +11,6 @@ namespace {
 constexpr std::string_view format = "comrade-map";
 constexpr int formatVersion = 1;
 constexpr int generatorVersion = 1;
-constexpr std::string_view mapData = "wrsr-1.1.1.13-default-20km";
-constexpr std::string_view biome = "default";
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -295,7 +293,7 @@ std::string EncodeCounts(const CustomsCounts::value_type& counts)
 
 bool IsValid(const MapSettings& settings)
 {
-    return IsValid(settings.setup) && IsValid(settings.deposits) &&
+    return BiomeIndex(settings.biome) < biomes.size() && IsValid(settings.setup) && IsValid(settings.deposits) &&
         settings.customs.spacingKm >= 0.0f && settings.customs.spacingKm <= 6.0f &&
         std::all_of(settings.customs.counts.begin(), settings.customs.counts.end(), [](const auto& counts) {
             return std::all_of(counts.begin(), counts.end(), [](int count) {
@@ -314,9 +312,11 @@ std::string EncodeSetup(const MapSettings& settings)
     if (!IsValid(settings)) throw std::invalid_argument("The map setup is invalid.");
     const auto& terrain = settings.setup;
     const auto& customs = settings.customs;
+    const auto& biome = biomes[BiomeIndex(settings.biome)];
     return Object({
         {"format", Quoted(format)}, {"formatVersion", NumberText(formatVersion)},
-        {"generatorVersion", NumberText(generatorVersion)}, {"mapData", Quoted(mapData)}, {"biome", Quoted(biome)},
+        {"generatorVersion", NumberText(generatorVersion)}, {"mapData", Quoted(biome.mapData)},
+        {"biome", Quoted(biome.id)},
         {"seed", Quoted(NumberText(terrain.seed))},
         {"terrain", Object({{"waterPercent", NumberText(terrain.waterPercent)}, {"coastPercent", NumberText(terrain.coastPercent)},
             {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
@@ -340,13 +340,17 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings)
     if (!Field(root, "generatorVersion", version)) return SetupError::Malformed;
     if (version != generatorVersion) return SetupError::GeneratorVersion;
     identifier.clear();
-    if (!Field(root, "mapData", identifier)) return SetupError::Malformed;
-    if (identifier != mapData) return SetupError::MapData;
-    identifier.clear();
     if (!Field(root, "biome", identifier)) return SetupError::Malformed;
-    if (identifier != biome) return SetupError::Biome;
+    const auto biome = std::find_if(biomes.begin(), biomes.end(), [&identifier](const auto& info) {
+        return info.id == identifier;
+    });
+    if (biome == biomes.end()) return SetupError::Biome;
+    identifier.clear();
+    if (!Field(root, "mapData", identifier)) return SetupError::Malformed;
+    if (identifier != biome->mapData) return SetupError::MapData;
 
     MapSettings decoded;
+    decoded.biome = static_cast<Biome>(biome - biomes.begin());
     std::string seed;
     if (!Field(root, "seed", seed) || !ParseSeed(seed, decoded.setup.seed)) return SetupError::Seed;
     if (root.size() != 9 || !ReadTerrain(root, decoded.setup) || !ReadDeposits(root, decoded.deposits) ||

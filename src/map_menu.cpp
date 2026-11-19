@@ -254,7 +254,22 @@ void DrawMenu()
             host->log("advanced-map-generator panel opened.");
         }
         if (test_map_handoff::Armed()) {
-            ImGui::TextUnformatted("Terrain ready. Select Create new default map.");
+            const auto biome = test_map_handoff::ArmedBiome();
+            const auto index = map_generator::BiomeIndex(biome);
+            if (biome == map_generator::Biome::Default) {
+                ImGui::TextUnformatted("Map ready. Select Create new default map.");
+            } else {
+                ImGui::Text("Map ready. Select the %s icon.", map_generator::biomes[index].name);
+            }
+            if (ImGui::Button("Cancel launch")) {
+                test_map_handoff::Cancel();
+                drainInput = true;
+                host->log("advanced-map-generator canceled the prepared map.");
+            }
+        } else if (const auto* error = test_map_handoff::LaunchError()) {
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 310.0f);
+            ImGui::TextWrapped("%s", error);
+            ImGui::PopTextWrapPos();
         }
         launcherHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
         ImGui::PopFont();

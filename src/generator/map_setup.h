@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include "biomes.h"
 #include "customs.h"
 #include "deposits.h"
 
@@ -9,6 +10,7 @@ struct MapSettings {
     TerrainSetup setup;
     DepositSetup deposits;
     CustomsSetup customs;
+    Biome biome = Biome::Default;
     bool operator==(const MapSettings&) const = default;
 };
 

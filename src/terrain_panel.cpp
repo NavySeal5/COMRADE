@@ -35,6 +35,9 @@ using map_generator::CustomsSetup;
 using map_generator::CustomsPlan;
 using map_generator::MapSettings;
 using map_generator::SetupError;
+using map_generator::Biome;
+using map_generator::BiomeIndex;
+using map_generator::biomes;
 using Microsoft::WRL::ComPtr;
 
 struct Request {
@@ -57,6 +60,7 @@ struct Work {
 TerrainSetup settings;
 DepositSetup depositSettings;
 CustomsSetup customsSettings;
+Biome biomeSettings = Biome::Default;
 int selectedDeposit = 0;
 int selectedFaction = 0;
 int depositLayer = 1;
@@ -79,15 +83,15 @@ void StartWork(Request request)
 {
     const auto cached = request.settings.setup == previewSettings.setup ? preview : nullptr;
     std::packaged_task<Work()> work([request, cached] {
-        const auto& [setup, deposits, customs] = request.settings;
+        const auto& setup = request.settings.setup;
         Work result;
         result.settings = request.settings;
         result.layout = cached;
         if (!result.layout) {
             result.layout = std::make_shared<TerrainLayout>(map_generator::GenerateDefaultTerrain(setup));
         }
-        result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, deposits);
-        result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, customs);
+        result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, request.settings.deposits);
+        result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, request.settings.customs);
         result.full = request.full && (!result.customsPlan.NeedsApproval() || request.acceptShortage);
         if (result.full) {
             result.samples = map_generator::MakeGameHeightmap(*result.layout);
@@ -105,9 +109,15 @@ void StartWork(Request request)
     error = nullptr;
 }
 
-void UploadPreview(ID3D11Device* device)
+void UploadPreview(ID3D11Device* device, Biome biome)
 {
     constexpr int size = TerrainLayout::size;
+    struct LandColor { int red, green, blue; };
+    constexpr std::array landColors{
+        LandColor{75, 119, 70}, LandColor{157, 117, 67},
+        LandColor{37, 93, 52}, LandColor{77, 109, 103},
+    };
+    const auto land = landColors[BiomeIndex(biome)];
     std::vector<std::uint32_t> pixels(size * size);
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
@@ -115,7 +125,7 @@ void UploadPreview(ID3D11Device* device)
             const auto light = static_cast<int>(std::clamp(height / 2.8f, 0.0f, 125.0f));
             const auto depth = static_cast<int>(std::clamp(-height, 0.0f, 42.0f));
             pixels[y * size + x] = height < 0 ? IM_COL32(32, 112 - depth, 152 - depth, 255) :
-                IM_COL32(75 + light, 119 + light / 2, 70 + light, 255);
+                IM_COL32(std::min(255, land.red + light), land.green + light / 2, land.blue + light, 255);
         }
     }
     D3D11_TEXTURE2D_DESC description{};
@@ -150,6 +160,13 @@ void Run(Request request)
     } catch (const std::exception&) {
         error = "Map preparation could not start. Try again.";
     }
+}
+
+void DiscardWork()
+{
+    queued.reset();
+    discard = pending.valid();
+    generating = false;
 }
 
 bool WriteClipboard(std::string_view text)
@@ -200,6 +217,7 @@ void ApplySharedSettings(const MapSettings& value)
     settings = value.setup;
     depositSettings = value.deposits;
     customsSettings = value.customs;
+    biomeSettings = value.biome;
     const auto end = std::to_chars(seedText, seedText + sizeof(seedText) - 1, settings.seed).ptr;
     *end = '\0';
     Run({value, false, false});
@@ -211,7 +229,7 @@ void Share(SharingAction action)
 {
     auto terrain = settings;
     const bool validSeed = map_generator::ParseSeed(seedText, terrain.seed);
-    MapSettings value{terrain, depositSettings, customsSettings};
+    MapSettings value{terrain, depositSettings, customsSettings, biomeSettings};
     switch (action) {
     case SharingAction::NewSeed: {
         std::random_device random;
@@ -255,6 +273,8 @@ void Share(SharingAction action)
             const auto status = map_generator::DecodeSetup(text, value);
             if (status != SetupError::None) {
                 SetSharingMessage(SetupErrorText(status), true);
+            } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
+                SetSharingMessage("This biome is not available in the game.", true);
             } else if (value.customs.enabled && !test_map_handoff::CustomsAvailable()) {
                 SetSharingMessage("Customs controls are unavailable on this build.", true);
             } else {
@@ -305,22 +325,23 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
     try {
         auto result = pending.get();
         if (!valid || result.settings != current) return false;
-        if (preview != result.layout || !previewTexture) {
+        if (preview != result.layout || previewSettings.biome != result.settings.biome || !previewTexture) {
             preview = std::move(result.layout);
-            UploadPreview(device);
+            UploadPreview(device, result.settings.biome);
         }
         previewSettings = result.settings;
         previewDeposits = std::move(result.plan);
         previewCustoms = std::move(result.customsPlan);
         if (result.full) {
             if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps),
-                                       std::move(result.gravel), previewCustoms)) {
-                error = "The game could not prepare this map for launch.";
+                                       std::move(result.gravel), previewCustoms, current.biome)) {
+                error = "The game could not prepare this map. Try again.";
                 return false;
             }
             host.log("advanced-map-generator seed %llu, water %.1f%%, coast %.1f%%, hills %d.",
                      static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                      preview->coastPercent, preview->hillCount);
+            host.log("advanced-map-generator selected biome %s.", biomes[BiomeIndex(current.biome)].name);
             for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
                 const auto& resource = result.settings.deposits[type];
                 const auto& patches = previewDeposits[type];
@@ -486,6 +507,7 @@ void DrawPreview(bool current)
     } else {
         const auto& setup = previewSettings.setup;
         if (!current) ImGui::Text("Preview is out of date. Seed %llu.", static_cast<unsigned long long>(setup.seed));
+        ImGui::Text("%s biome", biomes[BiomeIndex(previewSettings.biome)].name);
         ImGui::TextDisabled("Estimates. The line marks the playable border.");
         ImGui::Text("Water %.1f%% of %d%%", preview->waterPercent, setup.waterPercent);
         ImGui::Text("Coastal border %.1f%% of %d%%", preview->coastPercent, setup.coastPercent);
@@ -520,13 +542,26 @@ void DrawPreview(bool current)
     }
     ImGui::EndGroup();
 }
+
+void DrawBiomeSelection()
+{
+    if (!ImGui::BeginCombo("Biome", biomes[BiomeIndex(biomeSettings)].name)) return;
+    for (std::size_t index = 0; index < biomes.size(); ++index) {
+        const auto biome = static_cast<Biome>(index);
+        const bool available = biome == Biome::Default || test_map_handoff::BiomeAvailable(biome);
+        if (ImGui::Selectable(biomes[index].name, biome == biomeSettings,
+                               available ? ImGuiSelectableFlags_None : ImGuiSelectableFlags_Disabled)) {
+            biomeSettings = biome;
+        }
+        if (biome == biomeSettings) ImGui::SetItemDefaultFocus();
+    }
+    ImGui::EndCombo();
+}
 }
 
 Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 {
     ImGui::BeginGroup();
-    ImGui::TextUnformatted("Default biome");
-    ImGui::Spacing();
     ImGui::BeginDisabled(generating || test_map_handoff::Armed());
     ImGui::PushItemWidth(150.0f);
     if (ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) {
@@ -534,11 +569,15 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     }
     DrawSharingControls();
     constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
-    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
-    ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
-    ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
-    ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
-    ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
+    if (ImGui::TreeNodeEx("Terrain", ImGuiTreeNodeFlags_DefaultOpen)) {
+        DrawBiomeSelection();
+        ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
+        ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+        ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
+        ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
+        ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
+        ImGui::TreePop();
+    }
     if (ImGui::TreeNode("Deposits")) {
         ImGui::Combo("Resource", &selectedDeposit, map_generator::depositNames.data(),
                      static_cast<int>(map_generator::depositNames.size()));
@@ -574,19 +613,28 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 
     auto setup = settings;
     const bool validSeed = map_generator::ParseSeed(seedText, setup.seed);
-    const MapSettings current{setup, depositSettings, customsSettings};
+    const MapSettings current{setup, depositSettings, customsSettings, biomeSettings};
     const bool valid = validSeed && map_generator::IsValid(current);
     const bool needsApproval = valid && preview && current == previewSettings && previewCustoms.NeedsApproval();
     const bool shortage = needsApproval && previewCustoms.Shortage();
-    const bool needsEmptyMap = customsSettings.enabled && !test_map_handoff::EmptyMapSelected();
+    const bool canLaunchBiome = test_map_handoff::BiomeAvailable(biomeSettings);
+    const bool needsEmptyMap = canLaunchBiome && !test_map_handoff::EmptyMapSelected();
     ImGui::Spacing();
     if (test_map_handoff::Armed()) {
-        if (ImGui::Button("Cancel launch")) test_map_handoff::Cancel();
+        if (ImGui::Button("Cancel launch")) {
+            test_map_handoff::Cancel();
+            error = "Launch canceled.";
+        }
+    } else if (generating) {
+        if (ImGui::Button("Cancel generation")) {
+            DiscardWork();
+            error = "Generation canceled.";
+        }
     } else {
         ImGui::BeginDisabled(!valid || generating);
         if (ImGui::Button("Preview")) Run({current, false, false});
         ImGui::SameLine();
-        ImGui::BeginDisabled(!test_map_handoff::Available() || needsEmptyMap);
+        ImGui::BeginDisabled(!canLaunchBiome || needsEmptyMap);
         if (needsApproval) {
             if (ImGui::Button(shortage ? "Use available sites" : "Generate without road access")) Run({current, true, true});
         } else if (ImGui::Button("Generate")) {
@@ -601,8 +649,14 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     }
     else if (error) ImGui::TextWrapped("%s", error);
     else if (!test_map_handoff::Available()) ImGui::TextDisabled("Map launch is unavailable on this build.");
+    else if (!canLaunchBiome) ImGui::TextWrapped("This biome is not available in the game.");
     else if (needsEmptyMap) ImGui::TextWrapped("Select Don't build anything in Random Map Settings.");
     else if (shortage) ImGui::TextWrapped("Some houses do not fit. Edit the settings or use the available sites.");
+    if (const auto* launchError = test_map_handoff::LaunchError()) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 340.0f);
+        ImGui::TextWrapped("%s", launchError);
+        ImGui::PopTextWrapPos();
+    }
     if (needsApproval && (!previewCustoms.HasRoadAccess(0) || !previewCustoms.HasRoadAccess(1))) {
         ImGui::TextWrapped("A faction has no road access.");
     }
@@ -618,9 +672,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 
 void Close()
 {
-    queued.reset();
-    discard = pending.valid();
-    generating = false;
+    DiscardWork();
     error = nullptr;
     sharingMessage = nullptr;
 }

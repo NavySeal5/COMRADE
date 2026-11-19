@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <string_view>
@@ -25,17 +26,23 @@ using Action = void (*)(void*);
 using Pause = decltype(&Sleep);
 using GetTexture = void* (*)(void*);
 using GetInt = int (*)(void*);
+using GetFloat = float (*)(void*);
 using SetSample = void (*)(void*, int, int, float);
 using GetColor = unsigned long (*)(void*, int, int);
 using SetColor = void (*)(void*, int, int, unsigned long);
 using PlaceBuilding = void (*)(void*, const void*, bool, bool, std::uintptr_t, int, bool, bool);
 using FindTool = const void* (*)(void*, const char*);
 using map_generator::CustomsPlan;
+using map_generator::Biome;
+using map_generator::BiomeIndex;
+using map_generator::biomes;
 using map_generator::HeightmapDds;
 using map_generator::ResourceMaps;
 using map_generator::GravelMask;
+enum class LaunchIssue { None, WrongBiome, InitialBuildings, Terrain, Deposits, Gravel, Customs };
 
 struct GeneratedMap {
+    Biome biome;
     HeightmapDds heightmap;
     ResourceMaps resources;
     GravelMask gravel;
@@ -66,7 +73,9 @@ constexpr std::size_t collisionCallRva = 0x24C4FD;
 constexpr std::size_t mapNameRva = 0x9962B0;
 constexpr std::size_t defaultHeightScaleRva = 0x90AFAC;
 constexpr std::size_t defaultHeightOffsetRva = 0x90B61C;
-constexpr char defaultMap[] = "terrainblank";
+constexpr std::size_t dlcBiomeGateRva = 0x28127F;
+constexpr std::size_t dlcBiomeOwnedRva = 0x996831;
+constexpr unsigned char dlcBiomeGate[] = {0x80, 0x3D, 0xAB, 0x55, 0x71, 0x00, 0x00, 0x75, 0x41, 0x45, 0x85, 0xFF, 0x74};
 
 constexpr unsigned char newGameCall[] = {0xE8, 0x64, 0xFC, 0xE0, 0xFF};
 constexpr unsigned char terrainPauseCall[] = {0xFF, 0x15, 0x3E, 0x5B, 0x43, 0x00};
@@ -99,6 +108,7 @@ constexpr BorderCall borderCalls[] = {
 constexpr std::size_t categoryOffset = 0x360;
 constexpr std::size_t buildingsRva = 0x9E6A18;
 struct Position { float x, y, z; };
+using GetTerrainPosition = Position* (*)(void*, Position*);
 using PlacePowerConnection = bool (*)(void*, const Position*, float, const char*, bool, bool);
 struct BuildingRange { std::uintptr_t begin, end; };
 constexpr std::size_t placePowerRva = 0x4E4C40;
@@ -134,17 +144,24 @@ GetColor getColor = nullptr;
 SetColor setColor = nullptr;
 bool referenceDepositAvailable = false;
 bool generatedDepositsAvailable = false;
+std::array<bool, biomes.size()> biomeFiles{};
 GetTexture getTexture = nullptr;
 GetTexture getMaskTexture = nullptr;
 GetInt getWidth = nullptr;
 GetInt getHeight = nullptr;
 GetInt getFormat = nullptr;
+GetInt getTerrainType = nullptr;
+GetFloat getTerrainHeight = nullptr;
+GetFloat getWaterHeight = nullptr;
+GetTerrainPosition getTerrainPosition = nullptr;
 Action openTexture = nullptr;
 Action closeTexture = nullptr;
 SetSample setSample = nullptr;
 std::mutex requestMutex;
 std::unique_ptr<GeneratedMap> request;
 std::atomic<bool> armed = false;
+std::atomic<Biome> armedBiome = Biome::Default;
+std::atomic<LaunchIssue> launchIssue = LaunchIssue::None;
 bool installed = false;
 thread_local std::unique_ptr<GeneratedMap> activeMap;
 thread_local GravelMask pendingGravel;
@@ -156,6 +173,59 @@ bool Bind(Function& target, const char* symbol, std::size_t rva)
     const auto engine = static_cast<HMODULE>(host->engineModule);
     target = reinterpret_cast<Function>(reinterpret_cast<std::uintptr_t>(GetProcAddress(engine, symbol)));
     return reinterpret_cast<std::uintptr_t>(target) == reinterpret_cast<std::uintptr_t>(engine) + rva;
+}
+
+void RecordLaunchIssue(LaunchIssue issue)
+{
+    auto previous = LaunchIssue::None;
+    launchIssue.compare_exchange_strong(previous, issue);
+}
+
+template<class T>
+bool ReadGameData(std::uintptr_t address, T& value)
+{
+    const auto* bytes = reinterpret_cast<const void*>(address);
+    if (!address || !host->readablePtr(bytes, sizeof(value))) return false;
+    std::memcpy(&value, bytes, sizeof(value));
+    return true;
+}
+
+bool CheckTerrain(void* terrain, Biome biome)
+{
+    constexpr std::size_t waterOffset = 0xF38;
+    std::uintptr_t game = 0;
+    void* water = nullptr;
+    if (!terrain || !host->readablePtr(terrain, 0x8F0) ||
+        !ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game ||
+        !ReadGameData(game + waterOffset, water) || !water || !host->readablePtr(water, 0x600)) return false;
+
+    Position origin{};
+    getTerrainPosition(terrain, &origin);
+    const int type = getTerrainType(terrain);
+    const float scale = getTerrainHeight(terrain);
+    const float level = getWaterHeight(water);
+    host->log("advanced-map-generator stock biome %s: terrain type %d, height scale %.2f m, offset %.2f m, water level %.2f m.",
+              biomes[BiomeIndex(biome)].name, type, scale, origin.y, level);
+    return type == static_cast<int>(biome) &&
+        std::abs(scale - map_generator::TerrainLayout::gameHeightScale) < 0.01f &&
+        std::abs(origin.y - map_generator::TerrainLayout::gameHeightOffset) < 0.01f &&
+        std::abs(level) < 0.05f;
+}
+
+void FindBiomeFiles()
+{
+    if (std::memcmp(host->exeBase + dlcBiomeGateRva, dlcBiomeGate, sizeof(dlcBiomeGate)) != 0) return;
+    wchar_t executable[MAX_PATH];
+    const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
+    if (!length || length >= MAX_PATH) return;
+    const auto media = std::filesystem::path(executable).parent_path() / "media_soviet";
+    for (std::size_t index = 1; index < biomes.size(); ++index) {
+        const auto folder = media / biomes[index].stockMap;
+        std::error_code error;
+        biomeFiles[index] = std::filesystem::is_regular_file(folder / "script.ini", error) &&
+            std::filesystem::is_regular_file(folder / "material.mtl", error) &&
+            std::filesystem::is_regular_file(folder / "heightmap.dds", error);
+    }
 }
 
 bool CopyHeightmap(void* terrain, const HeightmapDds& image)
@@ -211,7 +281,7 @@ bool CopyHeightmap(void* terrain, const HeightmapDds& image)
 void RebuildCollision(void* terrain)
 {
     if (activeMap && !applied && _ReturnAddress() == host->exeBase + collisionCallRva + sizeof(collisionCall)) {
-        applied = CopyHeightmap(terrain, activeMap->heightmap);
+        applied = CheckTerrain(terrain, activeMap->biome) && CopyHeightmap(terrain, activeMap->heightmap);
         if (applied) {
             host->log("advanced-map-generator applied the test heightmap before the stock collision rebuild.");
         }
@@ -219,16 +289,6 @@ void RebuildCollision(void* terrain)
     originalCollision(terrain);
 }
 
-template<class T>
-bool ReadGameData(std::uintptr_t address, T& value)
-{
-    const auto* bytes = reinterpret_cast<const void*>(address);
-    if (!address || !host->readablePtr(bytes, sizeof(value))) {
-        return false;
-    }
-    std::memcpy(&value, bytes, sizeof(value));
-    return true;
-}
 
 bool ReferenceSiteIsFlat(const HeightmapDds& image)
 {
@@ -483,6 +543,7 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
         (buildings.end - buildings.begin) / sizeof(std::uintptr_t) > maxBuildings ||
         (!buildings.begin && buildings.end)) {
         host->log("advanced-map-generator customs %s: building list unavailable.", phase);
+        if (plan) RecordLaunchIssue(LaunchIssue::Customs);
         return;
     }
 
@@ -578,12 +639,13 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
                       plan->setup.counts[faction][type], plan->planned[faction][type], placed[faction][type]);
         }
     }
+    const bool housesMatch = placed == plan->planned && extra == 0 && unreadable == 0;
+    const bool powerMatches = powerPlaced == plan->sites.size() && extraPower == 0 && unreadable == 0;
     host->log("advanced-map-generator customs placement check %s. Skipped %u stock calls. Found %u extra land houses.",
-              placed == plan->planned && extra == 0 && unreadable == 0 ? "passed" : "failed",
-              skippedLandCustoms, extra);
+              housesMatch ? "passed" : "failed", skippedLandCustoms, extra);
     host->log("advanced-map-generator customs power check %s. Paired %zu of %zu houses. Found %u extra power connections.",
-              powerPlaced == plan->sites.size() && extraPower == 0 && unreadable == 0 ? "passed" : "failed",
-              powerPlaced, plan->sites.size(), extraPower);
+              powerMatches ? "passed" : "failed", powerPlaced, plan->sites.size(), extraPower);
+    if (!housesMatch || !powerMatches) RecordLaunchIssue(LaunchIssue::Customs);
 }
 
 bool PrepareCustoms()
@@ -668,23 +730,31 @@ void BeginTerrainPass()
         input = std::move(request);
         armed = false;
     }
-    const auto* mapName = host->exeBase + mapNameRva;
     if (!input) {
         return;
     }
-    if (std::memcmp(mapName, defaultMap, sizeof(defaultMap)) == 0) {
-        activeMap = std::move(input);
-        applied = false;
-        host->log("advanced-map-generator started the default map test.");
-        if (customsProbeAvailable) {
-            placementCalls = 0;
-            customsCalls = 0;
-            unreadablePlacementTypes = 0;
-            customsProbeActive = true;
-            LogCustomsHouses("before terrain");
-        }
-    } else {
-        host->log("advanced-map-generator test heightmap skipped. Select Create new default map for this test.");
+    const auto& biome = biomes[BiomeIndex(input->biome)];
+    const auto* mapName = host->exeBase + mapNameRva;
+    const auto length = std::strlen(biome.stockMap) + 1;
+    if (!host->readablePtr(mapName, length) || std::memcmp(mapName, biome.stockMap, length) != 0) {
+        RecordLaunchIssue(LaunchIssue::WrongBiome);
+        host->log("advanced-map-generator kept the stock map. The prepared biome was %s.", biome.name);
+        return;
+    }
+    if (!EmptyMapSelected()) {
+        RecordLaunchIssue(LaunchIssue::InitialBuildings);
+        host->log("advanced-map-generator kept the stock map. Initial buildings were enabled.");
+        return;
+    }
+    activeMap = std::move(input);
+    applied = false;
+    host->log("advanced-map-generator loading the generated %s map.", biome.name);
+    if (customsProbeAvailable) {
+        placementCalls = 0;
+        customsCalls = 0;
+        unreadablePlacementTypes = 0;
+        customsProbeActive = true;
+        LogCustomsHouses("before terrain");
     }
 }
 
@@ -704,14 +774,17 @@ void WINAPI ObserveLoadingPause(DWORD duration)
     } else if (activeMap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
         if (referenceDepositAvailable && applied && !ReferenceSiteIsFlat(activeMap->heightmap)) {
             host->log("advanced-map-generator reference coal site is not flat land.");
+            RecordLaunchIssue(LaunchIssue::Deposits);
             activeMap.reset();
         }
+        if (!applied) RecordLaunchIssue(LaunchIssue::Terrain);
         host->log("advanced-map-generator %s.", applied ? "finished the test terrain pass" :
                   "test heightmap skipped. The game kept the stock terrain");
     } else if (activeMap && caller == host->exeBase + treesPauseRva + sizeof(treesPauseCall)) {
         if (applied) {
             const bool written = WriteDeposits(activeMap->resources);
             host->log("advanced-map-generator deposit write check %s.", written ? "passed" : "failed");
+            if (!written) RecordLaunchIssue(LaunchIssue::Deposits);
             if (!referenceDepositAvailable) {
                 pendingGravel = std::move(activeMap->gravel);
             }
@@ -722,7 +795,10 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         LogCustomsHouses("before city generation");
         if (pendingCustoms.setup.enabled) {
             replaceLandCustoms = customPlacementAvailable && PrepareCustoms();
-            if (!replaceLandCustoms) host->log("advanced-map-generator custom customs unavailable. The game kept stock placement.");
+            if (!replaceLandCustoms) {
+                RecordLaunchIssue(LaunchIssue::Customs);
+                host->log("advanced-map-generator custom customs unavailable. The game kept stock placement.");
+            }
         }
     } else if (caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
         if (!pendingGravel.empty()) {
@@ -730,6 +806,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
             const auto gravel = std::exchange(pendingGravel, GravelMask{});
             const bool written = WriteGravel(gravel);
             host->log("advanced-map-generator post-generation gravel write check %s.", written ? "passed" : "failed");
+            if (!written) RecordLaunchIssue(LaunchIssue::Gravel);
         }
         if (customsProbeActive) {
             customsProbeActive = false;
@@ -766,6 +843,10 @@ void Install(const TsmHost& services)
         !Bind(getWidth, "?GetHeightmapSizeX@C3D_TERRAIN@@QEAAHXZ", 0x29570) ||
         !Bind(getHeight, "?GetHeightmapSizeZ@C3D_TERRAIN@@QEAAHXZ", 0x29580) ||
         !Bind(getFormat, "?GetFormat@C3DAPI_TEXTURE@@QEAA?AW4_C3DFORMAT@@XZ", 0x14240) ||
+        !Bind(getTerrainType, "?GetTerrainType@C3D_TERRAIN@@QEAAHXZ", 0x29800) ||
+        !Bind(getTerrainHeight, "?GetTerrainHeight@C3D_TERRAIN@@QEAAMXZ", 0xF8E30) ||
+        !Bind(getTerrainPosition, "?GetPosition@C3D_TERRAIN@@QEAA?AVC3DVECTOR3@@XZ", 0xF8D00) ||
+        !Bind(getWaterHeight, "?GetHeight@C3D_WATER@@QEAAMXZ", 0xC3CF0) ||
         !Bind(openTexture, "?TextureAccessOpen@C3DAPI_D3D11_TEXTURE@@UEAAXXZ", 0x18D40) ||
         !Bind(closeTexture, "?TextureAccessClose@C3DAPI_D3D11_TEXTURE@@UEAAXXZ", 0x18FC0) ||
         !Bind(setSample, "?TextureAccesSetTexelFloat@C3DAPI_D3D11_TEXTURE@@UEAAXHHM@Z", 0x19140)) {
@@ -786,6 +867,7 @@ void Install(const TsmHost& services)
         Bind(getColor, "?TextureAccesGetTexel@C3DAPI_D3D11_TEXTURE@@UEAAKHH@Z", 0x19080) &&
         Bind(setColor, "?TextureAccesSetTexel@C3DAPI_D3D11_TEXTURE@@UEAAXHHK@Z", 0x19100);
     host->log("advanced-map-generator generated deposits %s.", generatedDepositsAvailable ? "available" : "disabled");
+    if (generatedDepositsAvailable) FindBiomeFiles();
     constexpr auto configFieldEnd = offsetof(TsmHost, configInt) + sizeof(TsmHost::configInt);
     if (generatedDepositsAvailable && host->structSize >= configFieldEnd && host->configInt &&
         host->configInt("advanced-map-generator.ini", "test", "reference_coal", 0) == 1) {
@@ -817,6 +899,16 @@ bool Available()
     return generatedDepositsAvailable;
 }
 
+bool BiomeAvailable(Biome biome)
+{
+    if (!Available()) return false;
+    if (biome == Biome::Default) return true;
+    const auto index = BiomeIndex(biome);
+    unsigned char owned = 0;
+    return index < biomeFiles.size() && biomeFiles[index] &&
+        ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + dlcBiomeOwnedRva), owned) && owned != 0;
+}
+
 bool CustomsAvailable()
 {
     return customPlacementAvailable;
@@ -833,10 +925,28 @@ bool Armed()
     return armed;
 }
 
-bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gravel, CustomsPlan customs)
+Biome ArmedBiome()
 {
-    if (!Available() || heightmap.size() != HeightmapDds::size * HeightmapDds::size ||
-        (customs.setup.enabled && (!CustomsAvailable() || !EmptyMapSelected())) ||
+    return armedBiome;
+}
+
+const char* LaunchError()
+{
+    switch (launchIssue.load()) {
+    case LaunchIssue::WrongBiome: return "The game opened a different biome. Prepare the map again and select its stock map icon.";
+    case LaunchIssue::InitialBuildings: return "Select Don't build anything and try again.";
+    case LaunchIssue::Terrain: return "The game could not apply the generated terrain. Try again.";
+    case LaunchIssue::Deposits: return "The game could not apply the generated deposits.";
+    case LaunchIssue::Gravel: return "The game could not apply the generated gravel.";
+    case LaunchIssue::Customs: return "The game could not place all planned customs houses and power connections.";
+    default: return nullptr;
+    }
+}
+
+bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gravel, CustomsPlan customs, Biome biome)
+{
+    if (!BiomeAvailable(biome) || !EmptyMapSelected() || heightmap.size() != HeightmapDds::size * HeightmapDds::size ||
+        (customs.setup.enabled && !CustomsAvailable()) ||
         gravel.size() != gravelMaskSize * gravelMaskSize ||
         std::any_of(resourceMaps.begin(), resourceMaps.end(), [](const auto& map) {
             return map.size() != resourceMapSize * resourceMapSize;
@@ -844,14 +954,17 @@ bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gra
         return false;
     }
     auto input = std::make_unique<GeneratedMap>();
+    input->biome = biome;
     input->heightmap.samples = std::move(heightmap);
     input->resources = std::move(resourceMaps);
     input->gravel = std::move(gravel);
     input->customs = std::move(customs);
     std::lock_guard lock(requestMutex);
     request = std::move(input);
+    launchIssue = LaunchIssue::None;
+    armedBiome = biome;
     armed = true;
-    host->log("advanced-map-generator generated heightmap ready for the next default map.");
+    host->log("advanced-map-generator generated heightmap ready for the %s map icon.", biomes[BiomeIndex(biome)].name);
     return true;
 }
 
