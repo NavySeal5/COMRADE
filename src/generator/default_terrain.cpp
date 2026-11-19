@@ -1,6 +1,7 @@
 #include "default_terrain.h"
 
 #include "heightmap_dds.h"
+#include "seed_random.h"
 #include "terrain.h"
 
 #include <algorithm>
@@ -42,19 +43,6 @@ constexpr std::array<Point, perimeter> MakePerimeter()
 }
 
 constexpr auto border = MakePerimeter();
-
-std::uint64_t Mix(std::uint64_t value)
-{
-    value = (value ^ (value >> 30)) * 0xbf58476d1ce4e5b9ULL;
-    value = (value ^ (value >> 27)) * 0x94d049bb133111ebULL;
-    return value ^ (value >> 31);
-}
-
-std::uint64_t Next(std::uint64_t& state)
-{
-    state += 0x9e3779b97f4a7c15ULL;
-    return Mix(state);
-}
 
 float Noise(std::uint64_t seed, int x, int y, int period)
 {

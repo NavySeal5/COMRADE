@@ -395,7 +395,8 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Resource map and texture calls | Pass offline | The installed game uses the first resource texture at game object offset `0xF00`. The `TextureAccesGetTexel` and `TextureAccesSetTexel` exports match the expected DirectX 11 entries. |
 | Coal location and persistence | Pass in 0.4.0 | The screenshot shows the coal square at the expected minimap location and the mine preview on it. The user confirmed that the patch survived reload. |
 | Reference coal richness bytes | Pass in 0.4.0 | The texture readback and the saved DDS match the center, band, and outside values. The test did not record numeric values from the mine preview. |
-| Generated deposits and gravel | Pending | Verify the five texture-based resources. Check gravel separately through the terrain material layer. |
+| Generated coal, iron, oil, uranium, and bauxite | Pass offline in 0.4.1 | Verify the saved maps, minimap layers, and placement previews in game. |
+| Gravel | Pending | Check the terrain material layer and quarry placement separately. |
 
 ### Reference coal test in 0.4.0
 
@@ -414,6 +415,31 @@ Use the default generator settings, including seed 1, and keep **Don't build any
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
 $runtime = (Resolve-Path '.\build\tesmio-deposits').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+### Seeded deposits in 0.4.1
+
+The **Deposits** controls set availability, richness, area, and spacing for each resource. The defaults are 75% peak richness, 1 km2 per patch, and 2 km between centers of the same type. The default counts are five coal, five iron, four oil, three uranium, and three bauxite. The limits are 0–100% richness, 0.25–4 km2 area, and 0–6 km spacing. Same-type patches stay separate when the spacing setting is zero.
+
+The generator uses a separate seed sequence for each resource. It checks the patch and a 120 m access margin against the playable border, water, and an 8° terrain slope limit. The preview reports the number of patches that fit and their estimated total area. At the edge of each patch, the richness decreases. Map generation writes the five stock resource channels after the stock resource pass and checks every changed channel. The runtime keeps all other resource channels at their stock values.
+
+| Offline check | Result |
+| --- | --- |
+| Repeat seed 1 and change to seed 2 | Both seed 1 resource maps matched byte for byte. Seed 2 changed the layout with the same terrain. |
+| Default layout | All five counts were met. Each patch contained 2,617 resource texels and reached peak byte 191. Same-type centers were at least 2 km apart. |
+| Availability, richness, area, and spacing | Disabling coal set its channel to zero. The other channels matched. Setting coal to 30% kept its positions and gave peak byte 77. Setting the area to 4 km2 doubled its radius. Setting spacing to 6 km kept its centers at least 6 km apart. |
+| Unsuitable terrain | No patches on the flooded or steep reference grid. |
+| Seed 1 terrain | The 0.4.1 seed 1 heightmap matched the 0.3.1 reference SHA-256 `821d71f74c4d557b5b208a148c1688cc9663b45bc18d19e3479be26c67774a1b`. |
+
+`./build.cmd` and `.\build\check_deposits.cmd` passed. The expected packed readback checksums for seed 1 are `097df0fa84ba3ace6` for the first resource map and `870e73f2e82f0a25` for the second. The staged DLL in `build/tesmio-seeded-deposits/plugins` matches the build output. Its SHA-256 is `8df9829d503fb399d63be262243a72c2b7061aa514c919722f73f45bf06416b5`.
+
+For the game check, leave **Don't build anything** selected and generate the default map with seed 1. Check the five resource layers and save as **COMRADE Seeded Deposits**. Reload and check the layers again. Then return to the main menu and generate another default map with seed 1. In **Deposits**, set **Resource** to **Coal** and clear **Available** before generation. Check the coal layer, then save as **COMRADE Coal Off**. Read the local log and compare both saved resource maps after the user reports the result.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-seeded-deposits').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```

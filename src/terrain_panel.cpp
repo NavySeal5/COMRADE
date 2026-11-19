@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "default_terrain.h"
+#include "deposits.h"
 #include "imgui.h"
 #include "terrain_panel.h"
 #include "tesmio_api.h"
@@ -22,18 +23,27 @@ namespace terrain_panel {
 namespace {
 using map_generator::TerrainLayout;
 using map_generator::TerrainSetup;
+using map_generator::DepositSetup;
+using map_generator::DepositPlan;
 using Microsoft::WRL::ComPtr;
 
 struct Work {
     TerrainSetup setup;
+    DepositSetup deposits;
     std::shared_ptr<const TerrainLayout> layout;
+    DepositPlan plan;
+    map_generator::ResourceMaps resourceMaps;
     std::vector<float> samples;
     bool full = false;
 };
 
 TerrainSetup settings;
+DepositSetup depositSettings;
+int selectedDeposit = 0;
 char seedText[21] = "1";
 TerrainSetup previewSetup;
+DepositSetup previewDepositSetup;
+DepositPlan previewDeposits;
 std::shared_ptr<const TerrainLayout> preview;
 ComPtr<ID3D11ShaderResourceView> previewTexture;
 std::future<Work> pending;
@@ -41,15 +51,19 @@ bool discard = false;
 bool generating = false;
 const char* error = nullptr;
 
-void StartWork(TerrainSetup setup, bool full)
+void StartWork(TerrainSetup setup, DepositSetup deposits, bool full)
 {
     auto cached = setup == previewSetup ? preview : nullptr;
-    std::packaged_task<Work()> work([setup, full, cached = std::move(cached)] {
-        Work result{setup, cached, {}, full};
+    std::packaged_task<Work()> work([setup, deposits, full, cached = std::move(cached)] {
+        Work result{setup, deposits, cached, {}, {}, {}, full};
         if (!result.layout) {
             result.layout = std::make_shared<TerrainLayout>(map_generator::GenerateDefaultTerrain(setup));
         }
-        if (full) result.samples = map_generator::MakeGameHeightmap(*result.layout);
+        result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, deposits);
+        if (full) {
+            result.samples = map_generator::MakeGameHeightmap(*result.layout);
+            result.resourceMaps = map_generator::MakeResourceMaps(result.plan);
+        }
         return result;
     });
     auto result = work.get_future();
@@ -98,24 +112,38 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
     generating = false;
     try {
         auto result = pending.get();
-        if (discard || !valid || result.setup != setup) return false;
+        if (discard || !valid || result.setup != setup || result.deposits != depositSettings) return false;
         if (preview != result.layout || !previewTexture) {
             preview = std::move(result.layout);
             previewSetup = result.setup;
             UploadPreview(device);
         }
+        previewDepositSetup = result.deposits;
+        previewDeposits = std::move(result.plan);
         if (result.full) {
-            if (!test_map_handoff::Arm(std::move(result.samples))) {
-                error = "The game could not prepare this terrain for launch.";
+            if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps))) {
+                error = "The game could not prepare this map for launch.";
                 return false;
             }
             host.log("advanced-map-generator seed %llu, water %.1f%%, coast %.1f%%, hills %d.",
                      static_cast<unsigned long long>(setup.seed), preview->waterPercent,
                      preview->coastPercent, preview->hillCount);
+            for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
+                const auto& resource = result.deposits[type];
+                const auto& patches = previewDeposits[type];
+                host.log("advanced-map-generator %s deposits: %zu patches, target area %.2f km2, spacing %.2f km, richness %d%%, enabled %d.",
+                         map_generator::depositNames[type], patches.size(), resource.areaKm2,
+                         resource.spacingKm, resource.richness, static_cast<int>(resource.enabled));
+                for (const auto& patch : patches) {
+                    host.log("advanced-map-generator %s center (%d, %d) radius %.3f texels, richness byte %u.",
+                             map_generator::depositNames[type], patch.column, patch.row, patch.radius,
+                             static_cast<unsigned>(patch.richness));
+                }
+            }
             return true;
         }
     } catch (const std::exception&) {
-        error = "Terrain generation failed. Try again with the same settings.";
+        error = "Map generation failed. Try again with the same settings.";
     }
     return false;
 }
@@ -123,7 +151,7 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
 void Run(TerrainSetup setup, bool full)
 {
     try {
-        StartWork(setup, full);
+        StartWork(setup, depositSettings, full);
     } catch (const std::exception&) {
         error = "Terrain generation could not start. Try again.";
     }
@@ -151,13 +179,21 @@ void DrawPreview(const TerrainSetup& setup, bool valid)
         ImGui::Text("Water %.1f%%   Coast %.1f%%", preview->waterPercent, preview->coastPercent);
         ImGui::Text("Hills %d of %d   Max slope %.1f deg", preview->hillCount,
                     previewSetup.hillCount, preview->maxHillSlope);
-        if (!valid || setup != previewSetup) {
+        if (!valid || setup != previewSetup || depositSettings != previewDepositSetup) {
             ImGui::TextDisabled("Preview is out of date.");
         } else if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
                    preview->hillCount != setup.hillCount) {
             ImGui::TextDisabled("Some targets could not fit.");
         } else {
             ImGui::TextDisabled("Estimates. The line marks the playable border.");
+        }
+        if (valid && setup == previewSetup && depositSettings == previewDepositSetup) {
+            const auto type = static_cast<std::size_t>(selectedDeposit);
+            const auto& resource = depositSettings[type];
+            const auto count = previewDeposits[type].size();
+            const int target = resource.enabled && resource.richness > 0 ? map_generator::depositCounts[type] : 0;
+            ImGui::Text("%s %zu of %d patches, %.2f km2 total", map_generator::depositNames[type], count, target,
+                        static_cast<double>(count) * resource.areaKm2);
         }
     }
     ImGui::EndGroup();
@@ -178,11 +214,24 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
     ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
     ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
     ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
+    if (ImGui::TreeNode("Deposits")) {
+        ImGui::Combo("Resource", &selectedDeposit, map_generator::depositNames.data(),
+                     static_cast<int>(map_generator::depositNames.size()));
+        auto& resource = depositSettings[static_cast<std::size_t>(selectedDeposit)];
+        ImGui::Checkbox("Available", &resource.enabled);
+        ImGui::BeginDisabled(!resource.enabled);
+        ImGui::SliderInt("Richness (%)", &resource.richness, 0, 100, "%d", clamp);
+        ImGui::SliderFloat("Patch area (km2)", &resource.areaKm2, 0.25f, 4.0f, "%.2f", clamp);
+        ImGui::SliderFloat("Patch spacing (km)", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
+        ImGui::EndDisabled();
+        ImGui::TreePop();
+    }
     ImGui::PopItemWidth();
     ImGui::EndDisabled();
 
     auto setup = settings;
-    const bool valid = map_generator::ParseSeed(seedText, setup.seed) && map_generator::IsValid(setup);
+    const bool valid = map_generator::ParseSeed(seedText, setup.seed) && map_generator::IsValid(setup) &&
+                       map_generator::IsValid(depositSettings);
     const auto ready = ReadResult(device, host, setup, valid);
     ImGui::Spacing();
     if (test_map_handoff::Armed()) {
@@ -196,8 +245,8 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
         ImGui::EndDisabled();
         ImGui::EndDisabled();
     }
-    if (!valid) ImGui::TextDisabled("Enter a valid unsigned 64-bit seed.");
-    else if (pending.valid() && !discard) ImGui::TextDisabled(generating ? "Generating terrain..." : "Preparing preview...");
+    if (!valid) ImGui::TextDisabled("Check the seed and map settings.");
+    else if (pending.valid() && !discard) ImGui::TextDisabled(generating ? "Generating map..." : "Preparing preview...");
     else if (error) ImGui::TextWrapped("%s", error);
     else if (!test_map_handoff::Available()) ImGui::TextDisabled("Map launch is unavailable on this build.");
     ImGui::EndGroup();

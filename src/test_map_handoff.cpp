@@ -14,6 +14,7 @@
 #include <utility>
 
 #include "default_terrain.h"
+#include "deposits.h"
 #include "heightmap_dds.h"
 #include "tesmio_api.h"
 #include "test_map_handoff.h"
@@ -29,6 +30,12 @@ using GetColor = unsigned long (*)(void*, int, int);
 using SetColor = void (*)(void*, int, int, unsigned long);
 using PlaceBuilding = void (*)(void*, const void*, bool, bool, std::uintptr_t, int, bool, bool);
 using map_generator::HeightmapDds;
+using map_generator::ResourceMaps;
+
+struct GeneratedMap {
+    HeightmapDds heightmap;
+    ResourceMaps resources;
+};
 
 constexpr char engineName[] = "C3DDLL64.dll";
 constexpr char kernelName[] = "KERNEL32.dll";
@@ -63,7 +70,7 @@ constexpr std::size_t categoryOffset = 0x360;
 constexpr std::size_t buildingsRva = 0x9E6A18;
 struct Position { float x, y, z; };
 struct BuildingRange { std::uintptr_t begin, end; };
-constexpr int referenceMapSize = 1024;
+constexpr int resourceMapSize = map_generator::resourceMapSize;
 constexpr int referenceColumn = 256;
 constexpr int referenceRow = 675;
 constexpr int referenceOuter = 24;
@@ -84,7 +91,7 @@ PlaceBuilding originalPlaceBuilding = nullptr;
 GetColor getColor = nullptr;
 SetColor setColor = nullptr;
 bool referenceDepositAvailable = false;
-thread_local bool referenceDepositPending = false;
+bool generatedDepositsAvailable = false;
 GetTexture getTexture = nullptr;
 GetInt getWidth = nullptr;
 GetInt getHeight = nullptr;
@@ -93,10 +100,10 @@ Action openTexture = nullptr;
 Action closeTexture = nullptr;
 SetSample setSample = nullptr;
 std::mutex requestMutex;
-std::unique_ptr<HeightmapDds> request;
+std::unique_ptr<GeneratedMap> request;
 std::atomic<bool> armed = false;
 bool installed = false;
-thread_local std::unique_ptr<HeightmapDds> activeHeightmap;
+thread_local std::unique_ptr<GeneratedMap> activeMap;
 thread_local bool applied = false;
 
 template <typename Function>
@@ -159,8 +166,8 @@ bool CopyHeightmap(void* terrain, const HeightmapDds& image)
 
 void RebuildCollision(void* terrain)
 {
-    if (activeHeightmap && !applied && _ReturnAddress() == host->exeBase + collisionCallRva + sizeof(collisionCall)) {
-        applied = CopyHeightmap(terrain, *activeHeightmap);
+    if (activeMap && !applied && _ReturnAddress() == host->exeBase + collisionCallRva + sizeof(collisionCall)) {
+        applied = CopyHeightmap(terrain, activeMap->heightmap);
         if (applied) {
             host->log("advanced-map-generator applied the test heightmap before the stock collision rebuild.");
         }
@@ -182,7 +189,7 @@ bool ReadGameData(std::uintptr_t address, T& value)
 bool ReferenceSiteIsFlat(const HeightmapDds& image)
 {
     // Check one additional resource texel around the patch for interpolation.
-    constexpr int scale = HeightmapDds::size / referenceMapSize;
+    constexpr int scale = HeightmapDds::size / resourceMapSize;
     constexpr int extent = referenceOuter + 1;
     const float level = image.samples[referenceRow * scale * HeightmapDds::size + referenceColumn * scale];
     const float elevation = level * map_generator::TerrainLayout::gameHeightScale +
@@ -197,50 +204,55 @@ bool ReferenceSiteIsFlat(const HeightmapDds& image)
     return true;
 }
 
-bool WriteReferenceDeposit()
+void* GetResourceTexture(std::uintptr_t game, std::size_t index)
 {
-    constexpr std::size_t gameObjectRva = 0x9941F0;
     constexpr std::size_t resourceMapOffset = 0xF00;
     constexpr std::size_t textureWidthOffset = 0x14;
     constexpr std::size_t textureHeightOffset = 0x18;
-    constexpr std::size_t mappedDataOffset = 0x158;
-    constexpr std::size_t rowPitchOffset = 0x160;
     constexpr std::size_t openSlot = 0x80 / sizeof(void*);
     constexpr std::size_t closeSlot = 0x90 / sizeof(void*);
     constexpr std::size_t getSlot = 0xA0 / sizeof(void*);
     constexpr std::size_t setSlot = 0xB8 / sizeof(void*);
-    constexpr unsigned rowSize = referenceMapSize * sizeof(unsigned long);
-
-    std::uintptr_t game = 0;
     std::uintptr_t resource = 0;
     void** table = nullptr;
     int width = 0;
     int height = 0;
-    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game ||
-        !ReadGameData(game + resourceMapOffset, resource) || !resource ||
-        !ReadGameData(resource + textureWidthOffset, width) || width != referenceMapSize ||
-        !ReadGameData(resource + textureHeightOffset, height) || height != referenceMapSize ||
+    if (!ReadGameData(game + resourceMapOffset + index * sizeof(void*), resource) || !resource ||
+        !ReadGameData(resource + textureWidthOffset, width) || width != resourceMapSize ||
+        !ReadGameData(resource + textureHeightOffset, height) || height != resourceMapSize ||
         !ReadGameData(resource, table) || !table || !host->readablePtr(table, (setSlot + 1) * sizeof(void*)) ||
         table[openSlot] != reinterpret_cast<void*>(openTexture) ||
         table[closeSlot] != reinterpret_cast<void*>(closeTexture) ||
         table[getSlot] != reinterpret_cast<void*>(getColor) || table[setSlot] != reinterpret_cast<void*>(setColor)) {
-        return false;
+        return nullptr;
     }
+    return reinterpret_cast<void*>(resource);
+}
 
-    auto* texture = reinterpret_cast<void*>(resource);
+bool OpenResourceTexture(void* texture)
+{
+    constexpr std::size_t mappedDataOffset = 0x158;
+    constexpr std::size_t rowPitchOffset = 0x160;
+    constexpr unsigned rowSize = resourceMapSize * sizeof(unsigned long);
+
+    const auto resource = reinterpret_cast<std::uintptr_t>(texture);
     openTexture(texture);
     void* pixels = nullptr;
     unsigned pitch = 0;
     if (!ReadGameData(resource + mappedDataOffset, pixels) || !pixels) return false;
     if (!ReadGameData(resource + rowPitchOffset, pitch) || pitch < rowSize ||
         pitch > 65536 || pitch % sizeof(unsigned long) ||
-        !host->readablePtr(pixels, static_cast<std::size_t>(pitch) * (height - 1) + rowSize)) {
+        !host->readablePtr(pixels, static_cast<std::size_t>(pitch) * (resourceMapSize - 1) + rowSize)) {
         closeTexture(texture);
         return false;
     }
+    return true;
+}
 
-    for (int row = 0; row < height; ++row) {
-        for (int column = 0; column < width; ++column) {
+bool WriteReferenceDeposit(void* texture)
+{
+    for (int row = 0; row < resourceMapSize; ++row) {
+        for (int column = 0; column < resourceMapSize; ++column) {
             const int distance = std::max(std::abs(row - referenceRow), std::abs(column - referenceColumn));
             unsigned long richness = 0;
             if (distance <= referenceOuter) {
@@ -254,10 +266,54 @@ bool WriteReferenceDeposit()
     const auto center = getColor(texture, referenceColumn, referenceRow) & coalMask;
     const auto band = getColor(texture, referenceColumn + referenceOuter, referenceRow) & coalMask;
     const auto outside = getColor(texture, referenceColumn + referenceOuter + 1, referenceRow) & coalMask;
-    closeTexture(texture);
     host->log("advanced-map-generator reference coal at texel (%d, %d): center=%lu, band=%lu, outside=%lu.",
               referenceColumn, referenceRow, center, band, outside);
     return center == referenceInnerRichness && band == referenceOuterRichness && outside == 0;
+}
+
+bool WriteDeposits(const ResourceMaps& maps)
+{
+    constexpr std::size_t gameObjectRva = 0x9941F0;
+    std::uintptr_t game = 0;
+    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game) return false;
+
+    auto* first = GetResourceTexture(game, 0);
+    auto* second = referenceDepositAvailable ? nullptr : GetResourceTexture(game, 1);
+    if (!first || (!referenceDepositAvailable && (!second || second == first))) return false;
+    if (!OpenResourceTexture(first)) return false;
+    if (referenceDepositAvailable) {
+        const auto written = WriteReferenceDeposit(first);
+        closeTexture(first);
+        return written;
+    }
+    // Validate both writable maps before updating either one.
+    if (!OpenResourceTexture(second)) {
+        closeTexture(first);
+        return false;
+    }
+
+    void* textures[] = {first, second};
+    bool verified = true;
+    for (std::size_t index = 0; index < maps.size(); ++index) {
+        auto* texture = textures[index];
+        const auto mask = static_cast<unsigned long>(map_generator::depositMasks[index]);
+        std::uint64_t checksum = 14695981039346656037ULL;
+        for (int row = 0; row < resourceMapSize; ++row) {
+            for (int column = 0; column < resourceMapSize; ++column) {
+                const auto expected = static_cast<unsigned long>(maps[index][row * resourceMapSize + column]);
+                const auto previous = getColor(texture, column, row);
+                const auto color = (previous & ~mask) | expected;
+                if (color != previous) setColor(texture, column, row, color);
+                const auto actual = getColor(texture, column, row) & mask;
+                verified &= actual == expected;
+                checksum = (checksum ^ actual) * 1099511628211ULL;
+            }
+        }
+        closeTexture(texture);
+        host->log("advanced-map-generator deposit texture %zu checksum %016llx.", index + 1,
+                  static_cast<unsigned long long>(checksum));
+    }
+    return verified;
 }
 
 bool IsStockCustomsAsset(std::string_view asset)
@@ -376,7 +432,7 @@ void LogCustomsHouses(const char* phase)
 
 void BeginTerrainPass()
 {
-    std::unique_ptr<HeightmapDds> input;
+    std::unique_ptr<GeneratedMap> input;
     {
         std::lock_guard lock(requestMutex);
         input = std::move(request);
@@ -387,7 +443,7 @@ void BeginTerrainPass()
         return;
     }
     if (std::memcmp(mapName, defaultMap, sizeof(defaultMap)) == 0) {
-        activeHeightmap = std::move(input);
+        activeMap = std::move(input);
         applied = false;
         host->log("advanced-map-generator started the default map test.");
         if (customsProbeAvailable) {
@@ -408,19 +464,21 @@ void WINAPI ObserveLoadingPause(DWORD duration)
     // The game calls Sleep on this thread between the stock generation stages.
     if (caller == host->exeBase + terrainPauseRva + sizeof(terrainPauseCall)) {
         customsProbeActive = false;
-        referenceDepositPending = false;
+        activeMap.reset();
         if (armed) BeginTerrainPass();
-    } else if (activeHeightmap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
-        if (referenceDepositAvailable && applied) {
-            referenceDepositPending = ReferenceSiteIsFlat(*activeHeightmap);
-            if (!referenceDepositPending) host->log("advanced-map-generator reference coal site is not flat land.");
+    } else if (activeMap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
+        if (referenceDepositAvailable && applied && !ReferenceSiteIsFlat(activeMap->heightmap)) {
+            host->log("advanced-map-generator reference coal site is not flat land.");
+            activeMap.reset();
         }
-        activeHeightmap.reset();
         host->log("advanced-map-generator %s.", applied ? "finished the test terrain pass" :
                   "test heightmap skipped. The game kept the stock terrain");
-    } else if (referenceDepositPending && caller == host->exeBase + treesPauseRva + sizeof(treesPauseCall)) {
-        referenceDepositPending = false;
-        if (!WriteReferenceDeposit()) host->log("advanced-map-generator reference coal write check failed.");
+    } else if (activeMap && caller == host->exeBase + treesPauseRva + sizeof(treesPauseCall)) {
+        if (applied) {
+            const bool written = WriteDeposits(activeMap->resources);
+            host->log("advanced-map-generator deposit write check %s.", written ? "passed" : "failed");
+        }
+        activeMap.reset();
     } else if (customsProbeActive && caller == host->exeBase + citiesPauseRva + sizeof(citiesPauseCall)) {
         LogCustomsHouses("before city generation");
     } else if (customsProbeActive && caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
@@ -465,15 +523,17 @@ void Install(const TsmHost& services)
                 host->patchIat(host->exeModule, kernelName, "Sleep", reinterpret_cast<void*>(ObserveLoadingPause),
                                reinterpret_cast<void**>(&originalPause), "Advanced Map Generator loading phase");
     host->log("advanced-map-generator test map handoff %s.", installed ? "available" : "disabled");
+    generatedDepositsAvailable = installed &&
+        std::memcmp(host->exeBase + resourceGenerationRva, resourceGenerationCall, sizeof(resourceGenerationCall)) == 0 &&
+        std::memcmp(host->exeBase + treesPauseRva, treesPauseCall, sizeof(treesPauseCall)) == 0 &&
+        Bind(getColor, "?TextureAccesGetTexel@C3DAPI_D3D11_TEXTURE@@UEAAKHH@Z", 0x19080) &&
+        Bind(setColor, "?TextureAccesSetTexel@C3DAPI_D3D11_TEXTURE@@UEAAXHHK@Z", 0x19100);
+    host->log("advanced-map-generator generated deposits %s.", generatedDepositsAvailable ? "available" : "disabled");
     constexpr auto configFieldEnd = offsetof(TsmHost, configInt) + sizeof(TsmHost::configInt);
-    if (installed && host->structSize >= configFieldEnd && host->configInt &&
+    if (generatedDepositsAvailable && host->structSize >= configFieldEnd && host->configInt &&
         host->configInt("advanced-map-generator.ini", "test", "reference_coal", 0) == 1) {
-        referenceDepositAvailable =
-            std::memcmp(host->exeBase + resourceGenerationRva, resourceGenerationCall, sizeof(resourceGenerationCall)) == 0 &&
-            std::memcmp(host->exeBase + treesPauseRva, treesPauseCall, sizeof(treesPauseCall)) == 0 &&
-            Bind(getColor, "?TextureAccesGetTexel@C3DAPI_D3D11_TEXTURE@@UEAAKHH@Z", 0x19080) &&
-            Bind(setColor, "?TextureAccesSetTexel@C3DAPI_D3D11_TEXTURE@@UEAAXHHK@Z", 0x19100);
-        host->log("advanced-map-generator reference coal check %s.", referenceDepositAvailable ? "available" : "disabled");
+        referenceDepositAvailable = true;
+        host->log("advanced-map-generator reference coal check available.");
     }
     customsProbeAvailable = installed &&
         std::memcmp(host->exeBase + citiesPauseRva, citiesPauseCall, sizeof(citiesPauseCall)) == 0 &&
@@ -489,7 +549,7 @@ void Install(const TsmHost& services)
 
 bool Available()
 {
-    return installed;
+    return generatedDepositsAvailable;
 }
 
 bool Armed()
@@ -497,13 +557,17 @@ bool Armed()
     return armed;
 }
 
-bool Arm(std::vector<float> heightmap)
+bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps)
 {
-    if (!installed || heightmap.size() != HeightmapDds::size * HeightmapDds::size) {
+    if (!Available() || heightmap.size() != HeightmapDds::size * HeightmapDds::size ||
+        std::any_of(resourceMaps.begin(), resourceMaps.end(), [](const auto& map) {
+            return map.size() != resourceMapSize * resourceMapSize;
+        })) {
         return false;
     }
-    auto input = std::make_unique<HeightmapDds>();
-    input->samples = std::move(heightmap);
+    auto input = std::make_unique<GeneratedMap>();
+    input->heightmap.samples = std::move(heightmap);
+    input->resources = std::move(resourceMaps);
     std::lock_guard lock(requestMutex);
     request = std::move(input);
     armed = true;
