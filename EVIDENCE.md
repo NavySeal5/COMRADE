@@ -663,3 +663,13 @@ Setup format 2 stores the counts, resource seeds, and Hard Steel settings. Forma
 | Counts, spacing, and rerolls | Pass in local check | `build/check_deposit_controls.cmd` checked changed and zero counts, a spacing shortage, and repeated rerolls of coal, iron, and oil. It checked the gap for every coal and iron pair and confirmed that the other layouts stayed fixed. The seed 1 test requested 7 coal and 4 iron patches. Hard Steel found 5 coal and 4 iron patches, with at least 4.80 km between their bounds. |
 | Preview and setup codes | Pass in local checks | `build/check_preview.cmd` selected the Gravel reroll and checked that the preview refreshed. `build/check_sharing.cmd` and the deposit controls check passed for both setup formats. The prior ore and gravel checksums still match when using the original settings. |
 | In-game deposit controls | Pending | Change a count, enable Hard Steel, and reroll coal or iron. Compare the preview and generated map, then paste the copied setup and check the same layouts again. |
+
+### Slider contrast in 0.10.1
+
+The normal and active slider handles use lighter colors. The dark value text keeps its contrast when the handle passes behind it.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-slider-contrast/plugins` matches the build. SHA-256 `9184158b9511c9d28333b45e7648a61111e2c4d28fb89c61c81bab3933c5ccf7`. |
+| Value text contrast | Pass in local check | The contrast between the enabled value text and the handle is 5.45:1 at rest and 8.86:1 while dragging. |
+| In-game readability | Pending | Drag a slider through the center and check that its number stays readable. |

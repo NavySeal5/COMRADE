@@ -169,7 +169,9 @@ void SetMenuStyle(ImGuiIO& io)
     colors[ImGuiCol_FrameBgHovered] = colors[ImGuiCol_ButtonHovered] = colors[ImGuiCol_HeaderHovered] = hover;
     colors[ImGuiCol_FrameBgActive] = colors[ImGuiCol_ButtonActive] = colors[ImGuiCol_HeaderActive] = pressed;
     colors[ImGuiCol_Button] = colors[ImGuiCol_Header] = button;
-    colors[ImGuiCol_CheckMark] = colors[ImGuiCol_SliderGrab] = colors[ImGuiCol_SliderGrabActive] = accent;
+    colors[ImGuiCol_CheckMark] = accent;
+    colors[ImGuiCol_SliderGrab] = {0.80f, 0.54f, 0.43f, 1.0f};
+    colors[ImGuiCol_SliderGrabActive] = {0.92f, 0.73f, 0.61f, 1.0f};
     colors[ImGuiCol_Tab] = colors[ImGuiCol_TabDimmed] = button;
     colors[ImGuiCol_TabHovered] = hover;
     colors[ImGuiCol_TabSelected] = colors[ImGuiCol_TabDimmedSelected] = field;
