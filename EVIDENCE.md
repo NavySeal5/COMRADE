@@ -699,3 +699,15 @@ Older setup codes keep their generator version and layout. Select **Use current 
 | Deposit distribution and gap | Pass in local check | `build/check_deposit_controls.cmd` placed 7 coal and 4 iron patches on seed 1 with a 0.50 km gap. No straight line could put all coal centers on one side and all iron centers on the other. Generator version 2 kept the two groups on opposite sides. The smallest measured distance between the new patch bounds was 3.02 km for this setup. The check also measured patch separation and checked independent rerolls across several map seeds and gaps from 0 to 8 km. |
 | Preview, setup codes, and default deposits | Pass in local checks | `build/check_preview.cmd`, `build/check_sharing.cmd`, `build/check_deposits.cmd`, and `build/check_shapes.cmd` passed. The default ore and gravel checksums matched the prior build. |
 | In-game placement | Pending | Preview seed 1 with 7 coal patches, 4 iron patches, and a 0.50 km gap. Reroll coal and check that iron stays in place. Compare the last preview with the generated map. |
+
+### Mountain deposits in 0.10.4
+
+Generator version 4 permits all deposit types on dry slopes. The patch and its margin must stay on dry land. Hard Steel still gives priority to areas with more gentle ground, and individual coal and iron patches can use slopes. Setups from generator versions 1 to 3 keep their previous slope rule. Select **Use current generator** to apply the new rule to an older setup.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Hard Steel build loaded | Pass | The loader log in `build/tesmio-hard-steel` reported plugin version 0.10.3. It logged preview completion after the launch. |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-current/plugins` matches the build. SHA-256 `45e203f7c32b2e7c82ec32b1c4d6c28e4c157ec9424a14fc5b19f06c0fdbadb0`. |
+| Mountain deposits and water exclusion | Pass in local checks | Seed 1 with 0% water, 12 requested hill regions, 440 m hill height, and a 30° slope limit placed 15 patch centers on slopes above 8°. The 15 patches included all six deposit types. The new planner met the default counts on a continuous dry slope, including coal and iron with a 0.50 km Hard Steel gap. It placed no patches on a flooded map. Version 3 kept the former result on the continuous slope. |
+| Deposit controls, preview, and setup codes | Pass in local checks | The 0.50 km gap test kept 7 coal and 4 iron patches mixed on seed 1. Gap and reroll checks passed. The preview, setup sharing, and shape checks passed. |
+| In-game mountain deposits | Pending | Compare the preview and generated map with the mountain settings above. Use the resource overlays to check coal and gravel on the slopes. |

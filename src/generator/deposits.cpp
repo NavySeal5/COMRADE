@@ -15,7 +15,7 @@ constexpr float texelMetres = worldMetres / resourceMapSize;
 constexpr float cellMetres = worldMetres / terrainCells;
 constexpr float texelsPerCell = resourceMapSize / terrainCells;
 constexpr float accessMarginMetres = 120.0f;
-constexpr float maxGradient = 0.14054f; // tan(8 degrees)
+constexpr float legacyMaxGradient = 0.14054f; // tan(8 degrees)
 constexpr float angleStep = 2.0f * std::numbers::pi_v<float> / depositOutlineSize;
 
 struct SteelSite { float x, y; std::size_t type; };
@@ -94,7 +94,7 @@ float BoundingRadius(const DepositPatch& patch)
     return patch.radius * (patch.outline.front() == 0.0f ? 1.0f : std::ranges::max(patch.outline));
 }
 
-auto UnsuitableCells(const TerrainLayout& terrain)
+auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope)
 {
     constexpr int size = TerrainLayout::size;
     std::vector<int> sums(size * size);
@@ -105,10 +105,12 @@ auto UnsuitableCells(const TerrainLayout& terrain)
             const float b = terrain.elevation[i + 1];
             const float c = terrain.elevation[i + size];
             const float d = terrain.elevation[i + size + 1];
-            const float dx = std::max(std::abs(b - a), std::abs(d - c));
-            const float dy = std::max(std::abs(c - a), std::abs(d - b));
-            const bool unsuitable = std::min({a, b, c, d}) < 2.0f ||
-                dx * dx + dy * dy > cellMetres * cellMetres * maxGradient * maxGradient;
+            bool unsuitable = std::min({a, b, c, d}) < 2.0f;
+            if (checkSlope && !unsuitable) {
+                const float dx = std::max(std::abs(b - a), std::abs(d - c));
+                const float dy = std::max(std::abs(c - a), std::abs(d - b));
+                unsuitable = dx * dx + dy * dy > cellMetres * cellMetres * legacyMaxGradient * legacyMaxGradient;
+            }
             sums[i + size + 1] = unsuitable + sums[i + 1] + sums[i + size] - sums[i];
         }
     }
@@ -268,7 +270,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
     if (!IsValid(setup) || terrain.elevation.size() != size * size) {
         throw std::invalid_argument("The deposit settings or terrain grid are invalid.");
     }
-    const auto unsuitable = UnsuitableCells(terrain);
+    const auto unsuitable = UnsuitableCells(terrain, generatorVersion < 4);
     // Keep placement areas independent of the resource seeds so each type can reroll independently.
     const auto steelBits = Mix(seed ^ 0x8c504cafca81d80fULL);
     const float angle = static_cast<float>(steelBits >> 40) / 16777216.0f * 2.0f * std::numbers::pi_v<float>;
@@ -277,8 +279,12 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
     const float halfSteelGap = setup.steelSpacingKm * 500.0f / texelMetres;
     const bool separateSteel = setup.hardSteel && setup.resources[coalIndex].RequestedCount() > 0 &&
         setup.resources[ironIndex].RequestedCount() > 0;
+    // Score the shared areas for mine access. Individual patches can still use slopes.
+    const auto gentleGround = separateSteel && generatorVersion >= 4
+        ? UnsuitableCells(terrain, true) : std::vector<int>{};
     const auto steelSites = separateSteel && generatorVersion >= 3
-        ? ChooseSteelSites(seed, angle, setup, unsuitable, halfSteelGap) : SteelSites{};
+        ? ChooseSteelSites(seed, angle, setup, gentleGround.empty() ? unsuitable : gentleGround, halfSteelGap)
+        : SteelSites{};
     DepositPlan plan;
     for (std::size_t type = 0; type < setup.resources.size(); ++type) {
         const auto& settings = setup.resources[type];

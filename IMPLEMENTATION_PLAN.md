@@ -79,7 +79,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 ## Step 5. Generate deposits and gravel
 
 - Place a deposit at a known location. Verify its resource channel, position, and richness in the minimap and mine preview.
-- Generate the five texture-based deposits with the defined settings. Check water, slope, and space for mine access. Add gravel through the terrain material layer and verify quarry placement.
+- Generate the five texture-based deposits with the defined settings. Keep patches and their margins on dry land. Permit deposits on slopes. Add gravel through the terrain material layer and verify quarry placement.
 
 **Check.** Verify one repeatable reference layout after save and reload. Disable one type and confirm its absence. Change richness, area, and spacing in separate tests. Check gravel with the quarry tool.
 
