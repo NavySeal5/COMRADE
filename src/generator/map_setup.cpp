@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 7;
+constexpr int formatVersion = 8;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -202,7 +202,7 @@ bool Field(const Members& members, std::string_view name, Value& value)
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
 {
     Members fields;
-    const std::size_t fieldCount = version >= 6 ? 7U : version >= 5 ? 6U : 5U;
+    const std::size_t fieldCount = version >= 8 ? 8U : version >= 6 ? 7U : version >= 5 ? 6U : 5U;
     if (!Field(root, "terrain", fields) || fields.size() != fieldCount ||
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
         !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
@@ -215,10 +215,17 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
     if (preset == landscapePresets.end()) return false;
     terrain.landscape = static_cast<Landscape>(preset - landscapePresets.begin());
     Members beach;
-    return version < 6 ||
-        (Field(fields, "beach", beach) && beach.size() == 4 &&
-         Field(beach, "varied", terrain.beach.varied) && Field(beach, "fixedAngle", terrain.beach.fixedAngle) &&
-         Field(beach, "minAngle", terrain.beach.minAngle) && Field(beach, "maxAngle", terrain.beach.maxAngle));
+    if (version >= 6 &&
+        (!Field(fields, "beach", beach) || beach.size() != 4 ||
+         !Field(beach, "varied", terrain.beach.varied) || !Field(beach, "fixedAngle", terrain.beach.fixedAngle) ||
+         !Field(beach, "minAngle", terrain.beach.minAngle) || !Field(beach, "maxAngle", terrain.beach.maxAngle))) {
+        return false;
+    }
+    Members islands;
+    return version < 8 ||
+        (Field(fields, "islands", islands) && islands.size() == 3 &&
+         Field(islands, "count", terrain.islands.count) && Field(islands, "areaKm2", terrain.islands.areaKm2) &&
+         Field(islands, "gapKm", terrain.islands.gapKm));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -366,7 +373,10 @@ std::string EncodeSetup(const MapSettings& settings)
             {"beach", Object({{"varied", terrain.beach.varied ? "true" : "false"},
                               {"fixedAngle", NumberText(terrain.beach.fixedAngle)},
                               {"minAngle", NumberText(terrain.beach.minAngle)},
-                              {"maxAngle", NumberText(terrain.beach.maxAngle)}})}})},
+                              {"maxAngle", NumberText(terrain.beach.maxAngle)}})},
+            {"islands", Object({{"count", NumberText(terrain.islands.count)},
+                                {"areaKm2", NumberText(terrain.islands.areaKm2)},
+                                {"gapKm", NumberText(terrain.islands.gapKm)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

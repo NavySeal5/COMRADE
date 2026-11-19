@@ -6,7 +6,8 @@
 #include <vector>
 
 namespace map_generator {
-inline constexpr int latestGeneratorVersion = 8;
+inline constexpr int islandControlsVersion = 9;
+inline constexpr int latestGeneratorVersion = islandControlsVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago };
 
@@ -35,6 +36,19 @@ struct BeachSettings {
     bool operator==(const BeachSettings&) const = default;
 };
 
+struct IslandSettings {
+    static constexpr int maxCount = 32;
+    static constexpr float minAreaKm2 = 0.1f;
+    static constexpr float maxAreaKm2 = 64.0f;
+    static constexpr float maxGapKm = 3.0f;
+    // Zero uses the seed and water target to select the value.
+    int count = 0;
+    float areaKm2 = 0.0f;
+    float gapKm = 0.0f;
+
+    bool operator==(const IslandSettings&) const = default;
+};
+
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
     std::uint64_t seed = 1;
@@ -46,6 +60,7 @@ struct TerrainSetup {
     int generatorVersion = latestGeneratorVersion;
     Landscape landscape = Landscape::Classic;
     BeachSettings beach{};
+    IslandSettings islands{};
 
     bool operator==(const TerrainSetup&) const = default;
 };
@@ -62,6 +77,7 @@ struct TerrainLayout {
     float waterPercent = 0;
     float coastPercent = 0;
     int hillCount = 0;
+    int islandCount = 0;
     float maxHillSlope = 0;
     float maxHillRise = 0;
 };

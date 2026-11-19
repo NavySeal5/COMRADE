@@ -451,6 +451,13 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         previewSettings = result.settings;
         previewDeposits = std::move(result.plan);
         previewCustoms = std::move(result.customsPlan);
+        if (current.setup.landscape == map_generator::Landscape::Archipelago &&
+            current.setup.generatorVersion >= map_generator::islandControlsVersion) {
+            const auto& islands = current.setup.islands;
+            host.log("advanced-map-generator %s archipelago: %d islands, target %d, max area %.2f km2, min gap %.2f km.",
+                     result.full ? "generated" : "preview", preview->islandCount, islands.count, islands.areaKm2,
+                     islands.gapKm);
+        }
         if (result.full) {
             if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps),
                                        std::move(result.gravel), previewCustoms, current.biome)) {
@@ -741,7 +748,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     const bool waterMissed = std::abs(layout.waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f;
     const bool coastMissed = std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
     const bool hillsMissed = layout.hillCount != setup.hillCount;
-    if (!waterMissed && !coastMissed && !hillsMissed && !customs.NeedsApproval()) return;
+    const bool islandsMissed = setup.landscape == map_generator::Landscape::Archipelago &&
+        setup.islands.count > 0 && layout.islandCount != setup.islands.count;
+    if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !customs.NeedsApproval()) return;
 
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::Dummy({24.0f, 24.0f});
@@ -765,6 +774,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     }
     if (hillsMissed) {
         ImGui::Text("Hill regions, requested %d, preview %d", setup.hillCount, layout.hillCount);
+    }
+    if (islandsMissed) {
+        ImGui::Text("Islands, requested %d, preview %d", setup.islands.count, layout.islandCount);
     }
     if (customs.Shortage()) {
         ImGui::TextUnformatted("Some customs houses do not fit.");
@@ -821,6 +833,26 @@ void DrawBiomeSelection()
 constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
 constexpr auto tableStyle = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH;
 
+void DrawIslandSettings()
+{
+    using map_generator::IslandSettings;
+    auto& islands = settings.islands;
+    ImGui::SliderInt("Island count", &islands.count, 0, IslandSettings::maxCount,
+                     islands.count == 0 ? "Auto" : "%d", clamp);
+    if (ImGui::IsItemHovered() && previewTexture && previewSettings.setup.landscape == map_generator::Landscape::Archipelago &&
+        previewSettings.setup.generatorVersion >= map_generator::islandControlsVersion) {
+        ImGui::SetTooltip("Islands in preview: %d", preview->islandCount);
+    }
+    if (ImGui::SliderFloat("Max island area (km2)", &islands.areaKm2, 0.0f, IslandSettings::maxAreaKm2,
+                           islands.areaKm2 == 0.0f ? "Auto" : "%.1f", clamp) && islands.areaKm2 > 0.0f) {
+        islands.areaKm2 = std::max(islands.areaKm2, IslandSettings::minAreaKm2);
+    }
+    ImGui::SetItemTooltip("A smaller area limit can increase water coverage.");
+    ImGui::SliderFloat("Min island gap (km)", &islands.gapKm, 0.0f, IslandSettings::maxGapKm,
+                       islands.gapKm == 0.0f ? "Auto" : "%.2f", clamp);
+    ImGui::SetItemTooltip("Minimum water gap between island regions.");
+}
+
 void DrawTerrainSettings()
 {
     DrawBiomeSelection();
@@ -848,6 +880,9 @@ void DrawTerrainSettings()
         ImGui::SetTooltip("Water inside the playable border\nPreview estimate %.1f%%", preview->waterPercent);
     }
     ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+    if (settings.landscape == Landscape::Archipelago && settings.generatorVersion >= map_generator::islandControlsVersion) {
+        DrawIslandSettings();
+    }
     using map_generator::BeachSettings;
     auto& beach = settings.beach;
     int beachMode = beach.varied ? 1 : 0;

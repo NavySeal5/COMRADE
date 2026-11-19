@@ -987,3 +987,14 @@ The **Reroll** buttons have no tooltip. To see a resource seed, open **Deposits*
 | --- | --- | --- |
 | Windows x64 build and preview | Pass | `build.cmd` and `build/check_preview.cmd` passed. The DLL in `build/tesmio-reroll-tooltip/plugins` matches the build. SHA-256 `19ed7bd79d21faccc405c0aa70280e7f9d3a64a067b193323ea3babfb74d9f35`. |
 | In-game tooltip | Pending | Hold the cursor over a **Reroll** button in **Deposits**. Check that no tooltip appears. |
+
+### Archipelago controls in 0.14.0
+
+**Archipelago** has controls for island count, maximum island area, and minimum water gap. Set an individual control to zero to use **Auto**. The preview counts connected land inside the playable border and ignores fragments smaller than four terrain cells. The warning icon shows a difference between the requested island count and the result. It also shows water or coastal border targets that are out of range. Setup format 8 stores the island settings. A setup from an earlier generator can use the controls after the player selects **Use current generator**.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-island-controls/plugins` matches the build. SHA-256 `8cb744e118bbdcf8bf5af51bb3ab6ed9c13c447a56f9c8a787864636cd5049af`. |
+| Island count, area, and gap | Pass in local checks | The landscape check tested 1, 4, 12, 24, and 32 islands at a 4 km² cap and 0.50 km gap across 16 offshore seeds. All 80 layouts met the count and cap and kept the gap. The 1.80 km gap check measured at least 2.10 km between dry samples. All 16 seeds at the preset coast met the test target of 12 islands. Smaller area limits increased water coverage in the test. |
+| Preview, sharing, and compatibility | Pass in local checks | The preview showed the controls for Archipelago and applied a 12-island setup. Setup sharing preserved the three values and read the previous format. Terrain checksums for 360 earlier layouts matched the previous build. The 16 Auto layouts in the offshore check matched generator 8. |
+| In-game island controls | Pending | In **Terrain**, select **Archipelago**. Compare 8 and 16 islands with a 4 km² area limit and 0.50 km gap. Then change the gap and area limit and check the preview and its warning icon. |

@@ -21,6 +21,7 @@ constexpr int last = TerrainLayout::playableMax;
 constexpr int playSide = last - first + 1;
 constexpr int perimeter = (last - first) * 4;
 constexpr float metresPerCell = TerrainLayout::worldSizeMetres / (size - 1);
+constexpr float squareKmPerCell = metresPerCell * metresPerCell / 1'000'000.0f;
 constexpr float diagonal = 1.41421356f;
 constexpr float degrees = 180.0f / std::numbers::pi_v<float>;
 // The stock Topography shader draws contours at half-metre intervals.
@@ -114,9 +115,10 @@ std::vector<bool> PlaceClassicWater(const TerrainSetup& setup)
 constexpr std::array islandAnchors{Point{48, 49}, Point{155, 47}, Point{100, 103},
                                    Point{43, 151}, Point{156, 157}};
 constexpr int minIslandRegions = 7;
-constexpr int regionLimit = 20;
+constexpr int maxAutoIslandRegions = 20;
+constexpr int regionLimit = IslandSettings::maxCount;
 
-std::vector<Point> MakeIslandAnchors(std::uint64_t& state, bool detailed, bool varied)
+std::vector<Point> MakeIslandAnchors(std::uint64_t& state, bool detailed, bool varied, int requestedCount)
 {
     if (!detailed) {
         std::vector<Point> anchors(islandAnchors.begin(), islandAnchors.end());
@@ -130,7 +132,8 @@ std::vector<Point> MakeIslandAnchors(std::uint64_t& state, bool detailed, bool v
     constexpr int inset = 20;
     constexpr int span = playSide - 2 * inset;
     const auto draw = Next(state);
-    const auto count = varied ? minIslandRegions + draw % (regionLimit - minIslandRegions + 1) : 10 + draw % 5;
+    const auto count = requestedCount > 0 ? static_cast<std::uint64_t>(requestedCount)
+        : varied ? minIslandRegions + draw % (maxAutoIslandRegions - minIslandRegions + 1) : 10 + draw % 5;
     std::vector<Point> anchors;
     while (anchors.size() < count) {
         Point best{};
@@ -158,6 +161,33 @@ struct LandCell {
     float rank = 0.0f;
     float coastRank = 0.0f;
 };
+
+std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::vector<int>* nearest = nullptr);
+
+IslandSettings ActiveIslandSettings(const TerrainSetup& setup)
+{
+    return setup.landscape == Landscape::Archipelago && setup.generatorVersion >= islandControlsVersion
+        ? setup.islands : IslandSettings{};
+}
+
+void ReserveIslandGaps(std::vector<LandCell>& cells, const std::vector<int>& regions, float gapKm)
+{
+    std::vector<bool> boundary(size * size);
+    for (int y = first; y <= last; ++y) {
+        for (int x = first; x <= last; ++x) {
+            const int index = Index(x, y);
+            for (int next : {x < last ? index + 1 : index, y < last ? index + size : index}) {
+                if (regions[index] != regions[next]) boundary[index] = boundary[next] = true;
+            }
+        }
+    }
+    const auto distance = DistanceTo(boundary, true);
+    // Allow for diagonal distance error and for the boundary between grid samples.
+    const float clearance = 1.083f * gapKm * 500.0f / metresPerCell + 1.0f;
+    for (int i = 0; i < size * size; ++i) {
+        if (distance[i] < clearance) cells[i].region = -1;
+    }
+}
 
 struct IslandProfile {
     float axisX, axisY, stretch, phase, lobes;
@@ -191,22 +221,25 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     const bool detailed = setup.generatorVersion >= 6;
     const bool variedIslands = islands && setup.generatorVersion >= 7;
     const bool roundedIslands = islands && setup.generatorVersion >= 8;
+    const auto islandSettings = ActiveIslandSettings(setup);
+    const bool customGap = islandSettings.gapKm > 0.0f;
     const bool rotate = (seed & 1U) != 0;
     auto state = seed;
-    const auto anchors = MakeIslandAnchors(state, detailed && islands, variedIslands);
+    const auto anchors = MakeIslandAnchors(state, detailed && islands, variedIslands, islandSettings.count);
     const int anchorCount = static_cast<int>(anchors.size());
     std::array<std::array<float, regionLimit>, regionLimit> channelThresholds{};
     std::array<std::array<float, regionLimit>, regionLimit> channelDistanceScale{};
     std::array<float, regionLimit> islandScale{};
     std::array<IslandProfile, regionLimit> islandProfiles{};
-    const float density = static_cast<float>(anchorCount - minIslandRegions) / (regionLimit - minIslandRegions);
+    const float density = std::clamp(static_cast<float>(anchorCount - minIslandRegions) /
+                                    (maxAutoIslandRegions - minIslandRegions), 0.0f, 1.0f);
     const float channelScaleMax = std::lerp(1.75f, 1.35f, density);
     const float channelScale = std::lerp(0.85f, channelScaleMax, Noise(seed ^ 0x1ef43ULL, 0, 0, 1));
     for (int a = 0; a < anchorCount; ++a) {
         for (int b = a + 1; b < anchorCount; ++b) {
             const float dx = static_cast<float>(anchors[a].x - anchors[b].x);
             const float dy = static_cast<float>(anchors[a].y - anchors[b].y);
-            const float halfWidth = variedIslands
+            const float halfWidth = customGap ? 0.0f : variedIslands
                 ? channelScale * (4.0f + 5.0f * Noise(seed ^ 0x6d2c9ULL, a * 17, b * 17, 17))
                 : detailed ? 3.0f : 4.0f;
             const float distance = std::hypot(dx, dy);
@@ -233,6 +266,7 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
         straitHalfWidth[v] = detailed ? 10 + static_cast<int>(11.0f * Noise(seed ^ 0xb15ULL, v, 30, 55)) : 4;
     }
     std::vector<LandCell> cells(size * size);
+    std::vector<int> regions(customGap ? cells.size() : 0);
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) {
             const int u = (rotate ? y : x) - first;
@@ -270,6 +304,7 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                     distances[i] = dx * dx + dy * dy;
                 }
                 const int nearest = static_cast<int>(std::min_element(distances.begin(), distances.begin() + anchorCount) - distances.begin());
+                if (customGap) regions[Index(x, y)] = nearest;
                 bool channel = false;
                 float corner = 0.0f;
                 for (int other = 0; other < anchorCount && !channel; ++other) {
@@ -296,10 +331,9 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
             }
         }
     }
+    if (customGap) ReserveIslandGaps(cells, regions, islandSettings.gapKm);
     return cells;
 }
-
-std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::vector<int>* nearest = nullptr);
 
 void RankCoastalConnections(std::vector<LandCell>& cells, const std::vector<bool>& dryBorder, const TerrainSetup& setup)
 {
@@ -341,6 +375,10 @@ void ExtendLandscapeBorder(std::vector<bool>& wet)
 std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
 {
     auto cells = RankLandscape(setup);
+    const auto islands = ActiveIslandSettings(setup);
+    const bool customIslands = islands != IslandSettings{};
+    const int regionLandLimit = islands.areaKm2 > 0.0f
+        ? static_cast<int>(islands.areaKm2 / squareKmPerCell) : playSide * playSide;
     const bool detailed = setup.generatorVersion >= 6;
     const int coastTarget = (perimeter * setup.coastPercent + 50) / 100;
     std::vector<bool> wet(size * size, true);
@@ -355,11 +393,17 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
     }
     int coast = static_cast<int>(std::ranges::count_if(border, [&](Point p) { return cells[Index(p)].region < 0; }));
     std::vector<bool> dryBorder(size * size);
+    std::array<int, regionLimit> borderLandByRegion{};
     for (Point p : coastOrder) {
         const int index = Index(p);
-        if (cells[index].region < 0) continue;
-        if (coast < coastTarget) ++coast;
-        else dryBorder[index] = true;
+        const int region = cells[index].region;
+        if (region < 0) continue;
+        if (coast < coastTarget || borderLandByRegion[region] >= regionLandLimit) {
+            ++coast;
+        } else {
+            dryBorder[index] = true;
+            ++borderLandByRegion[region];
+        }
     }
     if (detailed && coast > 0 && coast < perimeter) RankCoastalConnections(cells, dryBorder, setup);
 
@@ -406,17 +450,24 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
         addLand(next);
     };
     const float minimumLandArea = detailed && setup.landscape == Landscape::Archipelago ? 1'000'000.0f : 5'000'000.0f;
-    const int minimumLand = static_cast<int>(minimumLandArea / (metresPerCell * metresPerCell)) + 1;
+    const int landTarget = (playSide * playSide * (100 - setup.waterPercent) + 50) / 100;
+    int minimumLand = std::min(regionLandLimit, static_cast<int>(minimumLandArea / (metresPerCell * metresPerCell)) + 1);
+    if (customIslands) {
+        const auto regions = static_cast<int>(std::ranges::count_if(cores, [](int core) { return core >= 0; }));
+        minimumLand = std::min(minimumLand, landTarget / std::max(1, regions));
+    }
     for (int region = 0; region < regionLimit; ++region) {
         if (cores[region] < 0) continue;
+        if (customIslands && land >= landTarget) break;
         if (landByRegion[region] == 0) addLand(cores[region]);
-        while (landByRegion[region] < minimumLand && !frontiers[region].empty()) grow(region);
+        while (landByRegion[region] < minimumLand && !frontiers[region].empty() && (!customIslands || land < landTarget)) {
+            grow(region);
+        }
     }
-    const int landTarget = (playSide * playSide * (100 - setup.waterPercent) + 50) / 100;
     while (land < landTarget) {
         int next = -1;
         for (int region = 0; region < regionLimit; ++region) {
-            if (frontiers[region].empty()) continue;
+            if (frontiers[region].empty() || landByRegion[region] >= regionLandLimit) continue;
             if (next < 0 || later(frontiers[next].top(), frontiers[region].top())) next = region;
         }
         if (next < 0) break;
@@ -425,6 +476,37 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
     if (detailed) ExtendLandscapeBorder(wet);
     else ExtendBorder(wet);
     return wet;
+}
+
+int CountIslands(const std::vector<bool>& wet)
+{
+    constexpr int minimumCells = 4;
+    auto visited = wet;
+    std::vector<Point> island;
+    const auto add = [&](Point point) {
+        const int index = Index(point);
+        if (!visited[index]) {
+            visited[index] = true;
+            island.push_back(point);
+        }
+    };
+    int count = 0;
+    for (int y = first; y <= last; ++y) {
+        for (int x = first; x <= last; ++x) {
+            if (visited[Index(x, y)]) continue;
+            island.clear();
+            add({x, y});
+            for (std::size_t i = 0; i < island.size(); ++i) {
+                const auto [column, row] = island[i];
+                if (column > first) add({column - 1, row});
+                if (column < last) add({column + 1, row});
+                if (row > first) add({column, row - 1});
+                if (row < last) add({column, row + 1});
+            }
+            count += island.size() >= minimumCells;
+        }
+    }
+    return count;
 }
 
 std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::vector<int>* nearest)
@@ -687,6 +769,7 @@ bool ParseSeed(std::string_view text, std::uint64_t& value)
 bool IsValid(const TerrainSetup& setup)
 {
     const auto& beach = setup.beach;
+    const auto& islands = setup.islands;
     return setup.waterPercent >= 0 && setup.waterPercent <= 100 &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
@@ -697,7 +780,12 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= 5 || setup.landscape == Landscape::Classic) &&
            beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&
-           beach.maxAngle <= BeachSettings::maxAllowedAngle;
+           beach.maxAngle <= BeachSettings::maxAllowedAngle &&
+           (setup.generatorVersion >= islandControlsVersion || islands == IslandSettings{}) &&
+           islands.count >= 0 && islands.count <= IslandSettings::maxCount &&
+           (islands.areaKm2 == 0.0f || islands.areaKm2 >= IslandSettings::minAreaKm2) &&
+           islands.areaKm2 <= IslandSettings::maxAreaKm2 &&
+           islands.gapKm >= 0.0f && islands.gapKm <= IslandSettings::maxGapKm;
 }
 
 TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
@@ -730,6 +818,9 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
     else PlaceMountains(setup, toWater, layout);
     MeasureWater(wet, layout);
+    if (setup.landscape == Landscape::Archipelago && setup.generatorVersion >= islandControlsVersion) {
+        layout.islandCount = CountIslands(wet);
+    }
     return layout;
 }
 
