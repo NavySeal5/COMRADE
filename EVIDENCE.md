@@ -296,7 +296,8 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Stock customs houses on generated terrain | Pass in 0.3.3 | The user reported that the stock customs houses work normally on the generated map. |
 | Base-game house types and connections | Pass offline | The installed building definition files give the road and rail counts below. |
 | Stock land house placement | Pass in 0.3.5 | The stock new-game path added 18 land customs houses on the four borders of the default generated map. |
-| Placement inputs | Pass offline, pending in game | The native code gives the placement call, the type and transform inputs, and the faction field. Version 0.3.6 logs these values for comparison with the loaded map. |
+| Faction codes | Pass in 0.3.6 | Code 3 is Western and maps to the blue border and dollars. Code 4 is Soviet and maps to the red border and rubles. The air house names identify both codes, and all 18 land houses used the code for their border. |
+| Placement call and angle | Pending in game | Version 0.3.6 recorded the final transforms but found no customs calls from the four selected call sites. Version 0.3.7 checks all callers of the same routine during map generation. |
 | Road and rail connections after save and reload | Pass in 0.3.5 | The user confirmed that both connections worked before and after a reload. The loader log records the new test save and successful game initialization after reload. |
 | Trade currencies for both factions | Pass in 0.3.5 | The user confirmed that the red border used rubles and the blue border used dollars. Trade used the same currencies after reload. |
 
@@ -345,13 +346,21 @@ For a building of category 20, the code at `0x2D47CF` reads the building transfo
 
 Version 0.3.6 checks the four call sites and the routine prologue. The trace forwards the stock calls and logs the type, position, angle, and status. After city generation, it also logs each house's stored faction code and local Z axis. The trace makes no changes to the stock placement inputs.
 
-`./build.cmd` passed. The four call instructions and the prologue matched the installed executable. The staged DLL in `build/tesmio-customs-trace/plugins` matches the build output. Its SHA-256 is `8899aa920ecbe5fa9872930ad96fa866ebd0795cef99a169a30db40d2b7e2b10`. The runtime check is pending.
+`./build.cmd` passed. The four call instructions and the prologue matched the installed executable. The staged DLL in `build/tesmio-customs-trace/plugins` matches the build output. Its SHA-256 is `8899aa920ecbe5fa9872930ad96fa866ebd0795cef99a169a30db40d2b7e2b10`.
 
-Use the default generator settings and **Don't build anything**. Generate the map and check that it loads. Read the local log after the user reports the result. Compare the stock placement calls with the final houses at the same positions. Check the angle and local Z axis on all four borders. Use the observed faction colors and currencies to check the stored codes.
+The runtime log is `build/tesmio-customs-trace/step4-0.3.6-game-check.log`. The hook installed and the map loaded. The log gave code 3 for `zoll_air_west` and the nine land houses on the positive X and Z borders. It gave code 4 for `zoll_air_soviet` and the nine land houses on the negative X and Z borders. The final local Z axes varied by asset on some borders. The four selected call sites gave no customs trace entries, so the log cannot yet match input angles to the final transforms.
+
+### Placement phase check in 0.3.7
+
+Version 0.3.7 records the caller of each customs call to `0x2BAD60` from the game executable during an armed default map launch. It also counts all placement calls and unreadable types. The verified loading pause at `0x437D2E` adds a building-list reading just before city generation. This reading can show whether the stock game places the land houses earlier in the load.
+
+`./build.cmd` passed. The staged DLL in `build/tesmio-customs-phases/plugins` matches the build output. Its SHA-256 is `ffdc494b6838e6d988f5dea4817a2386902ad2969e342fb9eafd361d05192a98`. The in-game check is pending.
+
+Use the default generator settings and **Don't build anything**. In **Advanced Map Generator**, select **Generate**, then select **Create new default map**. Read the local log after the user reports that the map loaded.
 
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
-$runtime = (Resolve-Path '.\build\tesmio-customs-trace').Path
+$runtime = (Resolve-Path '.\build\tesmio-customs-phases').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
