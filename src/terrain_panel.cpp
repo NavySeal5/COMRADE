@@ -629,20 +629,15 @@ void DrawCustomsLegend()
             }
         }
     }
-    for (std::size_t faction = 0; faction < factionNames.size(); ++faction) {
-        if (!previewCustoms.HasRoadAccess(faction)) {
-            ImGui::TextColored(factionInk[faction], "%s has no road access.", factionNames[faction]);
-        }
-    }
     ImGui::PopTextWrapPos();
 }
 
-void DrawTerrainWarning(const TerrainSetup& setup, const TerrainLayout& layout)
+void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, const CustomsPlan& customs)
 {
     const bool waterMissed = std::abs(layout.waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f;
     const bool coastMissed = std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
     const bool hillsMissed = layout.hillCount != setup.hillCount;
-    if (!waterMissed && !coastMissed && !hillsMissed) return;
+    if (!waterMissed && !coastMissed && !hillsMissed && !customs.NeedsApproval()) return;
 
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::Dummy({24.0f, 24.0f});
@@ -666,6 +661,17 @@ void DrawTerrainWarning(const TerrainSetup& setup, const TerrainLayout& layout)
     }
     if (hillsMissed) {
         ImGui::Text("Hill regions, requested %d, preview %d", setup.hillCount, layout.hillCount);
+    }
+    if (customs.Shortage()) {
+        ImGui::TextUnformatted("Some customs houses do not fit.");
+        ImGui::TextUnformatted("Edit the settings or use the available sites.");
+    }
+    if (customs.setup.enabled) {
+        for (std::size_t faction = 0; faction < map_generator::customsFactions.size(); ++faction) {
+            if (!customs.HasRoadAccess(faction)) {
+                ImGui::Text("%s has no road access.", map_generator::customsFactions[faction]);
+            }
+        }
     }
     ImGui::EndTooltip();
 }
@@ -691,7 +697,7 @@ void DrawPreview(float imageSize, bool legendBeside)
     ImGui::EndGroup();
     if (previewTexture) DrawLayers(corner, imageSize, imageHovered);
     ImGui::EndGroup();
-    if (previewTexture) DrawTerrainWarning(previewSettings.setup, *preview);
+    if (previewTexture) DrawPreviewWarning(previewSettings.setup, *preview, previewCustoms);
     ImGui::EndGroup();
 }
 
@@ -961,14 +967,10 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     else if (!test_map_handoff::Available()) ImGui::TextDisabled("Map launch is unavailable on this build.");
     else if (!canLaunchBiome) ImGui::TextWrapped("This biome is not available in the game.");
     else if (needsEmptyMap) ImGui::TextWrapped("Select Don't build anything in Random Map Settings.");
-    else if (shortage) ImGui::TextWrapped("Some houses do not fit. Edit the settings or use the available sites.");
     if (const auto* launchError = test_map_handoff::LaunchError()) {
         ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 340.0f);
         ImGui::TextWrapped("%s", launchError);
         ImGui::PopTextWrapPos();
-    }
-    if (needsApproval && (!previewCustoms.HasRoadAccess(0) || !previewCustoms.HasRoadAccess(1))) {
-        ImGui::TextWrapped("A faction has no road access.");
     }
     ImGui::Spacing();
     const bool backPressed = ImGui::Button("Back", {110, 28});

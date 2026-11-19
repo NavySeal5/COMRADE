@@ -862,3 +862,13 @@ Setup format 4 stores the distance for each resource. Formats 1 to 3 use a dista
 | Placement and setup codes | Pass in local checks | The deposit control check verified a 2.50 km coal distance, a separate 1.50 km iron distance with Hard Steel, and the shortage at 8 km. The shape and setup sharing checks passed. |
 | Advanced preview control | Pass in local check | The preview check changed the gravel border distance and verified that the new preview used it after slider release. |
 | In-game control | Pending | Open **Deposits** → **Advanced**, set one resource's **Border** to 2.50 km, and check its patches after the preview refreshes. |
+
+### Customs warning tooltip in 0.10.19
+
+The warning triangle below the preview also shows customs shortages and names the factions without road access. The **Generate** controls use the same approval rules.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-smaller-deposits/plugins` matches the build. SHA-256 `1469ca061836f27d172c39b16be51852d7a56c59c0861a7c5fd1b9dbb4bc7599`. |
+| Warning icon and customs planner | Pass in local checks | The preview check verified customs warnings when all terrain targets were met. It checked a shortage, a faction without road access, and a plan with no warnings. The customs planner check passed. |
+| In-game warning | Pending | Enable customs counts and set water coverage and coastal border to 100%. Hover over the warning triangle. |
