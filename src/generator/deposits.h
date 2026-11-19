@@ -11,7 +11,6 @@ inline constexpr std::array depositNames{"Coal", "Iron", "Oil", "Uranium", "Baux
 inline constexpr std::array depositCounts{5, 5, 4, 3, 3, 5};
 inline constexpr std::size_t coalIndex = 0;
 inline constexpr std::size_t ironIndex = 1;
-inline constexpr std::size_t oilIndex = 2;
 inline constexpr std::size_t uraniumIndex = 3;
 inline constexpr std::size_t gravelIndex = depositNames.size() - 1;
 inline constexpr int resourceMapSize = 1024;
@@ -24,8 +23,8 @@ struct DepositSettings {
     static constexpr float maxAllowedArea = 2.0f;
     bool enabled = true;
     int richness = 75;
-    float minAreaKm2 = 0.25f;
-    float maxAreaKm2 = 0.50f;
+    float minAreaKm2 = 0.10f;
+    float maxAreaKm2 = 0.25f;
     float spacingKm = 0.50f;
     int count = 5;
     std::uint64_t seed = 0;
@@ -40,9 +39,6 @@ struct DepositSetup {
     std::array<DepositSettings, depositNames.size()> resources = [] {
         std::array<DepositSettings, depositNames.size()> defaults{};
         for (std::size_t type = 0; type < defaults.size(); ++type) defaults[type].count = depositCounts[type];
-        defaults[oilIndex].minAreaKm2 = 0.35f;
-        defaults[oilIndex].maxAreaKm2 = 0.70f;
-        defaults[uraniumIndex].maxAreaKm2 = 0.30f;
         defaults[uraniumIndex].spacingKm = 2.0f;
         return defaults;
     }();

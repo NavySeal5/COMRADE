@@ -839,3 +839,13 @@ The water slider uses its original label, **Water coverage (%)**.
 | Playable area | Pass in local check | Eight heightmaps met the water target within 0.23 percentage points. The check also verified the coast target on the playable perimeter, hill changes and deposit bounds inside the playable area, and customs house positions on its border. |
 | Windows x64 build and preview | Pass | `build.cmd` and the local preview check passed. The DLL in `build/tesmio-playable-water/plugins` matches the build. SHA-256 `3cc3ae6ee0e65798200e55891b06be3577e41832d672eef15b2a4b93b09eb09a`. |
 | In-game label | Pending | Open **Terrain** and check the **Water coverage (%)** label. |
+
+### Smaller default deposits in 0.10.17
+
+All six deposit types start with a minimum area of 0.10 km² and a maximum area of 0.25 km² in a new setup, including oil and uranium.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-smaller-deposits/plugins` matches the build. SHA-256 `e554ccf35bbc51629c42e38f704128f15750fa3d28b2b4c6ae633b46261e49ce`. |
+| Deposit defaults | Pass in local checks | The deposit check verified the area and spacing defaults and measured all 25 patches for seed 1. The preview and setup sharing checks passed. |
+| In-game defaults | Pending | Open a new setup and check **Min area** and **Max area** under **Deposits** → **Advanced**. |
