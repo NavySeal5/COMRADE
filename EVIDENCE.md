@@ -298,7 +298,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Stock land house placement | Pass in 0.3.5 | The stock new-game path added 18 land customs houses on the four borders of the default generated map. |
 | Placement inputs | Pending | The log confirms asset types and positions. Direction, faction, and the exact placement call still need proof. |
 | Road and rail connections after save and reload | Pass in 0.3.5 | The user confirmed that both connections worked before and after a reload. The loader log records the new test save and successful game initialization after reload. |
-| Trade currencies for both factions | Pending | Record the observed currency for each faction. |
+| Trade currencies for both factions | Pass in 0.3.5 | The user confirmed that the red border used rubles and the blue border used dollars. Trade used the same currencies after reload. |
 
 ### Stock house types
 
