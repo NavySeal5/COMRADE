@@ -399,7 +399,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Coal availability | Pass in 0.4.1 | The user confirmed that the coal layer was empty with coal off. The saved coal-off map had zero coal texels, and both saved maps matched the live texture checksums. |
 | Resource dropdown | Fail in 0.4.1, pass in 0.4.2 | Version 0.4.2 gives the panel focus when it opens. The user confirmed that all deposit controls worked in game. |
 | Seeded gravel | Save and reload passed in 0.4.4 | The saved mask matched the live checksum. It contained exactly five planned patches and zero gravel outside them. The user confirmed that the patches stayed visible after reload. |
-| Quarry placement preview | Pending | Record the quarry preview quality on generated gravel and on nearby grass. |
+| Quarry preview, placement, and production | Pass in 0.4.4 | The user confirmed that the quarry preview responded to the gravel patch and that placed quarries produced resources before and after reload. |
 
 ### Reference coal test in 0.4.0
 
@@ -483,6 +483,8 @@ The tree generator at `0x24F1A0` calls `0x24E490`. The call at `0x24EB34` writes
 `./build.cmd` passed. The offline gravel and ore checksums match 0.4.3. The staged DLL in `build/tesmio-gravel-late/plugins` matches the build output. Its SHA-256 is `de68606c608cff62c4320d61aecdfebc179fc89c132347c651ed345646e211f7`.
 
 The 0.4.4 in-game test used seed 1, gravel area 3.10 km2, spacing 2 km, and richness 75%. The late write and the saved `mask.dds` in `23110 - quarry` gave the same gravel checksum `bbc65f12f9c0e42e`. Each of the five planned patches had 32,505 nonzero texels, and all five centers had byte 191. All gravel texels were inside the five planned patches. The two ore texture checksums matched the seed 1 defaults. The user confirmed that the stock patches were gone and that the generated patches survived reload. The log is `build/tesmio-gravel-late/step5-0.4.4-gravel-reload.log`. The save's mask SHA-256 is `c01017941d6f94f920a3d98d79de73aeda4505261ff817a92189479f82bec193`.
+
+The user checked the quarry preview on the patch and on grass, placed quarries, and confirmed production after reload. The updated log is `build/tesmio-gravel-late/step5-0.4.4-quarry-check.log`. It records successful initialization after `23110 - quarry` loaded and the next autosave. Both saves contain the stock `gravel_mine_big` asset identifier in `buildings_game.bin`.
 
 Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
 
