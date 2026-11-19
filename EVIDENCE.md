@@ -1019,4 +1019,14 @@ Generator version 10 adds **Peninsula**, **Atoll**, **Fjord**, **Isthmus**, **Ri
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed on a copy of the staged source. The DLL in `build/tesmio-min-island-area/plugins` matches the build. SHA-256 `5b04bea727261878b161ad233cf81a7d7d89aab00b461704920e9740e28520c8`. |
 | Minimum, maximum, and crowded layouts | Pass in local checks | `build/check_landscape_detail.cmd minimum` checked 16 seeds. Each 12-island test met the 3.5 to 5.0 km² range. Equal limits passed within one terrain cell. The crowded cases omitted 221 undersized islands. Auto matched generator version 10. |
 | Preview and sharing | Pass in local checks | The preview showed the minimum area control and applied it. Setup sharing preserved it, opened older codes, and rejected a minimum above the maximum. |
-| In-game area control | Pending | Select **Archipelago**. Compare **Auto** with a 3.5 km² minimum using the same seed and a 5.0 km² maximum. |
+| In-game area control | Pass in log | The 0.15.1 log in `build/tesmio-min-island-area` recorded changes to the minimum and maximum. Increasing the minimum reduced the island count when smaller islands could not fit. |
+
+### Island area limit in 0.15.2
+
+The maximum manual island area is 6 km². The minimum area control has the same upper limit. Pasted setup codes with valid older area values above 6 km² are adjusted to the new limit. **Auto** uses the existing growth rules.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | The build from staged source passed. The DLL in `build/tesmio-island-area-cap/plugins` matches the build. SHA-256 `ec20ca23c65869c1d461387b3dce0d8007d299f345fbfa0fbad83202a24945d8`. |
+| Area limit, preview, and setup import | Pass in local checks | The landscape check verified the 6 km² cap across 16 crowded layouts. Preview and sharing checks passed. Import adjusted older maximum and minimum values to 6 km² and kept an Auto maximum when it was set. |
+| In-game control range | Pending | In **Terrain → Archipelago**, move both area sliders to the right. Check that they stop at 6.0 km². |

@@ -422,6 +422,7 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* limit
 
     constexpr float previousMinBeachAngle = 0.5f;
     constexpr float previousMaxArea = 4.0f;
+    constexpr float previousMaxIslandArea = 64.0f;
     constexpr int previousMaxCount = 32;
     auto& beach = decoded.setup.beach;
     if (beach.fixedAngle < previousMinBeachAngle || beach.minAngle < previousMinBeachAngle ||
@@ -431,6 +432,17 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* limit
     beach.minAngle = std::max(beach.minAngle, BeachSettings::minAllowedAngle);
     beach.maxAngle = std::max(beach.maxAngle, BeachSettings::minAllowedAngle);
     bool adjusted = beach != originalBeach;
+
+    auto& islands = decoded.setup.islands;
+    if (islands.areaKm2 > previousMaxIslandArea || islands.minimumAreaKm2 > previousMaxIslandArea ||
+        (islands.areaKm2 > 0.0f && islands.minimumAreaKm2 > islands.areaKm2)) {
+        return SetupError::Settings;
+    }
+    if (islands.areaKm2 > IslandSettings::maxAreaKm2 || islands.minimumAreaKm2 > IslandSettings::maxAreaKm2) {
+        islands.areaKm2 = std::min(islands.areaKm2, IslandSettings::maxAreaKm2);
+        islands.minimumAreaKm2 = std::min(islands.minimumAreaKm2, IslandSettings::maxAreaKm2);
+        adjusted = true;
+    }
 
     for (auto& resource : decoded.deposits.resources) {
         if (resource.count < 0 || resource.count > previousMaxCount) return SetupError::Settings;

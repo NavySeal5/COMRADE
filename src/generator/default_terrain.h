@@ -47,7 +47,7 @@ struct BeachSettings {
 struct IslandSettings {
     static constexpr int maxCount = 32;
     static constexpr float minAreaKm2 = 0.1f;
-    static constexpr float maxAreaKm2 = 64.0f;
+    static constexpr float maxAreaKm2 = 6.0f;
     static constexpr float maxGapKm = 3.0f;
     // Zero uses the seed and water target to select the value.
     int count = 0;
