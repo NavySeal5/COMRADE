@@ -26,7 +26,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
 | Deposit richness (%) | Deposit intensity for each type on a 0–100% scale. Check the in-game mine preview at known sample points. |
-| Deposit patch area (km²) | Target surface area of each patch for the selected type. Show the number and area of the patches that fit. Use a versioned default target count for each type. |
+| Deposit patch area (km²) | Target surface area of each patch for the selected type. Set both area limits from 0.05 to 2.00 km². Show the number and area of the patches that fit. Use a versioned default target count for each type. |
 | Deposit spacing (km) | Minimum horizontal distance between planned patch centres of the same type. Keep same-type patches distinct. |
 | Customs house count and type | Enter counts by stock house type for each faction. The sum gives that faction's total. Identify each type by its name and verified road and rail connections. |
 | Customs house spacing (km) | Minimum distance between houses along the same continuous faction border. Spread sites along eligible segments. Check footprints and access across all segments. |

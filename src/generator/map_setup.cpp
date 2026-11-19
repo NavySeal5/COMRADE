@@ -347,7 +347,7 @@ std::string EncodeSetup(const MapSettings& settings)
     });
 }
 
-SetupError DecodeSetup(std::string_view text, MapSettings& settings)
+SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* areaReduced)
 {
     Members root;
     if (text.size() > maxSetupSize || !Read(text, root)) return SetupError::Malformed;
@@ -379,8 +379,21 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings)
     if (root.size() != (extended ? 10U : 9U) || !ReadTerrain(root, decoded.setup) ||
         !ReadDeposits(root, decoded.deposits, versionOfFormat) ||
         !ReadCustoms(root, decoded.customs)) return SetupError::Malformed;
+
+    constexpr float previousMaxArea = 4.0f;
+    bool reduced = false;
+    for (auto& resource : decoded.deposits.resources) {
+        if (resource.maxAreaKm2 <= DepositSettings::maxAllowedArea) continue;
+        if (resource.maxAreaKm2 > previousMaxArea || resource.minAreaKm2 > resource.maxAreaKm2) {
+            return SetupError::Settings;
+        }
+        resource.minAreaKm2 = std::min(resource.minAreaKm2, DepositSettings::maxAllowedArea);
+        resource.maxAreaKm2 = DepositSettings::maxAllowedArea;
+        reduced = true;
+    }
     if (!IsValid(decoded)) return SetupError::Settings;
     settings = decoded;
+    if (areaReduced) *areaReduced = reduced;
     return SetupError::None;
 }
 }

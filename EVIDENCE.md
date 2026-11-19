@@ -809,3 +809,13 @@ An amber triangle below the preview marks missed terrain targets. Its tooltip li
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `52e98fab907c54ea109a3d414d7c5258249fec403d3ef1328a5f8845bcdb5766`. |
 | Icon and tooltip | Pass in local check | `build/check_preview.cmd` checked the icon with missed targets, each tooltip row on hover, omission of a met target, and absence of the icon when all targets were met. |
 | In-game warning | Pending | Request 100% water and 12 hill regions. Hover over the warning triangle below the preview. |
+
+### Deposit area limits in 0.10.14
+
+Both deposit area controls accept 0.05 to 2.00 km². The minimum cannot exceed the maximum. When a pasted setup uses an area above 2.00 km² within the former range, the panel reduces that value to 2.00 km² and shows a message.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `57ceb38025ef941c51dd6f49148afd4ae5b121149459bc0d73df6ee0388f0aae`. |
+| Area limits, setup codes, and preview | Pass in local checks | The deposit check generated patches at both endpoints and rejected values outside the new limits. The setup sharing check preserved both endpoints and verified the reduction and message for older codes. The deposit controls and preview checks passed. |
+| In-game area controls | Pending | Open **Deposits** and enable **Advanced**. Check the lower and upper ends of both area sliders. |

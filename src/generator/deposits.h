@@ -20,8 +20,8 @@ inline constexpr std::size_t depositOutlineSize = 32;
 
 struct DepositSettings {
     static constexpr int maxCount = 32;
-    static constexpr float minAllowedArea = 0.25f;
-    static constexpr float maxAllowedArea = 4.0f;
+    static constexpr float minAllowedArea = 0.05f;
+    static constexpr float maxAllowedArea = 2.0f;
     bool enabled = true;
     int richness = 75;
     float minAreaKm2 = 0.25f;

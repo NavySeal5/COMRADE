@@ -328,7 +328,8 @@ void Share(SharingAction action)
             ApplySharedSettings(value);
             SetSharingMessage("Seed applied.");
         } else {
-            const auto status = map_generator::DecodeSetup(text, value);
+            bool areaReduced = false;
+            const auto status = map_generator::DecodeSetup(text, value, &areaReduced);
             if (status != SetupError::None) {
                 SetSharingMessage(SetupErrorText(status), true);
             } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
@@ -337,7 +338,7 @@ void Share(SharingAction action)
                 SetSharingMessage("Customs controls are unavailable on this build.", true);
             } else {
                 ApplySharedSettings(value);
-                SetSharingMessage("Setup applied.");
+                SetSharingMessage(areaReduced ? "Setup applied. Areas above 2.00 km2 were reduced." : "Setup applied.");
             }
         }
         break;
