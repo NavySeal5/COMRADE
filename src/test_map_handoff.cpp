@@ -109,6 +109,7 @@ std::unique_ptr<GeneratedMap> request;
 std::atomic<bool> armed = false;
 bool installed = false;
 thread_local std::unique_ptr<GeneratedMap> activeMap;
+thread_local GravelMask pendingGravel;
 thread_local bool applied = false;
 
 template <typename Function>
@@ -497,6 +498,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
     if (caller == host->exeBase + terrainPauseRva + sizeof(terrainPauseCall)) {
         customsProbeActive = false;
         activeMap.reset();
+        pendingGravel = {};
         if (armed) BeginTerrainPass();
     } else if (activeMap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
         if (referenceDepositAvailable && applied && !ReferenceSiteIsFlat(activeMap->heightmap)) {
@@ -510,18 +512,25 @@ void WINAPI ObserveLoadingPause(DWORD duration)
             const bool written = WriteDeposits(activeMap->resources);
             host->log("advanced-map-generator deposit write check %s.", written ? "passed" : "failed");
             if (!referenceDepositAvailable) {
-                const bool gravelWritten = WriteGravel(activeMap->gravel);
-                host->log("advanced-map-generator gravel write check %s.", gravelWritten ? "passed" : "failed");
+                pendingGravel = std::move(activeMap->gravel);
             }
         }
         activeMap.reset();
     } else if (customsProbeActive && caller == host->exeBase + citiesPauseRva + sizeof(citiesPauseCall)) {
         LogCustomsHouses("before city generation");
-    } else if (customsProbeActive && caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
-        customsProbeActive = false;
-        host->log("advanced-map-generator placement trace totals: %u calls, %u customs calls, %u unreadable types.",
-                  placementCalls, customsCalls, unreadablePlacementTypes);
-        LogCustomsHouses("after city generation");
+    } else if (caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
+        if (!pendingGravel.empty()) {
+            // The tree generator writes the stock rock layer after the resource pass.
+            const auto gravel = std::exchange(pendingGravel, GravelMask{});
+            const bool written = WriteGravel(gravel);
+            host->log("advanced-map-generator post-generation gravel write check %s.", written ? "passed" : "failed");
+        }
+        if (customsProbeActive) {
+            customsProbeActive = false;
+            host->log("advanced-map-generator placement trace totals: %u calls, %u customs calls, %u unreadable types.",
+                      placementCalls, customsCalls, unreadablePlacementTypes);
+            LogCustomsHouses("after city generation");
+        }
     }
     originalPause(duration);
 }
@@ -562,6 +571,7 @@ void Install(const TsmHost& services)
     generatedDepositsAvailable = installed &&
         std::memcmp(host->exeBase + resourceGenerationRva, resourceGenerationCall, sizeof(resourceGenerationCall)) == 0 &&
         std::memcmp(host->exeBase + treesPauseRva, treesPauseCall, sizeof(treesPauseCall)) == 0 &&
+        std::memcmp(host->exeBase + buildingsPauseRva, buildingsPauseCall, sizeof(buildingsPauseCall)) == 0 &&
         Bind(getMaskTexture, "?GetMaskTexture@C3D_TERRAIN@@QEAAPEAVC3DAPI_TEXTURE@@XZ", 0x295A0) &&
         Bind(getColor, "?TextureAccesGetTexel@C3DAPI_D3D11_TEXTURE@@UEAAKHH@Z", 0x19080) &&
         Bind(setColor, "?TextureAccesSetTexel@C3DAPI_D3D11_TEXTURE@@UEAAXHHK@Z", 0x19100);

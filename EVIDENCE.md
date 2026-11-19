@@ -398,7 +398,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Generated coal, iron, oil, uranium, and bauxite | Save and reload passed in 0.4.2 | Both saved resource maps matched the live texture checksums. The user confirmed that the deposits stayed visible after reload. Per-resource placement previews still need checks. |
 | Coal availability | Pass in 0.4.1 | The user confirmed that the coal layer was empty with coal off. The saved coal-off map had zero coal texels, and both saved maps matched the live texture checksums. |
 | Resource dropdown | Fail in 0.4.1, pass in 0.4.2 | Version 0.4.2 gives the panel focus when it opens. The user confirmed that all deposit controls worked in game. |
-| Seeded gravel | Pass offline in 0.4.3 | The mask repeated with the same seed. Turning gravel off cleared the mask. Quarry placement and saved mask checks are pending in game. |
+| Seeded gravel | Save failed in 0.4.3 | The first write matched the plan. Stock generation replaced the mask before the game saved. Version 0.4.4 applies the mask after tree and city generation. Its quarry and save checks are pending. |
 
 ### Reference coal test in 0.4.0
 
@@ -473,13 +473,19 @@ The installed `GetMaskTexture` export at `C3DDLL64.dll` RVA `0x295A0` reads the 
 
 `./build.cmd` and `.\build\check_deposits.cmd` passed. On the seed 1 reference, the gravel mask had five patches and 52,385 nonzero texels. The five centers reached byte 191. A repeat with seed 1 matched byte for byte, seed 2 changed the layout, and the gravel-off mask contained only zeros. The two resource-map checksums matched 0.4.1. The expected gravel checksum is `8efc3b9e1c510196`.
 
-The staged DLL in `build/tesmio-gravel/plugins` matches the build output. Its SHA-256 is `cca1a10a792b3b3931af59366bde454f959330dd6cede3ed1cee1faf61d51949`. In-game mask readback, the quarry preview, and save and reload are pending.
+The staged DLL in `build/tesmio-gravel/plugins` matches the build output. Its SHA-256 is `cca1a10a792b3b3931af59366bde454f959330dd6cede3ed1cee1faf61d51949`. The initial in-game write matched checksum `8efc3b9e1c510196`. The autosave mask had 40,640 nonzero gravel texels, of which 40,220 were outside the plan. All five intended patch centers had gravel value zero. The log and saved mask are `build/tesmio-gravel/step5-0.4.3-game-check.log` and `build/tesmio-gravel/step5-0.4.3-autosave-mask.dds`. The saved mask SHA-256 is `d9d8ab0786939f9a431f877e218b7c46848d64a5e9b5e5060f82948094fb0c55`.
+
+### Gravel write order in 0.4.4
+
+The tree generator at `0x24F1A0` calls `0x24E490`. The call at `0x24EB34` writes to the terrain mask through texture setter slot 23. This runs after the 0.4.3 write at `0x437CF3`. Version 0.4.4 holds the gravel mask until the verified loading pause at `0x437D61`, after the tree and city passes. The five ore textures still use the earlier resource checkpoint. The late write runs once for the new generated map.
+
+`./build.cmd` passed. The offline gravel and ore checksums match 0.4.3. The staged DLL in `build/tesmio-gravel-late/plugins` matches the build output. Its SHA-256 is `de68606c608cff62c4320d61aecdfebc179fc89c132347c651ed345646e211f7`. The late write, quarry preview, and saved mask checks need a new game run.
 
 Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
 
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
-$runtime = (Resolve-Path '.\build\tesmio-gravel').Path
+$runtime = (Resolve-Path '.\build\tesmio-gravel-late').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
