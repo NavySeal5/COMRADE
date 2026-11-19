@@ -1077,3 +1077,14 @@ Generator 15 continues land into the map margin only where the land reaches the 
 | Isthmus and river lakes | Pass in local checks | The reported Isthmus seed at 62% water measured 70 to 82 cells wide along the map. At 31% water coverage, added lakes touched the reported Rivers network at 442 terrain cells. The border openings stayed in place. |
 | Preview, sharing, and compatibility | Pass in local checks | Preview and sharing checks passed. Terrain checksums matched the previous source across 1,332 layouts for generator versions 1 to 14. |
 | In-game checks | Pending | Repeat the five screenshot setups with the current generator. |
+
+### Water coverage limits in 0.18.2
+
+Generator 16 sets a water coverage range for each landscape. The Rivers range applies to lakes. Older setup codes retain their saved generator version and values. Selecting **Use current generator** adjusts water coverage to the nearest allowed value. Fjord now starts at 42% and Isthmus starts at 55%.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | Built from an isolated source copy. SHA-256 `c3b7f468dc0cb38f4c8bf57c8e18550fa6d16fab215449fc468b9979e01afd93` matches the DLL in `build/tesmio-water-ranges/plugins`. |
+| Landscape limits | Pass in local checks | Reviewed terrain previews from the range sweep. For each preset, tested the minimum, default, and maximum with 32 seeds. All 960 layouts met their water or lake targets and matched generator 15 at the same settings. Checks also verified the protected forms of the two mainlands, Archipelago, Atoll, Peninsula, and Isthmus. |
+| Preview and setup sharing | Pass in local checks | Both checks passed. Generator 16 rejected out-of-range values, and a generator 15 code kept its saved 90% Classic water value. |
+| In-game slider limits | Pending | Select Archipelago, Fjord, Isthmus, and Rivers. Check the limits with the water slider and its tooltip. |

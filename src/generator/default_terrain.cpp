@@ -1706,7 +1706,8 @@ bool IsValid(const TerrainSetup& setup)
     const auto& beach = setup.beach;
     const auto& islands = setup.islands;
     const auto& shape = setup.shape;
-    return setup.waterPercent >= 0 && setup.waterPercent <= 100 &&
+    const auto waterRange = WaterLimits(setup);
+    return setup.waterPercent >= waterRange.minimum && setup.waterPercent <= waterRange.maximum &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
            setup.hillHeight >= 20 && setup.hillHeight <= TerrainSetup::maxHillHeight &&

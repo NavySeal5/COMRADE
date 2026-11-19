@@ -34,7 +34,9 @@ int wmain(int argc, wchar_t* argv[])
         }
     }
     if (!map_generator::IsValid(setup)) {
-        std::cerr << "Check the terrain settings. Water and coast 0-100, hills 0-12, height 20-"
+        const auto range = map_generator::WaterLimits(setup);
+        std::cerr << "Check the terrain settings. Water " << range.minimum << '-' << range.maximum
+                  << ", coast 0-100, hills 0-12, height 20-"
                   << map_generator::TerrainSetup::maxHillHeight << ", slope 2-45.\n";
         return 1;
     }

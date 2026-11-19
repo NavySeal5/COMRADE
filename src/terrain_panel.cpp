@@ -919,6 +919,8 @@ void DrawTerrainSettings()
     if (settings.generatorVersion < map_generator::latestGeneratorVersion && ImGui::Button("Use current generator")) {
         settings.generatorVersion = map_generator::latestGeneratorVersion;
         settings.islands.areaKm2 = settings.islands.minimumAreaKm2 = 0.0f;
+        const auto range = map_generator::WaterLimits(settings);
+        settings.waterPercent = std::clamp(settings.waterPercent, range.minimum, range.maximum);
     }
     ImGui::Spacing();
     using map_generator::Landscape;
@@ -938,14 +940,15 @@ void DrawTerrainSettings()
         ImGui::EndCombo();
     }
     const bool lakesOnly = map_generator::UsesLakeCoverage(settings);
-    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
+    const auto range = map_generator::WaterLimits(settings);
+    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, range.minimum, range.maximum, "%d", clamp);
     if (previewTexture && ImGui::IsItemHovered()) {
         if (lakesOnly) {
-            ImGui::SetTooltip("Sets inland lake coverage.\nLakes: %.1f%%\nTotal water: %.1f%%",
-                              preview->lakePercent, preview->waterPercent);
+            ImGui::SetTooltip("Lake coverage range: %d to %d%%\nLakes: %.1f%%\nTotal water: %.1f%%",
+                              range.minimum, range.maximum, preview->lakePercent, preview->waterPercent);
         } else {
-            ImGui::SetTooltip("Water inside the playable border: %.1f%%\nCoastal border: %.1f%%",
-                              preview->waterPercent, preview->coastPercent);
+            ImGui::SetTooltip("Water coverage range: %d to %d%%\nWater inside the playable border: %.1f%%\nCoastal border: %.1f%%",
+                              range.minimum, range.maximum, preview->waterPercent, preview->coastPercent);
         }
     }
     if (settings.landscape == Landscape::Classic || settings.generatorVersion < map_generator::landscapeBorderVersion) {

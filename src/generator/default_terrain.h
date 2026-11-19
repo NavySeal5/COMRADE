@@ -13,28 +13,35 @@ inline constexpr int landscapeBorderVersion = 12;
 inline constexpr int landscapeShapeControlsVersion = 13;
 inline constexpr int naturalShoreVersion = 14;
 inline constexpr int roundedCornersVersion = 15;
-inline constexpr int latestGeneratorVersion = roundedCornersVersion;
+inline constexpr int landscapeWaterRangeVersion = 16;
+inline constexpr int latestGeneratorVersion = landscapeWaterRangeVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
+
+struct WaterCoverageRange {
+    int minimum = 0;
+    int maximum = 100;
+};
 
 struct LandscapePreset {
     const char* id;
     const char* name;
     int waterPercent;
     int coastPercent;
+    WaterCoverageRange waterRange;
 };
 
 inline constexpr std::array landscapePresets{
-    LandscapePreset{"classic", "Classic", 18, 0},
-    LandscapePreset{"mainland", "Mainland", 25, 25},
-    LandscapePreset{"split-mainland", "Split mainland", 40, 25},
-    LandscapePreset{"archipelago", "Archipelago", 65, 75},
-    LandscapePreset{"peninsula", "Peninsula", 38, 55},
-    LandscapePreset{"atoll", "Atoll", 65, 100},
-    LandscapePreset{"fjord", "Fjord", 38, 45},
-    LandscapePreset{"isthmus", "Isthmus", 30, 25},
-    LandscapePreset{"river-delta", "River delta", 24, 30},
-    LandscapePreset{"rivers", "Rivers", 18, 20},
+    LandscapePreset{"classic", "Classic", 18, 0, {0, 65}},
+    LandscapePreset{"mainland", "Mainland", 25, 25, {20, 88}},
+    LandscapePreset{"split-mainland", "Split mainland", 40, 25, {19, 80}},
+    LandscapePreset{"archipelago", "Archipelago", 65, 75, {57, 90}},
+    LandscapePreset{"peninsula", "Peninsula", 38, 55, {30, 72}},
+    LandscapePreset{"atoll", "Atoll", 65, 100, {45, 85}},
+    LandscapePreset{"fjord", "Fjord", 42, 45, {40, 52}},
+    LandscapePreset{"isthmus", "Isthmus", 55, 25, {45, 88}},
+    LandscapePreset{"river-delta", "River delta", 24, 30, {16, 45}},
+    LandscapePreset{"rivers", "Rivers", 18, 20, {0, 38}},
 };
 
 struct BeachSettings {
@@ -95,6 +102,13 @@ struct TerrainSetup {
 inline bool UsesLakeCoverage(const TerrainSetup& setup)
 {
     return setup.landscape == Landscape::Rivers && setup.generatorVersion >= naturalShoreVersion;
+}
+
+inline WaterCoverageRange WaterLimits(const TerrainSetup& setup)
+{
+    const auto index = static_cast<std::size_t>(setup.landscape);
+    if (setup.generatorVersion < landscapeWaterRangeVersion || index >= landscapePresets.size()) return {};
+    return landscapePresets[index].waterRange;
 }
 
 struct TerrainLayout {
