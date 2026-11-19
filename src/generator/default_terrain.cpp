@@ -541,7 +541,9 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) reservedWater += cells[Index(x, y)].region < 0;
     }
-    const int landTarget = std::max(0, (playSide * playSide * (100 - setup.waterPercent) + 50) / 100 - reservedWater);
+    const int requestedLand = (playSide * playSide * (100 - setup.waterPercent) + 50) / 100;
+    const int landTarget = std::max(0, requestedLand -
+        (setup.generatorVersion >= landscapeTypesVersion ? reservedWater : 0));
     int minimumLand = std::min(regionLandLimit, static_cast<int>(minimumLandArea / (metresPerCell * metresPerCell)) + 1);
     if (customIslands) {
         const auto regions = static_cast<int>(std::ranges::count_if(cores, [](int core) { return core >= 0; }));

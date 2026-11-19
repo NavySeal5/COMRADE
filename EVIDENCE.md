@@ -1005,7 +1005,7 @@ Generator version 10 adds **Peninsula**, **Atoll**, **Fjord**, **Isthmus**, **Ri
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Windows x64 build | Pass | `build.cmd` passed with MSVC x64. The final build completed all 5 incremental actions with no compiler warnings. |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed with MSVC x64. The final build completed all 5 incremental actions with no compiler warnings. The DLL in `build/tesmio-landscape-presets/plugins` matches the build. SHA-256 `6e35cafe7bf6e0e3a1366ad7fc5c7745040f83a0ab120739c18fe02abf0324bf`. |
 | Seeded shape and water coverage checks | Pending | Check each new preset across several seeds. Confirm its intended shape and compare preview water and coastal border values with the selected targets. |
 | Setup sharing | Pending | Copy and paste one setup for each new preset. Confirm that the landscape name and generator version stay the same. |
 | In-game landscape generation | Pending | Use the launch instructions below. Select and generate each new preset, then inspect the map shape, channels, and lagoon. |
