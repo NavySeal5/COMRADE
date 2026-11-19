@@ -885,3 +885,15 @@ Setup format 5 stores the landscape. Formats 1 to 4 use **Classic** and keep the
 | Landscapes and coastal targets | Pass in local check | `build/check_landmasses.cmd` checked nine combinations with 64 seeds each. At the starting settings, the three new presets gave one, two, and five connected land regions of at least 5 km², respectively, for every tested seed. For seed 1, the exported heightmaps gave 25.02%, 40.05%, and 64.99% water inside the playable border. The split and archipelago shapes kept their channels with 0% requested water and coast. |
 | Compatibility and preview | Pass in local checks | Setup sharing preserved the landscape and loaded older setup formats as Classic. The preview, deposit controls, and legacy shape checks passed. |
 | In-game landscapes | Pending | Select **Split mainland** and **Archipelago** on **Terrain** without changing the seed. Compare the shapes. Change **Coastal border** and check the preview. Generate one map and compare it with the preview. |
+
+### Landscape detail and coastal connections in 0.11.1
+
+Generator version 6 creates 10 to 14 island regions, varies their sizes, and adds smaller features to their shorelines. **Split mainland** uses a wider strait that changes course and width. The coast now influences the land inside the playable border. The terrain outside the playable border follows the shape of the coast at that border.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| In-game landscapes in 0.11.0 | Pass for preview and map preparation | The loader log shows the three landscape presets, coast changes, and map preparation for **Split mainland** and **Mainland**. The user screenshot shows the narrow connection in the **Mainland** preview. |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-landscape-detail/plugins` matches the build. SHA-256 `588b19662d3543e11aa4fb661b552b0d14ba082433c7e507bd5b7423119378f9`. |
+| Landscape shapes and target percentages | Pass in local checks | On 64 seeds, **Archipelago** gave 10 to 14 connected landmasses at 65% water with either 75% or 100% coast, counting landmasses of at least 0.8 km². The smallest measured protected strait width was 1.64 km. The tested starting settings and the 25% water, 73% coast case met both targets within 0.5 percentage points on all 64 seeds. |
+| Reported seed and older setups | Pass in local checks | On seed `7601397895824282838`, the dry border spans with a continuous 547 m dry approach increased from 4.2% to 100% in the test with 25% water and 73% coast. The version 5 terrain checksum matched the 0.11.0 source over 72 layouts. The setup sharing and preview checks passed. |
+| In-game landscape detail | Pending | Use the screenshot seed and compare the three updated presets. Check **Mainland** with 25% water and 73% coastal border. |
