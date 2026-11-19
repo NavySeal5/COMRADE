@@ -386,24 +386,53 @@ std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& 
     return wet;
 }
 
+void ShapeIsthmusCoast(std::array<float, playSide>& width, std::uint64_t seed)
+{
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    const int features = 2 + static_cast<int>(Next(seed) % 3);
+    const float spacing = static_cast<float>(edgeSpan) / features;
+    float direction = (Next(seed) & 1U) != 0 ? 1.0f : -1.0f;
+    for (int i = 0; i < features; ++i) {
+        const float centre = (i + std::lerp(0.26f, 0.74f, draw())) * spacing;
+        const float radius = std::lerp(9.0f, 30.0f, draw());
+        const float strength = direction * std::lerp(0.14f, 0.29f, draw());
+        for (int u = 0; u < playSide; ++u) {
+            const float taper = Smooth(std::min(u, edgeSpan - u) / 12.0f);
+            width[u] += strength * taper * Smooth(1.0f - std::abs(u - centre) / radius);
+        }
+        direction = -direction;
+    }
+    for (int u = 0; u < playSide; ++u) {
+        const float detail = Noise(seed ^ 0x470eULL, u, 0, 9) - 0.5f;
+        const float taper = Smooth(std::min(u, edgeSpan - u) / 12.0f);
+        width[u] = std::clamp(width[u] + 0.10f * detail * taper, 0.78f, 1.22f);
+    }
+}
+
 std::vector<bool> PlaceEvenIsthmus(const TerrainSetup& setup)
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
     const float phase = 6.283185f * Noise(seed ^ 0x02adULL, 0, 0, 1);
     const float amplitude = std::min(23.0f, 0.53f * setup.waterPercent);
-    std::array<float, playSide> centres{}, widthScale{};
+    std::array<float, playSide> centres{}, lowShore{}, highShore{};
     for (int u = 0; u < playSide; ++u) {
         const float t = static_cast<float>(u) / edgeSpan;
         centres[u] = edgeMiddle + amplitude * (0.70f * std::sin(5.0f * t + phase) +
             0.20f * std::sin(8.4f * t - phase));
-        widthScale[u] = 0.90f + 0.20f * Noise(seed ^ 0x7c2bULL, u, 0, 47);
+        lowShore[u] = highShore[u] = 0.90f + 0.20f * Noise(seed ^ 0x7c2bULL, u, 0, 47);
+    }
+    if (setup.generatorVersion >= isthmusCoastVersion) {
+        ShapeIsthmusCoast(lowShore, Mix(seed ^ 0x6c01ULL));
+        ShapeIsthmusCoast(highShore, Mix(seed ^ 0x8a73ULL));
     }
     struct LandRank { float distance; int index; };
     std::vector<LandRank> candidates;
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) {
             const auto [u, v] = LandscapeCoordinates({x, y}, seed, true);
-            candidates.push_back({std::abs(v - centres[u]) / widthScale[u], Index(x, y)});
+            const float distance = v - centres[u];
+            const float width = distance < 0.0f ? lowShore[u] : highShore[u];
+            candidates.push_back({std::abs(distance) / width, Index(x, y)});
         }
     }
     std::ranges::sort(candidates, [](const auto& a, const auto& b) {

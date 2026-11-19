@@ -1128,3 +1128,14 @@ The Fjord water coverage control accepts 20% to 52%. The preview reports a diffe
 | Windows x64 build and test DLL | Pass | SHA-256 `f8273f2c1d3deb8fb6bda74170c9374f49b89d4c55c883a385d4ccc63229d5e3` matches the build in `build/tesmio-fjord-water-min/plugins`. |
 | Fjord limits and preview | Pass in local checks | Validation accepted 20% and 52% and rejected 19% and 53%. Seed `5066777181439732252` generated 33.61% water at the 20% target. All 96 Fjord shoreline cases and the preview check passed. |
 | In-game slider | Pending | Select **Fjord** and drag the water coverage slider to its lower limit. |
+
+### Isthmus coastline in 0.18.7
+
+Generator 18 adds coves and headlands to both shores. The seed controls the size and position of these features on each shore.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `c914b0f667f215446795b398e8b16ac265245355223ee2c892c0196b2c786e95` matches the DLL in `build/tesmio-isthmus-coast/plugins`. |
+| Shore shape and water coverage | Pass in local checks | All 132 layouts had one continuous landmass between opposite borders. At 45%, 55%, 62%, and 88% water, coverage was within 0.02 percentage points of the target. The cross sections were 76% to 123% of the mean width. The sample included seed `18303177144670168010`. |
+| Preview checks | Pass in local checks | Preview projection, deposit richness, queue, and panel close checks passed. |
+| In-game Isthmus | Pending | Select **Isthmus** and compare both shores at 62% water on seed `18303177144670168010`. |

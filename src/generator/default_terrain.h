@@ -15,7 +15,8 @@ inline constexpr int naturalShoreVersion = 14;
 inline constexpr int roundedCornersVersion = 15;
 inline constexpr int landscapeWaterRangeVersion = 16;
 inline constexpr int fjordFlankVersion = 17;
-inline constexpr int latestGeneratorVersion = fjordFlankVersion;
+inline constexpr int isthmusCoastVersion = 18;
+inline constexpr int latestGeneratorVersion = isthmusCoastVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
 
