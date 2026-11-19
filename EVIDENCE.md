@@ -502,7 +502,8 @@ The plugin checks the tool lookup, tool preparation, and four stock border call 
 | Game launch and committed layout | Pass in 0.5.0 | The user confirmed the preview and placement. The loader log shows all six requested land houses, both stock air houses, and zero extra land houses. |
 | Land customs operation and reload | Pass in 0.5.0 | The user confirmed that the houses worked and survived save and reload. The loader log records completion of the load of `2401 - COMRADE CUSTOMS`. |
 | Foreign electric connections | Fail in 0.5.0 | The user reported that the map had no foreign electric connections. The saved `buildings.bin` contains no `eletric_transformator_customin` entry. |
-| Shortage and zero-count launch | Pending | Check the warning and approval for a wet border and a faction with all counts at zero. |
+| Wet border shortage | Pass in 0.5.1 | The user confirmed that a water-only border had no land houses. On a seed 1 map with 46% water and 54% coast coverage, the West requested 5 road, 1 road and rail, and 1 large road and rail. The log shows zero planned and placed for all three types. |
+| Zero-count launch | Pass in 0.5.1 | On the same terrain, the Soviet road count of zero gave zero road houses while 4 road and rail houses and 6 large road and rail houses had power connections. With all three Soviet counts at zero, the log shows zero land houses and zero power connections on the map. |
 
 The 0.5.0 log is `build/tesmio-customs-controls/step6-0.5.0-customs-reload.log`.
 
@@ -520,6 +521,8 @@ The generator now plans one power site for each land customs house. It uses the 
 | Power connection operation and reload | Pass in 0.5.1 | The user confirmed that each connection worked and stayed beside its house after reload. The loader log records game initialization after generation and again after reload. |
 
 The log is `build/tesmio-customs-power/step6-0.5.1-customs-power-reload.log`. The reload result uses the user's in-game check and the loader log. The test save file was not identified for a separate binary check.
+
+The wet border and zero-count log is `build/tesmio-customs-power/step6-0.5.1-wet-border-zero-count.log`. Both maps completed startup. The checks found zero extra land houses and zero extra power connections.
 
 Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
 
