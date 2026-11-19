@@ -977,4 +977,13 @@ Wait for a settings control to complete an edit before starting a new preview. A
 | --- | --- | --- |
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-deposit-preview/plugins` matches the build. SHA-256 `db4a31cddb35b97c90ed8b0ce95b12362769655b1b43eb61f915dec0ba4f41dc`. |
 | Preview refresh and seed | Pass in local checks | `build/check_preview.cmd` checked the preview after count, density, and border sliders were released. It also checked checkbox changes, **Randomize**, and **Reroll**. A committed change refreshed the preview with another control active. The reroll changed only the selected resource seed. Setup sharing and deposit control checks also passed. |
-| In-game deposit preview | Pending | Show Coal in the preview legend. Change its count in **Deposits** and release the slider. Select **Reroll** twice and check the Coal patches and seed after each click. |
+| In-game deposit preview | Pass in log | The `build/tesmio-deposit-preview/tesmioloader.log` file for build 0.13.3 recorded Uranium preview updates for count, richness, density, and repeated rerolls. The resource seed changed on each reroll. |
+
+### Deposit reroll tooltip in 0.13.4
+
+The **Reroll** buttons have no tooltip. To see a resource seed, open **Deposits** and select **Advanced**.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and preview | Pass | `build.cmd` and `build/check_preview.cmd` passed. The DLL in `build/tesmio-reroll-tooltip/plugins` matches the build. SHA-256 `19ed7bd79d21faccc405c0aa70280e7f9d3a64a067b193323ea3babfb74d9f35`. |
+| In-game tooltip | Pending | Hold the cursor over a **Reroll** button in **Deposits**. Check that no tooltip appears. |

@@ -969,10 +969,6 @@ void DrawDepositSettings(bool validSeed)
             }
         }
         ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-            ImGui::SetTooltip("%s deposit seed %llu", map_generator::depositNames[type],
-                              static_cast<unsigned long long>(resource.seed));
-        }
         ImGui::PopID();
     }
     ImGui::EndTable();
