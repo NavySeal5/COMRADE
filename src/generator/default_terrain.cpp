@@ -326,6 +326,93 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                 const float rank = shape * islandScale[nearest] +
                     (roundedIslands ? 0.50f * detail + 9.0f * corner : detail);
                 cell = {nearest, rank, roundedIslands ? shape : distance};
+            } else if (setup.generatorVersion >= landscapeTypesVersion) {
+                cell = {0, 0.0f, 0.0f};
+                constexpr float middle = (playSide - 1) * 0.5f;
+                const float du = static_cast<float>(u) - middle;
+                const float dv = static_cast<float>(v) - middle;
+                const auto segmentDistance = [](float px, float py, float ax, float ay, float bx, float by) {
+                    const float dx = bx - ax, dy = by - ay;
+                    const float length = dx * dx + dy * dy;
+                    const float t = length > 0.0f ? std::clamp(((px - ax) * dx + (py - ay) * dy) / length, 0.0f, 1.0f) : 0.0f;
+                    return std::hypot(px - ax - t * dx, py - ay - t * dy);
+                };
+                const auto reserveChannel = [&cell](float distance, float width) {
+                    if (distance <= width) cell = {-1, 0.0f, 0.0f};
+                };
+                float rank = 0.0f;
+                switch (setup.landscape) {
+                case Landscape::Peninsula: {
+                    const float mainlandRank = std::hypot(du / 77.0f, dv / 67.0f);
+                    const float armT = std::clamp((static_cast<float>(u) - 92.0f) / 100.0f, 0.0f, 1.0f);
+                    const float armCentre = 91.0f + 7.0f * std::sin(armT * 2.8f);
+                    const float armWidth = std::lerp(38.0f, 13.0f, armT);
+                    const float arm = std::hypot((static_cast<float>(v) - armCentre) / armWidth,
+                                                 (static_cast<float>(u) - 139.0f) / 79.0f);
+                    rank = std::min(mainlandRank, arm) * 49.0f;
+                    break;
+                }
+                case Landscape::Atoll: {
+                    const float radius = std::hypot(du, dv);
+                    const float outline = 57.0f + 5.0f * std::sin(std::atan2(dv, du) * 3.0f + phase) +
+                                          3.0f * std::sin(std::atan2(dv, du) * 5.0f - phase);
+                    rank = std::abs(radius - outline) * 1.75f + 2.0f * detail;
+                    if (radius < 28.0f + 2.0f * std::sin(std::atan2(dv, du) * 2.0f)) {
+                        cell = {-1, 0.0f, 0.0f}; // Keep the lagoon open.
+                    }
+                    break;
+                }
+                case Landscape::Fjord: {
+                    rank = std::hypot(du / 89.0f, dv / 83.0f) * 52.0f + detail;
+                    // Cut deep, narrow inlets from both sides of the mainland.
+                    for (int inlet = 0; inlet < 4; ++inlet) {
+                        const float start = 24.0f + inlet * 51.0f + 5.0f * (Noise(seed, inlet, 7, 1) - 0.5f);
+                        const float depth = 63.0f + 15.0f * Noise(seed ^ 0x41d9ULL, inlet, 13, 1);
+                        if (u < depth) reserveChannel(std::abs(static_cast<float>(v) -
+                            (start + 7.0f * std::sin(static_cast<float>(u) / 24.0f + inlet))), 2.6f);
+                        const float fromRight = static_cast<float>(playSide - 1 - u);
+                        if (fromRight < depth) reserveChannel(std::abs(static_cast<float>(v) -
+                            (start + 7.0f * std::sin(fromRight / 24.0f + inlet + 0.8f))), 2.6f);
+                    }
+                    break;
+                }
+                case Landscape::Isthmus: {
+                    const float west = std::hypot((static_cast<float>(u) - 48.0f) / 49.0f,
+                                                  (static_cast<float>(v) - middle) / 62.0f);
+                    const float east = std::hypot((static_cast<float>(u) - 156.0f) / 49.0f,
+                                                  (static_cast<float>(v) - middle) / 62.0f);
+                    const float bridge = segmentDistance(static_cast<float>(u), static_cast<float>(v), 78.0f, middle,
+                                                         126.0f, middle) / 14.0f;
+                    rank = std::min({west, east, bridge}) * 47.0f + detail;
+                    break;
+                }
+                case Landscape::RiverDelta: {
+                    rank = std::hypot(du / 91.0f, dv / 84.0f) * 52.0f + detail;
+                    const float mainCentre = 96.0f + 9.0f * std::sin(static_cast<float>(v) / 24.0f + phase);
+                    reserveChannel(std::abs(static_cast<float>(u) - mainCentre), 2.1f);
+                    if (v > 120.0f) {
+                        const float spread = (static_cast<float>(v) - 120.0f) / 84.0f;
+                        for (const float branch : {-1.0f, 0.0f, 1.0f}) {
+                            const float centre = mainCentre + branch * spread * 44.0f;
+                            reserveChannel(std::abs(static_cast<float>(u) - centre), 1.8f);
+                        }
+                    }
+                    break;
+                }
+                case Landscape::Rivers: {
+                    rank = std::hypot(du / 92.0f, dv / 82.0f) * 52.0f + detail;
+                    for (int river = 0; river < 3; ++river) {
+                        const float centre = 39.0f + river * 63.0f +
+                            11.0f * std::sin(static_cast<float>(u) / (26.0f + 3.0f * river) + phase + river);
+                        reserveChannel(std::abs(static_cast<float>(v) - centre), river == 1 ? 2.0f : 1.5f);
+                    }
+                    break;
+                }
+                default:
+                    rank = std::hypot(du, dv) + detail;
+                    break;
+                }
+                if (cell.region >= 0) cell = {0, rank, std::hypot(du, dv)};
             } else {
                 cell = {0, std::sqrt(static_cast<float>(distanceSquared(mainland))) + 2.1f * detail, 0.0f};
             }
@@ -450,7 +537,11 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
         addLand(next);
     };
     const float minimumLandArea = detailed && setup.landscape == Landscape::Archipelago ? 1'000'000.0f : 5'000'000.0f;
-    const int landTarget = (playSide * playSide * (100 - setup.waterPercent) + 50) / 100;
+    int reservedWater = 0;
+    for (int y = first; y <= last; ++y) {
+        for (int x = first; x <= last; ++x) reservedWater += cells[Index(x, y)].region < 0;
+    }
+    const int landTarget = std::max(0, (playSide * playSide * (100 - setup.waterPercent) + 50) / 100 - reservedWater);
     int minimumLand = std::min(regionLandLimit, static_cast<int>(minimumLandArea / (metresPerCell * metresPerCell)) + 1);
     if (customIslands) {
         const auto regions = static_cast<int>(std::ranges::count_if(cores, [](int core) { return core >= 0; }));
@@ -777,6 +868,8 @@ bool IsValid(const TerrainSetup& setup)
            setup.hillSlope >= 2 && setup.hillSlope <= 45 &&
            setup.generatorVersion >= 1 && setup.generatorVersion <= latestGeneratorVersion &&
            static_cast<std::size_t>(setup.landscape) < landscapePresets.size() &&
+           (static_cast<std::size_t>(setup.landscape) < static_cast<std::size_t>(Landscape::Peninsula) ||
+            setup.generatorVersion >= landscapeTypesVersion) &&
            (setup.generatorVersion >= 5 || setup.landscape == Landscape::Classic) &&
            beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&

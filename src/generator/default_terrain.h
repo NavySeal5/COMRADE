@@ -7,9 +7,10 @@
 
 namespace map_generator {
 inline constexpr int islandControlsVersion = 9;
-inline constexpr int latestGeneratorVersion = islandControlsVersion;
+inline constexpr int landscapeTypesVersion = 10;
+inline constexpr int latestGeneratorVersion = landscapeTypesVersion;
 
-enum class Landscape { Classic, Mainland, SplitMainland, Archipelago };
+enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
 
 struct LandscapePreset {
     const char* id;
@@ -23,6 +24,12 @@ inline constexpr std::array landscapePresets{
     LandscapePreset{"mainland", "Mainland", 25, 25},
     LandscapePreset{"split-mainland", "Split mainland", 40, 25},
     LandscapePreset{"archipelago", "Archipelago", 65, 75},
+    LandscapePreset{"peninsula", "Peninsula", 38, 55},
+    LandscapePreset{"atoll", "Atoll", 65, 100},
+    LandscapePreset{"fjord", "Fjord", 38, 45},
+    LandscapePreset{"isthmus", "Isthmus", 30, 25},
+    LandscapePreset{"river-delta", "River delta", 24, 30},
+    LandscapePreset{"rivers", "Rivers", 18, 20},
 };
 
 struct BeachSettings {

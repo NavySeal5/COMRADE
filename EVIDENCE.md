@@ -998,3 +998,14 @@ The **Reroll** buttons have no tooltip. To see a resource seed, open **Deposits*
 | Island count, area, and gap | Pass in local checks | The landscape check tested 1, 4, 12, 24, and 32 islands at a 4 km² cap and 0.50 km gap across 16 offshore seeds. All 80 layouts met the count and cap and kept the gap. The 1.80 km gap check measured at least 2.10 km between dry samples. All 16 seeds at the preset coast met the test target of 12 islands. Smaller area limits increased water coverage in the test. |
 | Preview, sharing, and compatibility | Pass in local checks | The preview showed the controls for Archipelago and applied a 12-island setup. Setup sharing preserved the three values and read the previous format. Terrain checksums for 360 earlier layouts matched the previous build. The 16 Auto layouts in the offshore check matched generator 8. |
 | In-game island controls | Pending | In **Terrain**, select **Archipelago**. Compare 8 and 16 islands with a 4 km² area limit and 0.50 km gap. Then change the gap and area limit and check the preview and its warning icon. |
+
+### New landscape presets in 0.15.0
+
+Generator version 10 adds **Peninsula**, **Atoll**, **Fjord**, **Isthmus**, **River delta**, and **Rivers**. The seed controls the outline. Fjords and rivers reserve connected water channels. Atoll reserves its inner lagoon. The water target accounts for reserved water. Older generator versions keep their existing landscape behavior. Selecting a new landscape sets generator version 10 and applies that preset's starting water and coastal border values.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | `build.cmd` passed with MSVC x64. The final build completed all 5 incremental actions with no compiler warnings. |
+| Seeded shape and water coverage checks | Pending | Check each new preset across several seeds. Confirm its intended shape and compare preview water and coastal border values with the selected targets. |
+| Setup sharing | Pending | Copy and paste one setup for each new preset. Confirm that the landscape name and generator version stay the same. |
+| In-game landscape generation | Pending | Use the launch instructions below. Select and generate each new preset, then inspect the map shape, channels, and lagoon. |
