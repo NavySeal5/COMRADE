@@ -85,6 +85,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 
 ## Step 6. Add per-faction customs controls
 
+- On first open, enable custom counts if the game build supports them. Select zero to two houses per type and request at least one house per faction.
 - Generate candidate sites from the stock faction borders. Check terrain height, slope, footprint, orientation, and connector clearance for the requested type.
 - Select sites in a stable order. Report the requested and planned counts by type and faction. Show a shortage before launch. Let the player use the available sites with the current setup or edit the settings.
 - Check the committed placements against the plan before the game presents the map as complete. Report a failed or missing placement with its faction and type.

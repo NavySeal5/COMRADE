@@ -758,3 +758,13 @@ The first panel open in a game session selects a random map seed and six random 
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-ui-cleanup/plugins` matches the build. SHA-256 `38a1d856d88cb7fa5f03de0946da7b5ace0f918d299bd67b9e1774c9adbdb55b`. |
 | Seed controls and preview | Pass in local checks | The sharing check verified first open, reopen, **New seed**, changed and repeated pasted seeds, a typed edit, and restoration from a setup code. It checked all six deposit seeds and the other deposit settings. The preview layout and queue checks passed. |
 | In-game seeds | Pending | Open the panel, then check **Deposits** → **Advanced**. Select **New seed** and check that the map seed and all six deposit seeds change. |
+
+### Customs defaults and tooltip in 0.10.9
+
+On first open, the panel enables **Set customs house counts** if the game build supports it. The initial map seed selects zero to two houses per type with at least one house per faction. The counts remain editable. The preview tooltip shows the faction, house type, and position.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-ui-cleanup/plugins` matches the build. SHA-256 `b57ed8b01800d9a38d552efba8225338aee47c3a1e29ad62b53ba429409c6de2`. |
+| Customs defaults, tooltip, and planning | Pass in local checks | The sharing check verified the first panel open, count limits and variation over 256 seeds, and retention on reopen. The preview check captured the tooltip text. The customs planner check passed. |
+| In-game customs defaults and tooltip | Pending | Open the panel and check **Set customs house counts**. Select **Preview** and hover over a customs marker. |

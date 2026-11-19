@@ -240,6 +240,18 @@ DepositSetup WithRandomDepositSeeds(DepositSetup deposits)
     return deposits;
 }
 
+map_generator::CustomsCounts RandomCustomsCounts(std::uint64_t seed)
+{
+    std::mt19937_64 random(seed);
+    std::uniform_int_distribution<int> count(0, 2);
+    map_generator::CustomsCounts counts{};
+    for (auto& faction : counts) {
+        for (auto& typeCount : faction) typeCount = count(random);
+        if (std::ranges::none_of(faction, [](int value) { return value > 0; })) faction.front() = 1;
+    }
+    return counts;
+}
+
 void WriteSeedText()
 {
     const auto end = std::to_chars(seedText, seedText + sizeof(seedText) - 1, settings.seed).ptr;
@@ -516,7 +528,7 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
     }
     draw.PopClipRect();
     if (hoveredSite) {
-        ImGui::SetTooltip("%s\n%s\nX %.0f m   Z %.0f m\nPlanned site. The game checks placement.",
+        ImGui::SetTooltip("%s\n%s\nX %.0f m   Z %.0f m",
                          map_generator::customsFactions[hoveredSite->faction],
                          map_generator::customsTypes[hoveredSite->type], hoveredSite->x, hoveredSite->z);
     } else if (std::ranges::any_of(hoveredPatches, [](const auto* patch) { return patch != nullptr; })) {
@@ -941,6 +953,8 @@ void Open()
         const auto seed = RandomSeed(settings.seed);
         depositSettings = WithRandomDepositSeeds(depositSettings);
         settings.seed = seed;
+        customsSettings.enabled = test_map_handoff::CustomsAvailable();
+        if (customsSettings.enabled) customsSettings.counts = RandomCustomsCounts(seed);
         WriteSeedText();
         initialized = true;
     } catch (const std::exception&) {
