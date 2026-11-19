@@ -253,6 +253,39 @@ DepositSetup WithRandomDepositSeeds(DepositSetup deposits)
     return deposits;
 }
 
+DepositSetup RandomizedDeposits(DepositSetup deposits, std::uint64_t seed)
+{
+    using map_generator::DepositSettings;
+    std::mt19937_64 random(seed);
+    std::uniform_real_distribution<float> unit(0.0f, 1.0f);
+    std::uniform_int_distribution<int> richness(0, 100);
+    const auto biased = [&] {
+        const float draw = unit(random);
+        const float squared = draw * draw;
+        return squared * squared;
+    };
+    const auto rounded = [](float value) { return std::round(value * 100.0f) / 100.0f; };
+    const auto area = [&] {
+        return rounded(std::lerp(DepositSettings::minAllowedArea, DepositSettings::maxAllowedArea, biased()));
+    };
+
+    for (auto& resource : deposits.resources) {
+        resource.enabled = unit(random) < 0.85f;
+        resource.count = static_cast<int>(std::lround(DepositSettings::maxCount * biased()));
+        resource.richness = richness(random);
+        const float firstArea = area();
+        const float secondArea = area();
+        resource.minAreaKm2 = std::min(firstArea, secondArea);
+        resource.maxAreaKm2 = std::max(firstArea, secondArea);
+        resource.spacingKm = rounded(DepositSettings::maxSpacingKm * biased());
+        const auto resourceSeed = random();
+        resource.seed = resourceSeed == resource.seed ? resourceSeed + 1 : resourceSeed;
+    }
+    deposits.hardSteel = unit(random) < 0.25f;
+    deposits.steelSpacingKm = rounded(DepositSetup::maxSteelSpacingKm * biased());
+    return deposits;
+}
+
 map_generator::CustomsCounts RandomCustomsCounts(std::uint64_t seed)
 {
     std::mt19937_64 random(seed);
@@ -806,7 +839,7 @@ void DrawAdvancedDeposits()
         }
         ImGui::TableSetColumnIndex(3);
         ImGui::SetNextItemWidth(-1.0f);
-        ImGui::SliderFloat("##Patch spacing", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
+        ImGui::SliderFloat("##Patch spacing", &resource.spacingKm, 0.0f, DepositSettings::maxSpacingKm, "%.2f", clamp);
         ImGui::TableSetColumnIndex(4);
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::SliderFloat("##Border distance", &resource.borderDistanceKm, 0.0f, DepositSettings::maxBorderDistanceKm,
@@ -824,6 +857,13 @@ void DrawAdvancedDeposits()
 
 void DrawDepositSettings(bool validSeed)
 {
+    if (ImGui::Button("Randomize")) {
+        try {
+            depositSettings = RandomizedDeposits(depositSettings, RandomSeed(0));
+        } catch (const std::exception&) {
+            error = "Cannot randomize deposits. Try again.";
+        }
+    }
     if (!ImGui::BeginTable("Deposit settings", 4, tableStyle)) return;
     ImGui::TableSetupColumn("Generate", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 0.70f);

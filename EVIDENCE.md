@@ -921,3 +921,13 @@ Setup format 6 stores the mode and angles. Older setup codes use the previous fi
 | Slope and water coverage | Pass in local checks | `build/check_beach.cmd` checked 12 layouts across all four landscapes. The 5 degree fixed slope matched the measured shoreline angles. The varied slope repeated with the same seed, stayed within the selected range, and gave measured slopes below 5 and above 25 degrees in every tested layout. Exported water coverage changed by less than 0.05 percentage points from the preview grid measurement. |
 | Compatibility and preview | Pass in local checks | The default terrain checksum matched the prior source across 216 layouts. The setup sharing, deposit controls, and preview checks passed. |
 | In-game slope control | Pending | Compare **Fixed** at 5 degrees with **Varied** at 1 to 37 degrees on the same seed. Generate a map and inspect shallow and steep sections of the shore. |
+
+### Deposit randomization in 0.12.1
+
+**Randomize** changes the deposit counts, area ranges, spacing, richness, seeds, and availability. It also changes the Hard Steel switch and gap. Each resource has an 85% chance to be enabled, and Hard Steel has a 25% chance to be enabled. The button favors low counts, areas, and distances, and gives each richness value from 0% to 100% the same probability. It keeps the border distances.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-deposit-randomize/plugins` matches the build. SHA-256 `2efdecf0ef1b2c48e1611951b9174c7d04ab94b669848a2bed7fab1224d19967`. |
+| Random values and preview | Pass in local checks | The preview check sampled 24,576 resource rolls and kept all border distances. Counts were 10 or lower in 75.4% of rolls, spacing was 2 km or lower in 76.4%, and mean richness was 50.4%. The button produced one preview refresh. Setup sharing and deposit controls passed. |
+| In-game randomization | Pending | Set a resource's **Border** to a nonzero value in **Deposits** → **Advanced**. Select **Randomize** and check that the border value stays in place. |

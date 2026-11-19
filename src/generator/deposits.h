@@ -21,6 +21,7 @@ struct DepositSettings {
     static constexpr int maxCount = 32;
     static constexpr float minAllowedArea = 0.05f;
     static constexpr float maxAllowedArea = 2.0f;
+    static constexpr float maxSpacingKm = 6.0f;
     static constexpr float maxBorderDistanceKm = TerrainLayout::playableBorderMetres / 1000.0f;
     bool enabled = true;
     int richness = 75;

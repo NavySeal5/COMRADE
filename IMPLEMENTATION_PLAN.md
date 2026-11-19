@@ -83,6 +83,7 @@ Use the stock playable area and its border for map settings. Measure water cover
 
 - Place a deposit at a known location. Verify its resource channel, position, and richness in the minimap and mine preview.
 - Generate the five texture-based deposits with the defined settings. Keep patches and their margins on dry land. Permit deposits on slopes. Add gravel through the terrain material layer and verify quarry placement.
+- Add a **Randomize** button for deposit settings. Give lower counts, areas, spacing, and Hard Steel gaps a higher probability. Give each richness value the same probability. Keep each deposit border distance.
 
 **Check.** Verify one repeatable reference layout after save and reload. Disable one type and confirm its absence. Change richness, area, and spacing in separate tests. Check gravel with the quarry tool.
 
