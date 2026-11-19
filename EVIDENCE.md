@@ -1009,3 +1009,14 @@ Generator version 10 adds **Peninsula**, **Atoll**, **Fjord**, **Isthmus**, **Ri
 | Seeded shape and water coverage checks | Pending | Check each new preset across several seeds. Confirm its intended shape and compare preview water and coastal border values with the selected targets. |
 | Setup sharing | Pending | Copy and paste one setup for each new preset. Confirm that the landscape name and generator version stay the same. |
 | In-game landscape generation | Pending | Use the launch instructions below. Select and generate each new preset, then inspect the map shape, channels, and lagoon. |
+
+### Minimum island area in 0.15.1
+
+**Min island area** accepts 0.1 to 64 km² and starts at **Auto**. The generator grows islands to the selected minimum where space permits. It removes smaller land areas and reports omitted islands in the warning tooltip. A larger minimum can reduce water coverage. When the minimum and maximum share a grid interval, the result can be up to one terrain cell below the minimum. Setup format 9 stores the minimum. Previous setup formats use Auto.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed on a copy of the staged source. The DLL in `build/tesmio-min-island-area/plugins` matches the build. SHA-256 `5b04bea727261878b161ad233cf81a7d7d89aab00b461704920e9740e28520c8`. |
+| Minimum, maximum, and crowded layouts | Pass in local checks | `build/check_landscape_detail.cmd minimum` checked 16 seeds. Each 12-island test met the 3.5 to 5.0 km² range. Equal limits passed within one terrain cell. The crowded cases omitted 221 undersized islands. Auto matched generator version 10. |
+| Preview and sharing | Pass in local checks | The preview showed the minimum area control and applied it. Setup sharing preserved it, opened older codes, and rejected a minimum above the maximum. |
+| In-game area control | Pending | Select **Archipelago**. Compare **Auto** with a 3.5 km² minimum using the same seed and a 5.0 km² maximum. |

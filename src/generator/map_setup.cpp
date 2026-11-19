@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 8;
+constexpr int formatVersion = 9;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -223,9 +223,10 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
     }
     Members islands;
     return version < 8 ||
-        (Field(fields, "islands", islands) && islands.size() == 3 &&
+        (Field(fields, "islands", islands) && islands.size() == (version >= 9 ? 4U : 3U) &&
          Field(islands, "count", terrain.islands.count) && Field(islands, "areaKm2", terrain.islands.areaKm2) &&
-         Field(islands, "gapKm", terrain.islands.gapKm));
+         Field(islands, "gapKm", terrain.islands.gapKm) &&
+         (version < 9 || Field(islands, "minimumAreaKm2", terrain.islands.minimumAreaKm2)));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -376,7 +377,8 @@ std::string EncodeSetup(const MapSettings& settings)
                               {"maxAngle", NumberText(terrain.beach.maxAngle)}})},
             {"islands", Object({{"count", NumberText(terrain.islands.count)},
                                 {"areaKm2", NumberText(terrain.islands.areaKm2)},
-                                {"gapKm", NumberText(terrain.islands.gapKm)}})}})},
+                                {"gapKm", NumberText(terrain.islands.gapKm)},
+                                {"minimumAreaKm2", NumberText(terrain.islands.minimumAreaKm2)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

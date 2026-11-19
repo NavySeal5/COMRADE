@@ -21,6 +21,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | --- | --- |
 | Landscape | General shape of the playable land. **Classic** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. The sliders can then change both values. |
 | Island count | Target of 1 to 32 islands in **Archipelago**. **Auto** uses the seed to select the count. The warning icon shows the requested and actual count when they differ. |
+| Min island area (km²) | Area from 0.1 to 64 km² inside the playable border. The generator grows islands to this area where space permits. It removes smaller islands and shows a warning. **Auto** uses the default growth rules. |
 | Max island area (km²) | Area limit from 0.1 to 64 km² for each island region inside the playable border. **Auto** uses the water target to allocate the available land. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |

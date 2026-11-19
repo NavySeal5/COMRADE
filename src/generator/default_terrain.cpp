@@ -459,13 +459,18 @@ void ExtendLandscapeBorder(std::vector<bool>& wet)
     }
 }
 
-std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
+void MeasureIslands(std::vector<bool>& wet, int requiredCells, TerrainLayout& layout);
+
+std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& layout)
 {
     auto cells = RankLandscape(setup);
     const auto islands = ActiveIslandSettings(setup);
     const bool customIslands = islands != IslandSettings{};
     const int regionLandLimit = islands.areaKm2 > 0.0f
         ? static_cast<int>(islands.areaKm2 / squareKmPerCell) : playSide * playSide;
+    // When both limits fall in the same grid cell, use the largest area within the cap.
+    const int requiredIslandCells = std::min(regionLandLimit,
+        static_cast<int>(std::ceil(islands.minimumAreaKm2 / squareKmPerCell)));
     const bool detailed = setup.generatorVersion >= 6;
     const int coastTarget = (perimeter * setup.coastPercent + 50) / 100;
     std::vector<bool> wet(size * size, true);
@@ -549,11 +554,15 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
         const auto regions = static_cast<int>(std::ranges::count_if(cores, [](int core) { return core >= 0; }));
         minimumLand = std::min(minimumLand, landTarget / std::max(1, regions));
     }
+    if (requiredIslandCells > 0) minimumLand = requiredIslandCells;
+    const auto canGrow = [&] {
+        return requiredIslandCells > 0 || !customIslands || land < landTarget;
+    };
     for (int region = 0; region < regionLimit; ++region) {
         if (cores[region] < 0) continue;
-        if (customIslands && land >= landTarget) break;
+        if (!canGrow()) break;
         if (landByRegion[region] == 0) addLand(cores[region]);
-        while (landByRegion[region] < minimumLand && !frontiers[region].empty() && (!customIslands || land < landTarget)) {
+        while (landByRegion[region] < minimumLand && !frontiers[region].empty() && canGrow()) {
             grow(region);
         }
     }
@@ -566,12 +575,15 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup)
         if (next < 0) break;
         grow(next);
     }
+    if (setup.landscape == Landscape::Archipelago && setup.generatorVersion >= islandControlsVersion) {
+        MeasureIslands(wet, requiredIslandCells, layout);
+    }
     if (detailed) ExtendLandscapeBorder(wet);
     else ExtendBorder(wet);
     return wet;
 }
 
-int CountIslands(const std::vector<bool>& wet)
+void MeasureIslands(std::vector<bool>& wet, int requiredCells, TerrainLayout& layout)
 {
     constexpr int minimumCells = 4;
     auto visited = wet;
@@ -583,7 +595,6 @@ int CountIslands(const std::vector<bool>& wet)
             island.push_back(point);
         }
     };
-    int count = 0;
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) {
             if (visited[Index(x, y)]) continue;
@@ -596,10 +607,15 @@ int CountIslands(const std::vector<bool>& wet)
                 if (row > first) add({column, row - 1});
                 if (row < last) add({column, row + 1});
             }
-            count += island.size() >= minimumCells;
+            const int cells = static_cast<int>(island.size());
+            if (cells < requiredCells) {
+                layout.undersizedIslandCount += cells >= minimumCells;
+                for (Point point : island) wet[Index(point)] = true;
+            } else if (cells >= minimumCells) {
+                ++layout.islandCount;
+            }
         }
     }
-    return count;
 }
 
 std::vector<float> DistanceTo(const std::vector<bool>& wet, bool target, std::vector<int>* nearest)
@@ -877,16 +893,21 @@ bool IsValid(const TerrainSetup& setup)
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&
            beach.maxAngle <= BeachSettings::maxAllowedAngle &&
            (setup.generatorVersion >= islandControlsVersion || islands == IslandSettings{}) &&
+           (setup.generatorVersion >= minIslandAreaVersion || islands.minimumAreaKm2 == 0.0f) &&
            islands.count >= 0 && islands.count <= IslandSettings::maxCount &&
            (islands.areaKm2 == 0.0f || islands.areaKm2 >= IslandSettings::minAreaKm2) &&
            islands.areaKm2 <= IslandSettings::maxAreaKm2 &&
+           (islands.minimumAreaKm2 == 0.0f || islands.minimumAreaKm2 >= IslandSettings::minAreaKm2) &&
+           islands.minimumAreaKm2 <= IslandSettings::maxAreaKm2 &&
+           (islands.areaKm2 == 0.0f || islands.minimumAreaKm2 <= islands.areaKm2) &&
            islands.gapKm >= 0.0f && islands.gapKm <= IslandSettings::maxGapKm;
 }
 
 TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
 {
     if (!IsValid(setup)) throw std::invalid_argument("Terrain settings are out of range.");
-    const auto wet = setup.landscape == Landscape::Classic ? PlaceClassicWater(setup) : PlaceLandscapeWater(setup);
+    TerrainLayout layout;
+    const auto wet = setup.landscape == Landscape::Classic ? PlaceClassicWater(setup) : PlaceLandscapeWater(setup, layout);
     const auto& beach = setup.beach;
     const bool varies = beach.varied && beach.minAngle < beach.maxAngle;
     std::vector<int> nearestWater, nearestLand;
@@ -894,7 +915,6 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     const auto toLand = DistanceTo(wet, false, varies ? &nearestLand : nullptr);
     const float fixedRise = BeachRisePerCell(beach.varied ? beach.minAngle : beach.fixedAngle);
     const auto beachSeed = Mix(setup.seed ^ 0xdd18f5fc5bdd12e7ULL);
-    TerrainLayout layout;
     layout.elevation.resize(wet.size());
     for (std::size_t i = 0; i < wet.size(); ++i) {
         const float shoreDistance = (wet[i] ? toLand[i] : toWater[i]) - 0.5f;
@@ -913,9 +933,6 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
     else PlaceMountains(setup, toWater, layout);
     MeasureWater(wet, layout);
-    if (setup.landscape == Landscape::Archipelago && setup.generatorVersion >= islandControlsVersion) {
-        layout.islandCount = CountIslands(wet);
-    }
     return layout;
 }
 

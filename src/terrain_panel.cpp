@@ -454,9 +454,9 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         if (current.setup.landscape == map_generator::Landscape::Archipelago &&
             current.setup.generatorVersion >= map_generator::islandControlsVersion) {
             const auto& islands = current.setup.islands;
-            host.log("advanced-map-generator %s archipelago: %d islands, target %d, max area %.2f km2, min gap %.2f km.",
-                     result.full ? "generated" : "preview", preview->islandCount, islands.count, islands.areaKm2,
-                     islands.gapKm);
+            host.log("advanced-map-generator %s archipelago: %d islands, target %d, min area %.2f km2, max area %.2f km2, min gap %.2f km, %d undersized islands omitted.",
+                     result.full ? "generated" : "preview", preview->islandCount, islands.count,
+                     islands.minimumAreaKm2, islands.areaKm2, islands.gapKm, preview->undersizedIslandCount);
         }
         if (result.full) {
             if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps),
@@ -750,7 +750,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     const bool hillsMissed = layout.hillCount != setup.hillCount;
     const bool islandsMissed = setup.landscape == map_generator::Landscape::Archipelago &&
         setup.islands.count > 0 && layout.islandCount != setup.islands.count;
-    if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !customs.NeedsApproval()) return;
+    const bool islandsOmitted = layout.undersizedIslandCount > 0;
+    if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !islandsOmitted &&
+        !customs.NeedsApproval()) return;
 
     const auto origin = ImGui::GetCursorScreenPos();
     ImGui::Dummy({24.0f, 24.0f});
@@ -777,6 +779,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     }
     if (islandsMissed) {
         ImGui::Text("Islands, requested %d, preview %d", setup.islands.count, layout.islandCount);
+    }
+    if (islandsOmitted) {
+        ImGui::Text("Islands below %.1f km2 omitted: %d", setup.islands.minimumAreaKm2, layout.undersizedIslandCount);
     }
     if (customs.Shortage()) {
         ImGui::TextUnformatted("Some customs houses do not fit.");
@@ -843,9 +848,18 @@ void DrawIslandSettings()
         previewSettings.setup.generatorVersion >= map_generator::islandControlsVersion) {
         ImGui::SetTooltip("Islands in preview: %d", preview->islandCount);
     }
+    if (settings.generatorVersion >= map_generator::minIslandAreaVersion) {
+        if (ImGui::SliderFloat("Min island area (km2)", &islands.minimumAreaKm2, 0.0f, IslandSettings::maxAreaKm2,
+                               islands.minimumAreaKm2 == 0.0f ? "Auto" : "%.1f", clamp) && islands.minimumAreaKm2 > 0.0f) {
+            islands.minimumAreaKm2 = std::max(islands.minimumAreaKm2, IslandSettings::minAreaKm2);
+            if (islands.areaKm2 > 0.0f) islands.areaKm2 = std::max(islands.areaKm2, islands.minimumAreaKm2);
+        }
+        ImGui::SetItemTooltip("Islands below this area are removed. A larger minimum can reduce water coverage.");
+    }
     if (ImGui::SliderFloat("Max island area (km2)", &islands.areaKm2, 0.0f, IslandSettings::maxAreaKm2,
                            islands.areaKm2 == 0.0f ? "Auto" : "%.1f", clamp) && islands.areaKm2 > 0.0f) {
         islands.areaKm2 = std::max(islands.areaKm2, IslandSettings::minAreaKm2);
+        islands.minimumAreaKm2 = std::min(islands.minimumAreaKm2, islands.areaKm2);
     }
     ImGui::SetItemTooltip("A smaller area limit can increase water coverage.");
     ImGui::SliderFloat("Min island gap (km)", &islands.gapKm, 0.0f, IslandSettings::maxGapKm,
