@@ -296,7 +296,7 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Stock customs houses on generated terrain | Pass in 0.3.3 | The user reported that the stock customs houses work normally on the generated map. |
 | Base-game house types and connections | Pass offline | The installed building definition files give the road and rail counts below. |
 | Stock land house placement | Pass in 0.3.5 | The stock new-game path added 18 land customs houses on the four borders of the default generated map. |
-| Placement inputs | Pending | The log confirms asset types and positions. Direction, faction, and the exact placement call still need proof. |
+| Placement inputs | Pass offline, pending in game | The native code gives the placement call, the type and transform inputs, and the faction field. Version 0.3.6 logs these values for comparison with the loaded map. |
 | Road and rail connections after save and reload | Pass in 0.3.5 | The user confirmed that both connections worked before and after a reload. The loader log records the new test save and successful game initialization after reload. |
 | Trade currencies for both factions | Pass in 0.3.5 | The user confirmed that the red border used rubles and the blue border used dollars. Trade used the same currencies after reload. |
 
@@ -333,6 +333,25 @@ Launch the test build. On **Random Map Settings**, use **Don't build anything**.
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
 $runtime = (Resolve-Path '.\build\tesmio-customs-names').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+### Placement call check in 0.3.6
+
+On WRSR 1.1.1.13, the city generator calls the building placement routine at `0x2BAD60` from four border loops. The call sites are `0x4E7EC6`, `0x4E84B6`, `0x4E89C6`, and `0x4E8E98`. The second argument is the type descriptor. The routine reads the placement position and angle from world offsets `0xF6C` and `0xF94`. It reports placement status at world offset `0x11A10`.
+
+For a building of category 20, the code at `0x2D47CF` reads the building transform, calls `0x411580` for both faction borders, and compares the returned distances. The store at `0x2D4845` puts code 3 or 4 in the building field at `0x9EC`. The trace records the raw code. Compare it with the house locations and trade currencies in game before using the code as a faction identifier.
+
+Version 0.3.6 checks the four call sites and the routine prologue. The trace forwards the stock calls and logs the type, position, angle, and status. After city generation, it also logs each house's stored faction code and local Z axis. The trace makes no changes to the stock placement inputs.
+
+`./build.cmd` passed. The four call instructions and the prologue matched the installed executable. The staged DLL in `build/tesmio-customs-trace/plugins` matches the build output. Its SHA-256 is `8899aa920ecbe5fa9872930ad96fa866ebd0795cef99a169a30db40d2b7e2b10`. The runtime check is pending.
+
+Use the default generator settings and **Don't build anything**. Generate the map and check that it loads. Read the local log after the user reports the result. Compare the stock placement calls with the final houses at the same positions. Check the angle and local Z axis on all four borders. Use the observed faction colors and currencies to check the stored codes.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-customs-trace').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```

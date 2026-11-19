@@ -23,6 +23,7 @@ using Pause = decltype(&Sleep);
 using GetTexture = void* (*)(void*);
 using GetInt = int (*)(void*);
 using SetSample = void (*)(void*, int, int, float);
+using PlaceBuilding = void (*)(void*, const void*, bool, bool, std::uintptr_t, int, bool, bool);
 using map_generator::HeightmapDds;
 
 constexpr char engineName[] = "C3DDLL64.dll";
@@ -32,6 +33,7 @@ constexpr std::size_t newGameCallRva = 0x437CB7;
 constexpr std::size_t terrainPauseRva = 0x437C9C;
 constexpr std::size_t resourcesPauseRva = 0x437CD2;
 constexpr std::size_t buildingsPauseRva = 0x437D61;
+constexpr std::size_t placeBuildingRva = 0x2BAD60;
 constexpr std::size_t collisionCallRva = 0x24C4FD;
 constexpr std::size_t mapNameRva = 0x9962B0;
 constexpr std::size_t defaultHeightScaleRva = 0x90AFAC;
@@ -43,12 +45,29 @@ constexpr unsigned char terrainPauseCall[] = {0xFF, 0x15, 0x3E, 0x5B, 0x43, 0x00
 constexpr unsigned char resourcesPauseCall[] = {0xFF, 0x15, 0x08, 0x5B, 0x43, 0x00};
 constexpr unsigned char buildingsPauseCall[] = {0xFF, 0x15, 0x79, 0x5A, 0x43, 0x00};
 constexpr unsigned char collisionCall[] = {0xFF, 0x15, 0xC5, 0x0B, 0x62, 0x00};
+constexpr unsigned char placeBuildingPrologue[] = {
+    0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
+    0x48, 0x8D, 0xAC, 0x24, 0xD8, 0x53, 0xFF, 0xFF
+};
+constexpr struct PlacementCall {
+    std::size_t rva;
+    unsigned char bytes[5];
+} borderPlacementCalls[] = {
+    {0x4E7EC6, {0xE8, 0x95, 0x2E, 0xDD, 0xFF}},
+    {0x4E84B6, {0xE8, 0xA5, 0x28, 0xDD, 0xFF}},
+    {0x4E89C6, {0xE8, 0x95, 0x23, 0xDD, 0xFF}},
+    {0x4E8E98, {0xE8, 0xC3, 0x1E, 0xDD, 0xFF}}
+};
+constexpr std::size_t categoryOffset = 0x360;
+constexpr int customsCategory = 20;
+struct Position { float x, y, z; };
 
 const TsmHost* host = nullptr;
 bool customsProbeAvailable = false;
 thread_local bool customsProbeActive = false;
 Pause originalPause = nullptr;
 Action originalCollision = nullptr;
+PlaceBuilding originalPlaceBuilding = nullptr;
 GetTexture getTexture = nullptr;
 GetInt getWidth = nullptr;
 GetInt getHeight = nullptr;
@@ -143,16 +162,55 @@ bool ReadCustomsData(std::uintptr_t address, T& value)
     return true;
 }
 
+void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fourth,
+                              std::uintptr_t fifth, int sixth, bool seventh, bool eighth)
+{
+    const auto* caller = static_cast<const unsigned char*>(_ReturnAddress());
+    const auto worldAddress = reinterpret_cast<std::uintptr_t>(world);
+    const auto typeAddress = reinterpret_cast<std::uintptr_t>(type);
+    const PlacementCall* borderCall = nullptr;
+    if (customsProbeActive) {
+        for (const auto& call : borderPlacementCalls) {
+            if (caller == host->exeBase + call.rva + sizeof(call.bytes)) {
+                borderCall = &call;
+                break;
+            }
+        }
+    }
+
+    constexpr std::size_t placementOriginOffset = 0xF6C;
+    constexpr std::size_t placementAngleOffset = 0xF94;
+    constexpr std::size_t placementStatusOffset = 0x11A10;
+    Position position{};
+    float angle = 0.0f;
+    int category = 0;
+    char name[64]{};
+    const bool observed = borderCall && world && type &&
+        ReadCustomsData(typeAddress + categoryOffset, category) && category == customsCategory &&
+        ReadCustomsData(typeAddress, name) && std::memchr(name, '\0', sizeof(name)) &&
+        ReadCustomsData(worldAddress + placementOriginOffset, position) &&
+        ReadCustomsData(worldAddress + placementAngleOffset, angle);
+
+    originalPlaceBuilding(world, type, third, fourth, fifth, sixth, seventh, eighth);
+
+    int status = 0;
+    if (observed && ReadCustomsData(worldAddress + placementStatusOffset, status)) {
+        host->log("advanced-map-generator customs placement %06llX: %s at x=%.2f y=%.2f z=%.2f, angle=%.4f, status=%d.",
+                  static_cast<unsigned long long>(borderCall->rva), name, position.x, position.y,
+                  position.z, angle, status);
+    }
+}
+
 void LogCustomsHouses(const char* phase)
 {
     constexpr std::size_t buildingsRva = 0x9E6A18;
     constexpr std::size_t typeOffset = 0x318;
+    constexpr std::size_t transformZOffset = 0x340;
     constexpr std::size_t originOffset = 0x350;
-    constexpr std::size_t categoryOffset = 0x360;
+    constexpr std::size_t factionOffset = 0x9EC;
     constexpr std::size_t maxBuildings = 262144;
     constexpr unsigned maxLoggedHouses = 128;
     struct BuildingRange { std::uintptr_t begin, end; };
-    struct Origin { float x, y, z; };
 
     BuildingRange buildings{};
     const auto list = reinterpret_cast<std::uintptr_t>(host->exeBase + buildingsRva);
@@ -188,16 +246,21 @@ void LogCustomsHouses(const char* phase)
             continue;
         }
 
-        Origin origin{};
+        Position origin{};
+        Position transformZ{};
         int category = 0;
+        int faction = 0;
         if (!ReadCustomsData(building + originOffset, origin) ||
+            !ReadCustomsData(building + transformZOffset, transformZ) ||
+            !ReadCustomsData(building + factionOffset, faction) ||
             !ReadCustomsData(type + categoryOffset, category) ||
             !std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z)) {
             ++unreadable;
             continue;
         }
-        host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f (category %d).",
-                  phase, name, origin.x, origin.y, origin.z, category);
+        host->log("advanced-map-generator customs %s: %s at x=%.2f y=%.2f z=%.2f (category %d, faction code %d, local Z=(%.3f, %.3f, %.3f)).",
+                  phase, name, origin.x, origin.y, origin.z, category, faction,
+                  transformZ.x, transformZ.y, transformZ.z);
     }
     const auto slots = static_cast<unsigned>((buildings.end - buildings.begin) / sizeof(std::uintptr_t));
     host->log("advanced-map-generator customs %s: %u houses in %u building slots, %u unreadable entries.",
@@ -284,6 +347,16 @@ void Install(const TsmHost& services)
     customsProbeAvailable = installed &&
         std::memcmp(host->exeBase + buildingsPauseRva, buildingsPauseCall, sizeof(buildingsPauseCall)) == 0;
     host->log("advanced-map-generator customs placement check %s.", customsProbeAvailable ? "available" : "disabled");
+    if (customsProbeAvailable) {
+        bool callsMatch = true;
+        for (const auto& call : borderPlacementCalls) {
+            callsMatch &= std::memcmp(host->exeBase + call.rva, call.bytes, sizeof(call.bytes)) == 0;
+        }
+        const bool traceReady = callsMatch && host->installInlineHook(host->exeBase + placeBuildingRva,
+            reinterpret_cast<void*>(ObserveBuildingPlacement), reinterpret_cast<void**>(&originalPlaceBuilding),
+            placeBuildingPrologue, sizeof(placeBuildingPrologue), "Advanced Map Generator customs placement trace");
+        host->log("advanced-map-generator customs placement trace %s.", traceReady ? "available" : "disabled");
+    }
 }
 
 bool Available()
