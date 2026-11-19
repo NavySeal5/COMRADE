@@ -944,3 +944,14 @@ New setups start at 100% density. Setup format 7 stores density. Older setup cod
 | Resource and gravel textures | Pass in local check | `build/check_density.cmd` checked all six resources at 100%, 45%, and 0% density. At 75% richness, every sample inside the 100% patches was byte 191. At 0% density, each resource had at least 183 distinct values from byte 1 through 191. Patch positions and footprints stayed the same, and the previous texture checksums matched in Classic mode. |
 | Preview and sharing | Pass in local checks | The preview check changed density and verified the refresh after slider release. The setup sharing and deposit controls checks passed. |
 | In-game deposit density | Pending | Keep richness at 75%, then compare the same resource at 100% and 20% density. Generate one map and compare the richness at several points within a patch. |
+
+### Rounded archipelago shorelines in 0.13.1
+
+Generator version 8 varies the island outlines, orientations, and proportions. It rounds corners near adjoining channels and preserves the protected water between islands. Older setup codes keep their generator version.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-rounded-islands/plugins` matches the build. SHA-256 `603b78560a1387267b508fd09da6ff92ce52c49da77aa6cc6bde884075c81fc7`. |
+| Island shapes and coverage | Pass in local checks | The before and after shorelines for seed `15021015913327580790` showed rounder corners at 71% water and 82% coast. The 64-seed check at those settings kept 7 to 20 landmasses of at least 0.8 km² and met both targets within 0.5 percentage points. The other archipelago cases also passed. |
+| Compatibility and preview | Pass in local checks | The terrain checksums matched the previous source across 216 version 5 to 7 layouts. The setup sharing and preview checks passed. |
+| In-game island shapes | Pending | Use **Archipelago**, seed `15021015913327580790`, 71% water, and 82% coast. Compare the outlines with the earlier build. |

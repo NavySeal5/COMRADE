@@ -159,6 +159,30 @@ struct LandCell {
     float coastRank = 0.0f;
 };
 
+struct IslandProfile {
+    float axisX, axisY, stretch, phase, lobes;
+};
+
+IslandProfile MakeIslandProfile(std::uint64_t seed, Point anchor)
+{
+    constexpr float turn = 2.0f * std::numbers::pi_v<float>;
+    const float angle = turn * Noise(seed ^ 0x2ce7ULL, anchor.x, anchor.y, 9);
+    return {std::cos(angle), std::sin(angle),
+            1.0f + 0.42f * Noise(seed ^ 0xc49fULL, anchor.x, anchor.y, 9),
+            turn * Noise(seed ^ 0x30c7ULL, anchor.x, anchor.y, 9),
+            0.09f + 0.14f * Noise(seed ^ 0xc8fbULL, anchor.x, anchor.y, 9)};
+}
+
+float IslandRadiusRank(const IslandProfile& profile, float dx, float dy)
+{
+    const float x = (dx * profile.axisX + dy * profile.axisY) * profile.stretch;
+    const float y = (-dx * profile.axisY + dy * profile.axisX) / profile.stretch;
+    const float angle = std::atan2(y, x);
+    const float outline = 1.0f + profile.lobes * std::cos(3.0f * angle + profile.phase) +
+                          0.10f * std::sin(2.0f * angle - profile.phase);
+    return std::hypot(x, y) / outline;
+}
+
 std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
@@ -166,12 +190,15 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     const bool islands = setup.landscape == Landscape::Archipelago;
     const bool detailed = setup.generatorVersion >= 6;
     const bool variedIslands = islands && setup.generatorVersion >= 7;
+    const bool roundedIslands = islands && setup.generatorVersion >= 8;
     const bool rotate = (seed & 1U) != 0;
     auto state = seed;
     const auto anchors = MakeIslandAnchors(state, detailed && islands, variedIslands);
     const int anchorCount = static_cast<int>(anchors.size());
     std::array<std::array<float, regionLimit>, regionLimit> channelThresholds{};
+    std::array<std::array<float, regionLimit>, regionLimit> channelDistanceScale{};
     std::array<float, regionLimit> islandScale{};
+    std::array<IslandProfile, regionLimit> islandProfiles{};
     const float density = static_cast<float>(anchorCount - minIslandRegions) / (regionLimit - minIslandRegions);
     const float channelScaleMax = std::lerp(1.75f, 1.35f, density);
     const float channelScale = std::lerp(0.85f, channelScaleMax, Noise(seed ^ 0x1ef43ULL, 0, 0, 1));
@@ -182,9 +209,14 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
             const float halfWidth = variedIslands
                 ? channelScale * (4.0f + 5.0f * Noise(seed ^ 0x6d2c9ULL, a * 17, b * 17, 17))
                 : detailed ? 3.0f : 4.0f;
-            channelThresholds[a][b] = channelThresholds[b][a] = 2.0f * halfWidth * std::hypot(dx, dy);
+            const float distance = std::hypot(dx, dy);
+            channelThresholds[a][b] = channelThresholds[b][a] = 2.0f * halfWidth * distance;
+            if (roundedIslands && distance > 0.0f) {
+                channelDistanceScale[a][b] = channelDistanceScale[b][a] = 0.5f / distance;
+            }
         }
         islandScale[a] = detailed ? 0.8f + 0.6f * Noise(seed, anchors[a].x, anchors[a].y, 31) : 1.0f;
+        if (roundedIslands) islandProfiles[a] = MakeIslandProfile(seed, anchors[a]);
     }
     const Point mainland{92 + static_cast<int>(Next(state) % 25), 92 + static_cast<int>(Next(state) % 25)};
     const std::array splitCores{Point{35 + static_cast<int>(Next(state) % 33), 48 + static_cast<int>(Next(state) % 108)},
@@ -223,8 +255,15 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                 cell = {side, std::sqrt(static_cast<float>(distanceSquared(core))) + detail,
                         -static_cast<float>(std::abs(across) - (detailed ? straitHalfWidth[v] : 0))};
             } else if (islands) {
-                const float warpedU = u + (detailed ? 12.0f * (Noise(seed ^ 0x98dULL, x, y, 32) - 0.5f) : 0.0f);
-                const float warpedV = v + (detailed ? 12.0f * (Noise(seed ^ 0xa91ULL, x, y, 32) - 0.5f) : 0.0f);
+                const auto warp = [&](std::uint64_t salt) {
+                    if (roundedIslands) {
+                        return 29.0f * (Noise(seed ^ salt, x, y, 58) - 0.5f) +
+                                7.0f * (Noise(seed ^ salt ^ 0xe98bULL, x, y, 29) - 0.5f);
+                    }
+                    return detailed ? 12.0f * (Noise(seed ^ salt, x, y, 32) - 0.5f) : 0.0f;
+                };
+                const float warpedU = u + warp(0x98dULL);
+                const float warpedV = v + warp(0xa91ULL);
                 std::array<float, regionLimit> distances{};
                 for (int i = 0; i < anchorCount; ++i) {
                     const float dx = warpedU - anchors[i].x, dy = warpedV - anchors[i].y;
@@ -232,15 +271,26 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                 }
                 const int nearest = static_cast<int>(std::min_element(distances.begin(), distances.begin() + anchorCount) - distances.begin());
                 bool channel = false;
+                float corner = 0.0f;
                 for (int other = 0; other < anchorCount && !channel; ++other) {
                     if (other == nearest) continue;
                     // The squared-distance difference gives the distance to the line between the two regions.
-                    channel = distances[other] - distances[nearest] <=
-                        channelThresholds[nearest][other];
+                    const float clearance = distances[other] - distances[nearest] - channelThresholds[nearest][other];
+                    channel = clearance <= 0.0f;
+                    if (roundedIslands && !channel) {
+                        const float cellsToChannel = clearance * channelDistanceScale[nearest][other];
+                        const float overlap = std::max(0.0f, 1.0f - cellsToChannel / 10.0f);
+                        corner += overlap * overlap;
+                    }
                 }
-                if (channel) continue;
+                if (channel || corner > 1.0f) continue;
                 const float distance = std::sqrt(static_cast<float>(distances[nearest]));
-                cell = {nearest, distance * islandScale[nearest] + detail, distance};
+                const float shape = roundedIslands
+                    ? IslandRadiusRank(islandProfiles[nearest], warpedU - anchors[nearest].x, warpedV - anchors[nearest].y)
+                    : distance;
+                const float rank = shape * islandScale[nearest] +
+                    (roundedIslands ? 0.50f * detail + 9.0f * corner : detail);
+                cell = {nearest, rank, roundedIslands ? shape : distance};
             } else {
                 cell = {0, std::sqrt(static_cast<float>(distanceSquared(mainland))) + 2.1f * detail, 0.0f};
             }

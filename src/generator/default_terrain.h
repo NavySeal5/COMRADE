@@ -6,7 +6,7 @@
 #include <vector>
 
 namespace map_generator {
-inline constexpr int latestGeneratorVersion = 7;
+inline constexpr int latestGeneratorVersion = 8;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago };
 
