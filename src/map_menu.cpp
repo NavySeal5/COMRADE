@@ -242,6 +242,7 @@ void DrawMenu()
     auto& io = ImGui::GetIO();
     const auto display = io.DisplaySize;
     bool launcherHovered = false;
+    bool openedThisFrame = false;
     if (!panelOpen) {
         ImGui::SetNextWindowPos({display.x * 0.50f, display.y * 0.77f}, ImGuiCond_Always, {0.5f, 0.0f});
         ImGui::Begin("##MapGeneratorButton", nullptr, flags);
@@ -249,6 +250,7 @@ void DrawMenu()
         ImGui::PushFont(nullptr, 18.0f);
         if (ImGui::Button("Advanced Map Generator", {245, 38})) {
             panelOpen = true;
+            openedThisFrame = true;
             host->log("advanced-map-generator panel opened.");
         }
         if (test_map_handoff::Armed()) {
@@ -271,7 +273,8 @@ void DrawMenu()
     if (panelOpen) {
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, display, IM_COL32(0, 0, 0, 125));
         ImGui::SetNextWindowPos({display.x * 0.5f, display.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
-        ImGui::SetNextWindowFocus();
+        // A combo popup needs to keep focus on the following frames.
+        if (openedThisFrame) ImGui::SetNextWindowFocus();
         ImGui::Begin("##MapGeneratorPanel", nullptr, flags);
         ImGui::PushFont(nullptr, 18.0f);
         ImGui::TextUnformatted("Advanced Map Generator");

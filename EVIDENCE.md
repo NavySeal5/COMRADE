@@ -395,7 +395,9 @@ $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 | Resource map and texture calls | Pass offline | The installed game uses the first resource texture at game object offset `0xF00`. The `TextureAccesGetTexel` and `TextureAccesSetTexel` exports match the expected DirectX 11 entries. |
 | Coal location and persistence | Pass in 0.4.0 | The screenshot shows the coal square at the expected minimap location and the mine preview on it. The user confirmed that the patch survived reload. |
 | Reference coal richness bytes | Pass in 0.4.0 | The texture readback and the saved DDS match the center, band, and outside values. The test did not record numeric values from the mine preview. |
-| Generated coal, iron, oil, uranium, and bauxite | Pass offline in 0.4.1 | Verify the saved maps, minimap layers, and placement previews in game. |
+| Generated coal, iron, oil, uranium, and bauxite | Texture write passed in 0.4.1 | The default map matched both offline checksums. The five minimap layers, placement previews, and saved maps still need checks. |
+| Coal availability | Pass in 0.4.1 | The user confirmed that the in-game coal layer was empty with coal off. Both coal-off generations passed texture readback and gave the same checksums. The saved-map comparison is pending. |
+| Resource dropdown | Fail in 0.4.1, pass offline in 0.4.2 | In 0.4.1 the panel took focus back from the dropdown each frame. Version 0.4.2 gives the panel focus when it opens. The in-game check is pending. |
 | Gravel | Pending | Check the terrain material layer and quarry placement separately. |
 
 ### Reference coal test in 0.4.0
@@ -440,6 +442,21 @@ For the game check, leave **Don't build anything** selected and generate the def
 ```powershell
 Set-Location 'D:\dev\wrsr-advanced-map-generator'
 $runtime = (Resolve-Path '.\build\tesmio-seeded-deposits').Path
+$game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
+& "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
+```
+
+The 0.4.1 log is `build/tesmio-seeded-deposits/step5-0.4.1-game-check.log`. The default generation matched both offline checksums. Both coal-off generations gave `8984d395f8e75025` and `870e73f2e82f0a25`. All three maps passed texture readback and finished loading. The user confirmed the coal-off check and reported that the resource dropdown did not open. The log contains no manifest for either named test save.
+
+### Resource dropdown in 0.4.2
+
+The generator panel now requests focus only when it opens. The dropdown can keep focus until the user makes a selection. `./build.cmd` passed. The offline ImGui test `.\build\check_deposit_dropdown.cmd` replayed the same mouse input for both versions of the focus logic. The previous logic could not select Iron. The new logic selected Iron. The staged DLL in `build/tesmio-deposit-dropdown/plugins` matches the build output. Its SHA-256 is `15fc6792713fefcce842228aef72c5a3fa4d41deb699189efe34726b9368c0cd`.
+
+In **Deposits**, select **Iron**, then **Bauxite**, then **Coal** in the **Resource** dropdown. Generate the default map with all five resources available. Check the five minimap layers, then save as **COMRADE Seeded Deposits** and reload. Read the log and saved textures after the user reports the result.
+
+```powershell
+Set-Location 'D:\dev\wrsr-advanced-map-generator'
+$runtime = (Resolve-Path '.\build\tesmio-deposit-dropdown').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
