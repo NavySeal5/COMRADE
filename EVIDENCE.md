@@ -1108,3 +1108,13 @@ The landscape list shows **Rivers** first and **Lake** second.
 | Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `5ddd5abb0b7270a0fdec7e494afb913ee9db7fa260bd576bd11d9973edae880a` matches the DLL in `build/tesmio-rivers-first/plugins`. |
 | Dropdown order | Pass in local check | The preview check opened the dropdown with Lake selected and verified the order Rivers, Lake, Mainland. |
 | In-game dropdown | Pending | Open the **Landscape** dropdown and check that **Rivers** is the first item. |
+
+### Fjord side shores in 0.18.5
+
+Fjord side shores grow with the interior landmass. The coast continues into the map margin at the angle measured near the playable border. Earlier generator versions retain their saved layouts.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `6b3ab7a22a27e2679a1c1a9d3b993c762d159f75f0fd9818184afd540ab0a2b6` matches the DLL in `build/tesmio-fjord-flanks/plugins`. |
+| Fjord side shores and coverage | Pass in local checks | At 48% water on seed `5066777181439732252`, the shore offsets from the interior decreased from 52 and 48 terrain cells to 1 and 7. The rendered comparison showed both fixed strips removed. All 96 test layouts met their water targets at 40%, 48%, and 52%. The preview check passed. |
+| In-game Fjord | Pending | Use the reported seed at 48% water and check both side shores. |
