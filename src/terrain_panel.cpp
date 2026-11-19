@@ -457,7 +457,14 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             switch (current.setup.landscape) {
             case Landscape::Atoll: host.log("advanced-map-generator atoll land bridges: %d.", shape.atollBridges); break;
             case Landscape::RiverDelta: host.log("advanced-map-generator delta arms: %d.", shape.deltaArms); break;
-            case Landscape::Rivers: host.log("advanced-map-generator river count: %d.", shape.rivers); break;
+            case Landscape::Rivers:
+                if (map_generator::UsesLakeCoverage(current.setup)) {
+                    host.log("advanced-map-generator river count: %d, lake coverage %.1f%%, target %d%%.",
+                             shape.rivers, preview->lakePercent, current.setup.waterPercent);
+                } else {
+                    host.log("advanced-map-generator river count: %d.", shape.rivers);
+                }
+                break;
             default: break;
             }
         }
@@ -762,7 +769,9 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     using map_generator::Landscape;
     const bool shapedBorder = setup.generatorVersion >= map_generator::landscapeBorderVersion &&
         setup.landscape != Landscape::Classic;
-    const bool waterMissed = std::abs(layout.waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f;
+    const bool lakesOnly = map_generator::UsesLakeCoverage(setup);
+    const float coverage = lakesOnly ? layout.lakePercent : layout.waterPercent;
+    const bool waterMissed = std::abs(coverage - static_cast<float>(setup.waterPercent)) >= 0.5f;
     const bool coastMissed = !shapedBorder && std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
     const bool hillsMissed = layout.hillCount != setup.hillCount;
     const bool islandsMissed = setup.landscape == Landscape::Archipelago &&
@@ -788,7 +797,8 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     if (!ImGui::IsItemHovered()) return;
     ImGui::BeginTooltip();
     if (waterMissed) {
-        ImGui::Text("Water coverage, requested %d%%, preview %.1f%%", setup.waterPercent, layout.waterPercent);
+        ImGui::Text("%s coverage, requested %d%%, preview %.1f%%", lakesOnly ? "Lake" : "Water",
+                    setup.waterPercent, coverage);
     }
     if (coastMissed) {
         ImGui::Text("Coastal border, requested %d%%, preview %.1f%%", setup.coastPercent, layout.coastPercent);
@@ -927,10 +937,16 @@ void DrawTerrainSettings()
         }
         ImGui::EndCombo();
     }
+    const bool lakesOnly = map_generator::UsesLakeCoverage(settings);
     ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
     if (previewTexture && ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Water inside the playable border: %.1f%%\nCoastal border: %.1f%%",
-                          preview->waterPercent, preview->coastPercent);
+        if (lakesOnly) {
+            ImGui::SetTooltip("Sets inland lake coverage.\nLakes: %.1f%%\nTotal water: %.1f%%",
+                              preview->lakePercent, preview->waterPercent);
+        } else {
+            ImGui::SetTooltip("Water inside the playable border: %.1f%%\nCoastal border: %.1f%%",
+                              preview->waterPercent, preview->coastPercent);
+        }
     }
     if (settings.landscape == Landscape::Classic || settings.generatorVersion < map_generator::landscapeBorderVersion) {
         ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);

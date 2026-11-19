@@ -11,7 +11,8 @@ inline constexpr int landscapeTypesVersion = 10;
 inline constexpr int minIslandAreaVersion = 11;
 inline constexpr int landscapeBorderVersion = 12;
 inline constexpr int landscapeShapeControlsVersion = 13;
-inline constexpr int latestGeneratorVersion = landscapeShapeControlsVersion;
+inline constexpr int naturalShoreVersion = 14;
+inline constexpr int latestGeneratorVersion = naturalShoreVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
 
@@ -90,6 +91,11 @@ struct TerrainSetup {
     bool operator==(const TerrainSetup&) const = default;
 };
 
+inline bool UsesLakeCoverage(const TerrainSetup& setup)
+{
+    return setup.landscape == Landscape::Rivers && setup.generatorVersion >= naturalShoreVersion;
+}
+
 struct TerrainLayout {
     static constexpr int size = 257;
     static constexpr int playableMin = 26;
@@ -101,6 +107,7 @@ struct TerrainLayout {
     std::vector<float> elevation;
     float waterPercent = 0;
     float coastPercent = 0;
+    float lakePercent = 0;
     int hillCount = 0;
     int islandCount = 0;
     int connectedIslandCount = 0;

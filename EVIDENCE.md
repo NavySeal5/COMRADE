@@ -1053,3 +1053,15 @@ Generator 13 aligns the Mainland, Split Mainland, and Peninsula land shapes with
 | Island and river controls | Pass in local checks | Tested 20 seeds. Atoll met all bridge counts from zero to four. Archipelago met the three-connection target on all seeds. River Delta had a land-edge inlet and a sea edge for the tested arm counts of one, three, and six. Eight rivers gave at least eight border mouths on all seeds. |
 | Preview, sharing, and compatibility | Pass in local checks | Preview and setup sharing checks passed. They checked the new controls, removal of the old area controls, and setup code validation. Terrain checksums matched the previous source across 972 layouts for generator versions 1 to 12. |
 | In-game landscape checks | Pending | Compare the reported Mainland and Peninsula seeds. Check Archipelago access, Atoll bridge counts, Delta arms and inlet, and Rivers count on one seed each. |
+
+### Continuous shorelines and river lakes in 0.18.0
+
+Generator 14 uses one shoreline profile from the main landmass to the edge in Mainland and Split Mainland. A connected Archipelago island grows from a border span sized to the island area. Fjord varies its inlet count, widths, depths, curves, and branches. River Delta varies its forks and arms. In Rivers, **Water coverage (%)** sets inland lake area. The river network and its openings depend on the seed and river count.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | The build from staged source passed. The DLL in `build/tesmio-natural-shores/plugins` matches the build. SHA-256 `a11b2d183bf0433f1b9bab6fdbad4a341fa97039fe891b39b33c121086a630a5`. |
+| Reported shorelines | Pass in local checks | Tested Mainland seed `10628818704563985609` at 56% water and Split Mainland and Archipelago seed `10099694232085792949` at 40% and 81% water. The border and inland shoreline widths differed by at most four terrain cells. The one-island connection increased from 17 to 163 cells at the edge. The offshore check kept land out of the map margin on 16 seeds. |
+| Fjord, River Delta, and Rivers | Pass in local checks | Tested 16 seeds and inspected the terrain images. The fjord and delta water targets matched. Rivers used the same border openings with 0%, 22%, and 100% lake targets. The 22% target matched and all added water stayed inland. |
+| Preview, sharing, and compatibility | Pass in local checks | Preview and setup sharing checks passed. Terrain checksums matched the previous source across 1,152 layouts for generator versions 1 to 13. |
+| In-game shoreline and lake checks | Pending | Compare the screenshot settings. In Rivers, change water coverage from 0% to 22% on the same seed and check the river mouths. |
