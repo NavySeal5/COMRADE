@@ -1764,6 +1764,101 @@ float VariedBeachRise(const BeachSettings& beach, std::uint64_t seed, int shoreA
     const float variation = Smooth((0.84f * broad + 0.16f * detail - 0.15f) / 0.70f);
     return BeachRisePerCell(std::lerp(beach.minAngle, beach.maxAngle, variation));
 }
+
+std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& river)
+{
+    auto seed = Mix(setup.seed ^ 0x410d05ee5dddaae7ULL);
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    const float phase = 2.0f * std::numbers::pi_v<float> * draw();
+    const float sine = std::sin(phase);
+    const float cosine = std::cos(phase);
+    const float offset = std::lerp(-0.12f, 0.12f, draw());
+    const float crossOffset = std::lerp(-0.12f, 0.12f, draw());
+    const float aspect = std::lerp(0.81f, 1.0f, draw());
+
+    struct Mesa { float x, y, radius, rise; };
+    std::vector<Mesa> mesas;
+    if (setup.landscape == Landscape::MesaCountry) {
+        const int count = 5 + static_cast<int>(Next(seed) % 2);
+        for (int i = 0; i < count; ++i) {
+            const float angle = (i + std::lerp(-0.14f, 0.14f, draw())) * 2.0f * std::numbers::pi_v<float> / count;
+            const float distance = std::lerp(0.48f, 0.65f, draw());
+            mesas.push_back({distance * std::cos(angle), distance * std::sin(angle),
+                             std::lerp(0.17f, 0.26f, draw()), std::lerp(140.0f, 295.0f, draw())});
+        }
+    }
+
+    std::vector<float> relief(size * size);
+    const auto detailSeed = Next(seed);
+    const bool rift = setup.landscape == Landscape::RiftValley;
+    if (rift && setup.shape.riftRiver) river.resize(size * size);
+    constexpr float half = edgeSpan * 0.5f;
+    constexpr float centre = (first + last) * 0.5f;
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const float px = (x - centre) / half;
+            const float py = (y - centre) / half;
+            const float along = px * cosine + py * sine;
+            const float across = py * cosine - px * sine;
+            const float broad = Noise(detailSeed, x, y, 31) - 0.5f;
+            const float fine = Noise(detailSeed ^ 0x531bULL, x, y, 10) - 0.5f;
+            float rise = 0.0f;
+            switch (setup.landscape) {
+            case Landscape::MountainSpine: {
+                const float axis = offset + 0.16f * std::sin(2.8f * along + phase) + 0.05f * std::sin(7.0f * along);
+                const float distance = std::abs(across - axis + 0.09f * broad);
+                const float base = Smooth(1.0f - distance / (0.36f + 0.12f * broad));
+                const float crest = Smooth(1.0f - distance / 0.17f);
+                rise = 155.0f * base + crest * (150.0f + 52.0f * std::sin(12.0f * along + phase) + 35.0f * fine);
+                break;
+            }
+            case Landscape::HighBasin:
+            case Landscape::VolcanicCaldera: {
+                const float dx = along - offset;
+                const float dy = (across - crossOffset) / aspect;
+                const float angle = std::atan2(dy, dx);
+                const float radius = std::hypot(dx, dy) + 0.05f * std::sin(3.0f * angle + phase) + 0.08f * broad;
+                if (setup.landscape == Landscape::HighBasin) {
+                    const float rim = Smooth((radius - 0.40f) / 0.33f) * Smooth((1.19f - radius) / 0.37f);
+                    rise = rim * (205.0f + 45.0f * std::sin(4.0f * angle + phase) + 50.0f * fine);
+                } else {
+                    const float wall = Smooth((radius - 0.31f) / 0.17f) * Smooth((0.94f - radius) / 0.45f);
+                    const float apron = Smooth((radius - 0.39f) / 0.20f) * Smooth((1.03f - radius) / 0.40f);
+                    rise = wall * (310.0f + 44.0f * std::sin(5.0f * angle + phase) + 48.0f * fine) + 55.0f * apron;
+                }
+                break;
+            }
+            case Landscape::MesaCountry:
+                for (const auto& mesa : mesas) {
+                    const float radius = std::hypot((along - mesa.x) * 0.86f, (across - mesa.y) * 1.14f);
+                    const float edge = radius / mesa.radius + 0.25f * broad + 0.09f * fine;
+                    rise = std::max(rise, mesa.rise * Smooth((1.0f - edge) / 0.42f));
+                }
+                break;
+            case Landscape::RiftValley: {
+                // Keep the river on the valley floor and carry both to the map edges.
+                const auto [u, v] = LandscapeCoordinates({x, y}, detailSeed, true);
+                const float length = u / half - 1.0f;
+                const float centreline = offset + 0.10f * std::sin(2.7f * length + phase) +
+                                         0.055f * std::sin(5.5f * length - phase);
+                const float distance = v / half - 1.0f - centreline;
+                const float floorEdge = 0.18f + 0.055f * std::sin(3.3f * length + (distance < 0.0f ? phase : -phase));
+                const float wall = Smooth((std::abs(distance) - floorEdge + 0.07f * broad) / 0.25f);
+                const float blockRise = distance < 0.0f ? 220.0f : 260.0f;
+                rise = wall * (blockRise + 75.0f * broad + 20.0f * fine);
+                if (!river.empty()) {
+                    const float halfWidth = 0.024f + 0.006f * std::sin(7.0f * length + phase);
+                    river[Index(x, y)] = std::abs(distance) <= halfWidth;
+                }
+                break;
+            }
+            default: break;
+            }
+            relief[Index(x, y)] = rise;
+        }
+    }
+    return relief;
+}
 }
 
 bool ParseSeed(std::string_view text, std::uint64_t& value)
@@ -1792,6 +1887,8 @@ bool IsValid(const TerrainSetup& setup)
            (static_cast<std::size_t>(setup.landscape) < static_cast<std::size_t>(Landscape::Peninsula) ||
             setup.generatorVersion >= landscapeTypesVersion) &&
            (setup.generatorVersion >= 5 || setup.landscape == Landscape::Classic) &&
+           (setup.generatorVersion >= reliefLandformsVersion ||
+            (!UsesLandformRelief(setup.landscape) && !shape.riftRiver)) &&
            beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&
            beach.maxAngle <= BeachSettings::maxAllowedAngle &&
@@ -1816,7 +1913,17 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
 {
     if (!IsValid(setup)) throw std::invalid_argument("Terrain settings are out of range.");
     TerrainLayout layout;
-    const auto wet = setup.landscape == Landscape::Classic ? PlaceClassicWater(setup) : PlaceLandscapeWater(setup, layout);
+    std::vector<bool> wet;
+    const bool reliefLandform = UsesLandformRelief(setup.landscape);
+    if (reliefLandform) {
+        layout.elevation = ShapeLandform(setup, wet);
+        if (wet.empty()) {
+            for (auto& height : layout.elevation) height += flatLandHeight;
+            return layout;
+        }
+    } else {
+        wet = setup.landscape == Landscape::Classic ? PlaceClassicWater(setup) : PlaceLandscapeWater(setup, layout);
+    }
     const auto& beach = setup.beach;
     const bool varies = beach.varied && beach.minAngle < beach.maxAngle;
     std::vector<int> nearestWater, nearestLand;
@@ -1837,10 +1944,10 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
             }
         }
         const float riseFromWaterline = std::min(heightLimit, rise * shoreDistance);
-        layout.elevation[i] = wet[i] ? -riseFromWaterline : riseFromWaterline;
+        layout.elevation[i] = wet[i] ? -riseFromWaterline : layout.elevation[i] + riseFromWaterline;
     }
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
-    else PlaceMountains(setup, toWater, layout);
+    else if (!reliefLandform) PlaceMountains(setup, toWater, layout);
     MeasureWater(wet, layout);
     return layout;
 }

@@ -28,6 +28,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Atoll land bridges | Number of land bridges from the ring to the playable border, from 0 to 4. |
 | Delta arms | Number of river arms, from 1 to 6. The river starts at the land edge and flows to the open sea. |
 | River count | Number of rivers, from 1 to 8. The map seed controls the direction and curve of each river. Rivers can cross. |
+| River on valley floor | In **Rift valley**, add one river along the valley floor. The checkbox starts off. The beach slope controls set the bank angle. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
@@ -52,6 +53,8 @@ Use the stock playable area and its border for map settings. Measure water cover
 - **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** uses inlets with different widths, depths, curves, and branches. The side shores follow the landmass across the playable border.
 - **River delta** has an open sea side and an opposite land side with the river inlet. The seed varies the position of the forks and the curves of the arms.
 - **Rivers** has land along the border between river mouths. Place inland lakes to meet the lake coverage target. A lake can join a river.
+- **Mountain spine** has a high ridge across the map. **High basin** has a broad plain inside a raised rim. **Mesa country** has several flat-topped mesas above a plain. **Volcanic caldera** has a steep inner wall and a gentler outer slope. **Rift valley** has a low corridor between two raised blocks.
+- These five presets use their own elevation profiles. The water coverage and hill controls are unavailable for these presets.
 
 ## Generation, preview, and sharing rules
 

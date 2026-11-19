@@ -1139,3 +1139,15 @@ Generator 18 adds coves and headlands to both shores. The seed controls the size
 | Shore shape and water coverage | Pass in local checks | All 132 layouts had one continuous landmass between opposite borders. At 45%, 55%, 62%, and 88% water, coverage was within 0.02 percentage points of the target. The cross sections were 76% to 123% of the mean width. The sample included seed `18303177144670168010`. |
 | Preview checks | Pass in local checks | Preview projection, deposit richness, queue, and panel close checks passed. |
 | In-game Isthmus | Pending | Select **Isthmus** and compare both shores at 62% water on seed `18303177144670168010`. |
+
+### Elevation landforms in 0.19.0
+
+Generator 19 adds **Mountain spine**, **High basin**, **Mesa country**, **Volcanic caldera**, and **Rift valley**. Setup format 12 stores the **River on valley floor** setting. It is off by default.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `d3f59644d41dbe639f3b13fa4885facdff5d1672f8ee5d7d8c44bbd511ab1353` matches the DLL in `build/tesmio-relief-landforms/plugins`. |
+| Height patterns and river | Pass in local checks | Checked 240 layouts across 40 seeds. The spine crossed the playable area. Both ring profiles enclosed low ground. Mesa country had at least five separate raised areas per layout. Rift valley had two raised blocks. All 40 enabled rivers formed one channel between opposite map edges along the low floor. |
+| Setup sharing | Pass in local checks | Format 12 restored the landforms and both river states. The same setup gave the same elevation grid. A format 11 setup decoded with the river off. Generator 18 rejected the new presets. |
+| Preview and game data preparation | Pass in local checks | Checked visible controls, automatic preview refresh, and full map data preparation through a test handoff for all five presets and both Rift valley states. |
+| In-game generation | Pending | Preview all five presets. Toggle the Rift valley river at the same seed. Generate one Rift valley with the river on and compare it with the preview. |

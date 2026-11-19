@@ -16,9 +16,13 @@ inline constexpr int roundedCornersVersion = 15;
 inline constexpr int landscapeWaterRangeVersion = 16;
 inline constexpr int fjordFlankVersion = 17;
 inline constexpr int isthmusCoastVersion = 18;
-inline constexpr int latestGeneratorVersion = isthmusCoastVersion;
+inline constexpr int reliefLandformsVersion = 19;
+inline constexpr int latestGeneratorVersion = reliefLandformsVersion;
 
-enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
+enum class Landscape {
+    Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
+    MountainSpine, HighBasin, MesaCountry, VolcanicCaldera, RiftValley
+};
 
 struct WaterCoverageRange {
     int minimum = 0;
@@ -44,6 +48,11 @@ inline constexpr std::array landscapePresets{
     LandscapePreset{"isthmus", "Isthmus", 55, 25, {45, 88}},
     LandscapePreset{"river-delta", "River delta", 24, 30, {16, 45}},
     LandscapePreset{"rivers", "Rivers", 18, 20, {0, 38}},
+    LandscapePreset{"mountain-spine", "Mountain spine", 0, 0, {0, 0}},
+    LandscapePreset{"high-basin", "High basin", 0, 0, {0, 0}},
+    LandscapePreset{"mesa-country", "Mesa country", 0, 0, {0, 0}},
+    LandscapePreset{"volcanic-caldera", "Volcanic caldera", 0, 0, {0, 0}},
+    LandscapePreset{"rift-valley", "Rift valley", 0, 0, {0, 0}},
 };
 
 struct BeachSettings {
@@ -80,6 +89,7 @@ struct LandscapeShapeSettings {
     int atollBridges = 0;
     int deltaArms = 3;
     int rivers = 3;
+    bool riftRiver = false;
 
     bool operator==(const LandscapeShapeSettings&) const = default;
 };
@@ -100,6 +110,11 @@ struct TerrainSetup {
 
     bool operator==(const TerrainSetup&) const = default;
 };
+
+inline bool UsesLandformRelief(Landscape landscape)
+{
+    return landscape >= Landscape::MountainSpine && landscape <= Landscape::RiftValley;
+}
 
 inline bool UsesLakeCoverage(const TerrainSetup& setup)
 {

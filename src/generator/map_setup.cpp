@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 11;
+constexpr int formatVersion = 12;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -231,9 +231,10 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
          (version < 10 || Field(islands, "borderConnections", terrain.islands.borderConnections)))) return false;
     Members shape;
     return version < 11 ||
-        (Field(fields, "shape", shape) && shape.size() == 3 &&
+        (Field(fields, "shape", shape) && shape.size() == (version >= 12 ? 4U : 3U) &&
          Field(shape, "atollBridges", terrain.shape.atollBridges) && Field(shape, "deltaArms", terrain.shape.deltaArms) &&
-         Field(shape, "rivers", terrain.shape.rivers));
+         Field(shape, "rivers", terrain.shape.rivers) &&
+         (version < 12 || Field(shape, "riftRiver", terrain.shape.riftRiver)));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -389,7 +390,8 @@ std::string EncodeSetup(const MapSettings& settings)
                                 {"borderConnections", NumberText(terrain.islands.borderConnections)}})},
             {"shape", Object({{"atollBridges", NumberText(terrain.shape.atollBridges)},
                                {"deltaArms", NumberText(terrain.shape.deltaArms)},
-                               {"rivers", NumberText(terrain.shape.rivers)}})}})},
+                               {"rivers", NumberText(terrain.shape.rivers)},
+                               {"riftRiver", terrain.shape.riftRiver ? "true" : "false"}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

@@ -463,6 +463,9 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             switch (current.setup.landscape) {
             case Landscape::Atoll: host.log("advanced-map-generator atoll land bridges: %d.", shape.atollBridges); break;
             case Landscape::RiverDelta: host.log("advanced-map-generator delta arms: %d.", shape.deltaArms); break;
+            case Landscape::RiftValley:
+                host.log("advanced-map-generator rift valley river: %s.", shape.riftRiver ? "on" : "off");
+                break;
             case Landscape::Rivers:
                 if (map_generator::UsesLakeCoverage(current.setup)) {
                     host.log("advanced-map-generator river count: %d, lake coverage %.1f%%, target %d%%.",
@@ -496,7 +499,7 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
                      preview->coastPercent, preview->hillCount);
             host.log("advanced-map-generator selected biome %s, landscape %s.", biomes[BiomeIndex(current.biome)].name,
                      map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name);
-            if (current.setup.generatorVersion > 1) {
+            if (current.setup.generatorVersion > 1 && !map_generator::UsesLandformRelief(current.setup.landscape)) {
                 host.log("advanced-map-generator peak rise %.1f m, maximum hill slope %.2f deg.",
                          preview->maxHillRise, preview->maxHillSlope);
             }
@@ -527,9 +530,13 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         host.log("advanced-map-generator preview ready: seed %llu, water %.1f%%, coast %.1f%%, hills %d, %zu planned customs houses.",
                  static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                  preview->coastPercent, preview->hillCount, previewCustoms.sites.size());
-        host.log("advanced-map-generator preview landscape %s, water target %d%%.",
-                 map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name,
-                 current.setup.waterPercent);
+        const auto* landscapeName = map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name;
+        if (map_generator::UsesLandformRelief(current.setup.landscape)) {
+            host.log("advanced-map-generator preview landscape %s.", landscapeName);
+        } else {
+            host.log("advanced-map-generator preview landscape %s, water target %d%%.",
+                     landscapeName, current.setup.waterPercent);
+        }
         const auto& beach = current.setup.beach;
         host.log("advanced-map-generator preview beach %s, angle %.2f to %.2f deg.",
                  beach.varied ? "varied" : "fixed", beach.varied ? beach.minAngle : beach.fixedAngle,
@@ -776,10 +783,11 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     const bool shapedBorder = setup.generatorVersion >= map_generator::landscapeBorderVersion &&
         setup.landscape != Landscape::Classic;
     const bool lakesOnly = map_generator::UsesLakeCoverage(setup);
+    const bool reliefLandform = map_generator::UsesLandformRelief(setup.landscape);
     const float coverage = lakesOnly ? layout.lakePercent : layout.waterPercent;
-    const bool waterMissed = std::abs(coverage - static_cast<float>(setup.waterPercent)) >= 0.5f;
+    const bool waterMissed = !reliefLandform && std::abs(coverage - static_cast<float>(setup.waterPercent)) >= 0.5f;
     const bool coastMissed = !shapedBorder && std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
-    const bool hillsMissed = layout.hillCount != setup.hillCount;
+    const bool hillsMissed = !reliefLandform && layout.hillCount != setup.hillCount;
     const bool islandsMissed = setup.landscape == Landscape::Archipelago &&
         setup.islands.count > 0 && layout.islandCount != setup.islands.count;
     const bool connectionsMissed = shapedBorder && setup.landscape == Landscape::Archipelago &&
@@ -915,6 +923,9 @@ void DrawLandscapeShapeSettings()
     case Landscape::Rivers:
         ImGui::SliderInt("River count", &shape.rivers, 1, LandscapeShapeSettings::maxRivers, "%d", clamp);
         break;
+    case Landscape::RiftValley:
+        ImGui::Checkbox("River on valley floor", &shape.riftRiver);
+        break;
     default: break;
     }
 }
@@ -948,25 +959,29 @@ void DrawTerrainSettings()
         }
         ImGui::EndCombo();
     }
-    const bool lakesOnly = map_generator::UsesLakeCoverage(settings);
-    const auto range = map_generator::WaterLimits(settings);
-    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, range.minimum, range.maximum, "%d", clamp);
-    if (previewTexture && ImGui::IsItemHovered()) {
-        if (lakesOnly) {
-            ImGui::SetTooltip("Lake coverage range: %d to %d%%\nLakes: %.1f%%\nTotal water: %.1f%%",
-                              range.minimum, range.maximum, preview->lakePercent, preview->waterPercent);
-        } else {
-            ImGui::SetTooltip("Water coverage range: %d to %d%%\nWater inside the playable border: %.1f%%\nCoastal border: %.1f%%",
-                              range.minimum, range.maximum, preview->waterPercent, preview->coastPercent);
+    const bool reliefLandform = map_generator::UsesLandformRelief(settings.landscape);
+    if (!reliefLandform) {
+        const bool lakesOnly = map_generator::UsesLakeCoverage(settings);
+        const auto range = map_generator::WaterLimits(settings);
+        ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, range.minimum, range.maximum, "%d", clamp);
+        if (previewTexture && ImGui::IsItemHovered()) {
+            if (lakesOnly) {
+                ImGui::SetTooltip("Lake coverage range: %d to %d%%\nLakes: %.1f%%\nTotal water: %.1f%%",
+                                  range.minimum, range.maximum, preview->lakePercent, preview->waterPercent);
+            } else {
+                ImGui::SetTooltip("Water coverage range: %d to %d%%\nWater inside the playable border: %.1f%%\nCoastal border: %.1f%%",
+                                  range.minimum, range.maximum, preview->waterPercent, preview->coastPercent);
+            }
+        }
+        if (settings.landscape == Landscape::Classic || settings.generatorVersion < map_generator::landscapeBorderVersion) {
+            ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+        }
+        if (settings.landscape == Landscape::Archipelago && settings.generatorVersion >= map_generator::islandControlsVersion) {
+            DrawIslandSettings();
         }
     }
-    if (settings.landscape == Landscape::Classic || settings.generatorVersion < map_generator::landscapeBorderVersion) {
-        ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
-    }
-    if (settings.landscape == Landscape::Archipelago && settings.generatorVersion >= map_generator::islandControlsVersion) {
-        DrawIslandSettings();
-    }
     DrawLandscapeShapeSettings();
+    if (reliefLandform && !(settings.landscape == Landscape::RiftValley && settings.shape.riftRiver)) return;
     using map_generator::BeachSettings;
     auto& beach = settings.beach;
     int beachMode = beach.varied ? 1 : 0;
@@ -984,6 +999,7 @@ void DrawTerrainSettings()
         ImGui::SliderFloat("Beach angle (deg)", &beach.fixedAngle, BeachSettings::minAllowedAngle,
                            BeachSettings::maxAllowedAngle, "%.2f", clamp);
     }
+    if (reliefLandform) return;
     ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
     ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
     ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
