@@ -673,3 +673,16 @@ The normal and active slider handles use lighter colors. The dark value text kee
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-slider-contrast/plugins` matches the build. SHA-256 `9184158b9511c9d28333b45e7648a61111e2c4d28fb89c61c81bab3933c5ccf7`. |
 | Value text contrast | Pass in local check | The contrast between the enabled value text and the handle is 5.45:1 at rest and 8.86:1 while dragging. |
 | In-game readability | Pending | Drag a slider through the center and check that its number stays readable. |
+
+### Advanced deposit controls in 0.10.2
+
+The normal **Deposits** view shows resource availability, count, richness, and **Reroll**. **Advanced** shows the minimum and maximum patch area, spacing, and editable reroll seed for each resource. Closing the advanced controls keeps their values. **Hard Steel** has its own gap control.
+
+The map seed and resource seed give repeatable patch areas within the selected range. Equal limits give patches with the same area. Setup format 3 stores both area limits. When the plugin reads format 1 or 2, it uses the old area for both limits.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-advanced-deposits/plugins` matches the build. SHA-256 `3b58d53f8ff2d8a740e12124c40267a3444768b1ce6d7e0a9859b4fe6646490a`. |
+| Patch area and setup codes | Pass in local checks | The range of 0.50 to 2.50 km2 with map seed 1 and coal seed 42 gave five coal patches from 0.88 to 2.45 km2. The plan repeated exactly. Older setup formats loaded, and the default ore and gravel checksums still matched. |
+| Normal and advanced views | Pass in local check | `build/check_preview.cmd` checked the advanced table and the normal table, kept the same window bounds, and verified that the settings stayed in place when the advanced table closed. |
+| In-game controls | Pending | Set a size range and a reroll seed. Preview, close the advanced view, and check that the preview keeps the selected settings. |

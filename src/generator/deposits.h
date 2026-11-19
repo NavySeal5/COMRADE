@@ -18,9 +18,12 @@ inline constexpr std::size_t depositOutlineSize = 32;
 
 struct DepositSettings {
     static constexpr int maxCount = 32;
+    static constexpr float minAllowedArea = 0.25f;
+    static constexpr float maxAllowedArea = 4.0f;
     bool enabled = true;
     int richness = 75;
-    float areaKm2 = 1.0f;
+    float minAreaKm2 = 1.0f;
+    float maxAreaKm2 = 1.0f;
     float spacingKm = 2.0f;
     int count = 5;
     std::uint64_t seed = 0;
@@ -65,6 +68,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
                          int generatorVersion = latestGeneratorVersion);
 std::array<float, 2> DepositOutlineOffset(const DepositPatch& patch, std::size_t vertex);
 float DepositRadiusAt(const DepositPatch& patch, float dx, float dy);
+float DepositAreaKm2(const DepositPatch& patch);
 unsigned DepositRichnessAt(unsigned peak, float radiusFraction);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan);

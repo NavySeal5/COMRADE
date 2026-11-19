@@ -115,12 +115,20 @@ unsigned DepositRichnessAt(unsigned peak, float radiusFraction)
     return std::max(1U, static_cast<unsigned>(peak * (0.25f + 0.75f * falloff) + 0.5f));
 }
 
+float DepositAreaKm2(const DepositPatch& patch)
+{
+    const float radiusKm = patch.radius * texelMetres / 1000.0f;
+    return std::numbers::pi_v<float> * radiusKm * radiusKm;
+}
+
 bool IsValid(const DepositSetup& setup)
 {
     return setup.steelSpacingKm >= 0.0f && setup.steelSpacingKm <= DepositSetup::maxSteelSpacingKm &&
         std::ranges::all_of(setup.resources, [](const DepositSettings& settings) {
             return settings.richness >= 0 && settings.richness <= 100 &&
-                   settings.areaKm2 >= 0.25f && settings.areaKm2 <= 4.0f &&
+                   settings.minAreaKm2 >= DepositSettings::minAllowedArea &&
+                   settings.minAreaKm2 <= settings.maxAreaKm2 &&
+                   settings.maxAreaKm2 <= DepositSettings::maxAllowedArea &&
                    settings.spacingKm >= 0.0f && settings.spacingKm <= 6.0f &&
                    settings.count >= 0 && settings.count <= DepositSettings::maxCount;
         });
@@ -148,14 +156,21 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         const int count = settings.RequestedCount();
         if (count == 0) continue;
 
-        const float radius = 1000.0f * std::sqrt(settings.areaKm2 / std::numbers::pi_v<float>) / texelMetres;
         const auto richness = static_cast<std::uint8_t>((settings.richness * 255 + 50) / 100);
         auto state = Mix(seed ^ (0xc465c7e1da2c57d1ULL + 0x9e3779b97f4a7c15ULL * type));
         if (settings.seed != 0) state = Mix(state ^ Mix(settings.seed));
         auto shapeState = Mix(state ^ 0x50c89909a3a95297ULL);
+        auto sizeState = Mix(state ^ 0x63bf7a4cb2894401ULL);
+        const auto nextPatch = [&] {
+            const float fraction = static_cast<float>(Next(sizeState) >> 40) / 16777216.0f;
+            const float area = std::lerp(settings.minAreaKm2, settings.maxAreaKm2, fraction);
+            const float radius = 1000.0f * std::sqrt(area / std::numbers::pi_v<float>) / texelMetres;
+            DepositPatch patch{0, 0, radius, richness};
+            if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
+            return patch;
+        };
         auto& patches = plan[type];
-        DepositPatch patch{0, 0, radius, richness};
-        if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
+        auto patch = nextPatch();
         for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < count; ++attempt) {
             const float bound = BoundingRadius(patch);
             const auto margin = static_cast<int>(std::ceil((bound + accessMarginMetres / texelMetres) / texelsPerCell));
@@ -189,7 +204,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
             patch.column = x;
             patch.row = y;
             patches.push_back(patch);
-            if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
+            patch = nextPatch();
         }
     }
     return plan;

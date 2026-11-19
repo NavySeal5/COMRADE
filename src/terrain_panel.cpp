@@ -67,6 +67,7 @@ auto showDeposits = [] {
     return visible;
 }();
 bool showCustoms = true;
+bool showAdvancedDeposits = false;
 char seedText[21] = "1";
 MapSettings previewSettings;
 DepositPlan previewDeposits;
@@ -360,16 +361,16 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
                 const auto& resource = result.settings.deposits.resources[type];
                 const auto& patches = previewDeposits[type];
-                host.log("advanced-map-generator %s deposits: %zu patches, target area %.2f km2, spacing %.2f km, richness %d%%, enabled %d.",
-                         map_generator::depositNames[type], patches.size(), resource.areaKm2,
+                host.log("advanced-map-generator %s deposits: %zu patches, area %.2f to %.2f km2, spacing %.2f km, richness %d%%, enabled %d.",
+                         map_generator::depositNames[type], patches.size(), resource.minAreaKm2, resource.maxAreaKm2,
                          resource.spacingKm, resource.richness, static_cast<int>(resource.enabled));
                 host.log("advanced-map-generator %s requested %d patches, deposit seed %llu.",
                          map_generator::depositNames[type], resource.RequestedCount(),
                          static_cast<unsigned long long>(resource.seed));
                 for (const auto& patch : patches) {
-                    host.log("advanced-map-generator %s center (%d, %d) radius %.3f texels, richness byte %u.",
+                    host.log("advanced-map-generator %s center (%d, %d) radius %.3f texels, richness byte %u, area %.3f km2.",
                              map_generator::depositNames[type], patch.column, patch.row, patch.radius,
-                             static_cast<unsigned>(patch.richness));
+                             static_cast<unsigned>(patch.richness), map_generator::DepositAreaKm2(patch));
                 }
             }
             if (result.settings.deposits.hardSteel) {
@@ -500,8 +501,8 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
         ImGui::BeginTooltip();
         for (std::size_t type = 0; type < hoveredPatches.size(); ++type) {
             if (const auto* patch = hoveredPatches[type]) {
-                ImGui::Text("%s   %.0f%% peak richness", map_generator::depositNames[type],
-                            patch->richness * (100.0 / 255.0));
+                ImGui::Text("%s   %.0f%% peak richness   %.2f km2", map_generator::depositNames[type],
+                            patch->richness * (100.0 / 255.0), map_generator::DepositAreaKm2(*patch));
             }
         }
         ImGui::EndTooltip();
@@ -532,7 +533,11 @@ void DrawDepositLegend()
             } else {
                 ImGui::TextDisabled("%zu/%d", count, target);
             }
-            ImGui::SetItemTooltip("%.2f km2 total", static_cast<double>(count) * resource.areaKm2);
+            if (ImGui::IsItemHovered()) {
+                double area = 0.0;
+                for (const auto& patch : previewDeposits[type]) area += map_generator::DepositAreaKm2(patch);
+                ImGui::SetTooltip("%.2f km2 total", area);
+            }
         }
     }
     ImGui::TextDisabled("Brighter fill shows");
@@ -641,15 +646,55 @@ void DrawTerrainSettings()
     ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
 }
 
+void DrawAdvancedDeposits()
+{
+    using map_generator::DepositSettings;
+    if (!ImGui::BeginTable("Advanced deposit settings", 5, tableStyle)) return;
+    ImGui::TableSetupColumn("Resource", ImGuiTableColumnFlags_WidthStretch, 1.3f);
+    ImGui::TableSetupColumn("Min area", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Max area", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Spacing", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Reroll seed", ImGuiTableColumnFlags_WidthStretch, 1.8f);
+    ImGui::TableHeadersRow();
+    for (std::size_t type = 0; type < depositSettings.resources.size(); ++type) {
+        auto& resource = depositSettings.resources[type];
+        ImGui::PushID(static_cast<int>(type));
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(map_generator::depositNames[type]);
+        ImGui::TableSetColumnIndex(1);
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::SliderFloat("##Min area", &resource.minAreaKm2, DepositSettings::minAllowedArea,
+                               DepositSettings::maxAllowedArea, "%.2f", clamp)) {
+            resource.maxAreaKm2 = std::max(resource.minAreaKm2, resource.maxAreaKm2);
+        }
+        ImGui::TableSetColumnIndex(2);
+        ImGui::SetNextItemWidth(-1.0f);
+        if (ImGui::SliderFloat("##Max area", &resource.maxAreaKm2, DepositSettings::minAllowedArea,
+                               DepositSettings::maxAllowedArea, "%.2f", clamp)) {
+            resource.minAreaKm2 = std::min(resource.minAreaKm2, resource.maxAreaKm2);
+        }
+        ImGui::TableSetColumnIndex(3);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::SliderFloat("##Patch spacing", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
+        ImGui::TableSetColumnIndex(4);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputScalar("##Reroll seed", ImGuiDataType_U64, &resource.seed, nullptr, nullptr, nullptr,
+                           ImGuiInputTextFlags_CharsDecimal);
+        ImGui::PopID();
+    }
+    ImGui::EndTable();
+    ImGui::TextDisabled("Area in km2. Spacing in km.");
+}
+
 bool DrawDepositSettings(bool validSeed)
 {
     bool reroll = false;
-    if (!ImGui::BeginTable("Deposit settings", 6, tableStyle)) return reroll;
+    if (!ImGui::BeginTable("Deposit settings", 4, tableStyle)) return reroll;
     ImGui::TableSetupColumn("Generate", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 0.70f);
     ImGui::TableSetupColumn("Rich. %", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("Area", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("Spacing", ImGuiTableColumnFlags_WidthStretch);
     const float buttonWidth = ImGui::CalcTextSize("Reroll").x + 2.0f * ImGui::GetStyle().FramePadding.x;
     ImGui::TableSetupColumn("##Reroll controls", ImGuiTableColumnFlags_WidthFixed, buttonWidth);
     ImGui::TableHeadersRow();
@@ -666,14 +711,8 @@ bool DrawDepositSettings(bool validSeed)
         ImGui::TableSetColumnIndex(2);
         ImGui::SetNextItemWidth(-1.0f);
         ImGui::SliderInt("##Richness", &resource.richness, 0, 100, "%d%%", clamp);
-        ImGui::TableSetColumnIndex(3);
-        ImGui::SetNextItemWidth(-1.0f);
-        ImGui::SliderFloat("##Patch area", &resource.areaKm2, 0.25f, 4.0f, "%.2f", clamp);
-        ImGui::TableSetColumnIndex(4);
-        ImGui::SetNextItemWidth(-1.0f);
-        ImGui::SliderFloat("##Patch spacing", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
         ImGui::EndDisabled();
-        ImGui::TableSetColumnIndex(5);
+        ImGui::TableSetColumnIndex(3);
         ImGui::BeginDisabled(!validSeed || resource.RequestedCount() == 0);
         if (ImGui::Button("Reroll")) {
             ++resource.seed;
@@ -687,14 +726,15 @@ bool DrawDepositSettings(bool validSeed)
         ImGui::PopID();
     }
     ImGui::EndTable();
-    ImGui::TextDisabled("Area in km2. Spacing in km.");
     ImGui::Spacing();
+    ImGui::Checkbox("Advanced", &showAdvancedDeposits);
+    if (showAdvancedDeposits) DrawAdvancedDeposits();
     ImGui::Checkbox("Hard Steel", &depositSettings.hardSteel);
-    ImGui::BeginDisabled(!depositSettings.hardSteel);
-    ImGui::SliderFloat("Coal and iron gap (km)", &depositSettings.steelSpacingKm, 0.0f,
-                       DepositSetup::maxSteelSpacingKm, "%.2f", clamp);
-    ImGui::EndDisabled();
-    if (depositSettings.hardSteel) ImGui::TextDisabled("Distance between patch edges.");
+    if (depositSettings.hardSteel) {
+        ImGui::SliderFloat("Coal and iron gap (km)", &depositSettings.steelSpacingKm, 0.0f,
+                           DepositSetup::maxSteelSpacingKm, "%.2f", clamp);
+        ImGui::TextDisabled("Distance between patch edges.");
+    }
     return reroll;
 }
 
