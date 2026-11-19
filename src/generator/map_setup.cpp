@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 3;
+constexpr int formatVersion = 4;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -212,7 +212,8 @@ bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
 {
     const bool extended = version >= 2;
     const bool areaRange = version >= 3;
-    const std::size_t fieldCount = areaRange ? 7U : extended ? 6U : 4U;
+    const bool borderDistance = version >= 4;
+    const std::size_t fieldCount = (areaRange ? 7U : extended ? 6U : 4U) + (borderDistance ? 1U : 0U);
     Members resources;
     if (!Field(root, "deposits", resources) || resources.size() != deposits.resources.size()) return false;
     for (std::size_t type = 0; type < deposits.resources.size(); ++type) {
@@ -233,6 +234,7 @@ bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
             if (!Field(fields, "count", deposit.count) || !Field(fields, "seed", seed) ||
                 !ParseSeed(seed, deposit.seed)) return false;
         }
+        if (borderDistance && !Field(fields, "borderDistanceKm", deposit.borderDistanceKm)) return false;
     }
     Members steel;
     return !extended || (Field(root, "hardSteel", steel) && steel.size() == 2 &&
@@ -292,7 +294,7 @@ std::string EncodeDeposits(const DepositSetup& deposits)
             {"richness", NumberText(deposit.richness)}, {"minAreaKm2", NumberText(deposit.minAreaKm2)},
             {"maxAreaKm2", NumberText(deposit.maxAreaKm2)},
             {"spacingKm", NumberText(deposit.spacingKm)}, {"count", NumberText(deposit.count)},
-            {"seed", Quoted(NumberText(deposit.seed))}}));
+            {"seed", Quoted(NumberText(deposit.seed))}, {"borderDistanceKm", NumberText(deposit.borderDistanceKm)}}));
     }
     result.push_back('}');
     return result;

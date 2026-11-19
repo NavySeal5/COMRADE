@@ -433,9 +433,9 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
                 host.log("advanced-map-generator %s deposits: %zu patches, area %.2f to %.2f km2, spacing %.2f km, richness %d%%, enabled %d.",
                          map_generator::depositNames[type], patches.size(), resource.minAreaKm2, resource.maxAreaKm2,
                          resource.spacingKm, resource.richness, static_cast<int>(resource.enabled));
-                host.log("advanced-map-generator %s requested %d patches, deposit seed %llu.",
+                host.log("advanced-map-generator %s requested %d patches, deposit seed %llu, minimum border distance %.2f km.",
                          map_generator::depositNames[type], resource.RequestedCount(),
-                         static_cast<unsigned long long>(resource.seed));
+                         static_cast<unsigned long long>(resource.seed), resource.borderDistanceKm);
                 for (const auto& patch : patches) {
                     host.log("advanced-map-generator %s center (%d, %d) radius %.3f texels, richness byte %u, area %.3f km2.",
                              map_generator::depositNames[type], patch.column, patch.row, patch.radius,
@@ -731,12 +731,13 @@ void DrawTerrainSettings()
 void DrawAdvancedDeposits()
 {
     using map_generator::DepositSettings;
-    if (!ImGui::BeginTable("Advanced deposit settings", 5, tableStyle)) return;
+    if (!ImGui::BeginTable("Advanced deposit settings", 6, tableStyle)) return;
     ImGui::TableSetupColumn("Resource", ImGuiTableColumnFlags_WidthStretch, 1.3f);
     ImGui::TableSetupColumn("Min area", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableSetupColumn("Max area", ImGuiTableColumnFlags_WidthStretch);
     ImGui::TableSetupColumn("Spacing", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn("Reroll seed", ImGuiTableColumnFlags_WidthStretch, 1.8f);
+    ImGui::TableSetupColumn("Border", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("Seed", ImGuiTableColumnFlags_WidthStretch, 1.5f);
     ImGui::TableHeadersRow();
     for (std::size_t type = 0; type < depositSettings.resources.size(); ++type) {
         auto& resource = depositSettings.resources[type];
@@ -762,12 +763,17 @@ void DrawAdvancedDeposits()
         ImGui::SliderFloat("##Patch spacing", &resource.spacingKm, 0.0f, 6.0f, "%.2f", clamp);
         ImGui::TableSetColumnIndex(4);
         ImGui::SetNextItemWidth(-1.0f);
-        ImGui::InputScalar("##Reroll seed", ImGuiDataType_U64, &resource.seed, nullptr, nullptr, nullptr,
+        ImGui::SliderFloat("##Border distance", &resource.borderDistanceKm, 0.0f, DepositSettings::maxBorderDistanceKm,
+                           "%.2f", clamp);
+        ImGui::SetItemTooltip("Minimum distance from the patch edge to the playable border (km).");
+        ImGui::TableSetColumnIndex(5);
+        ImGui::SetNextItemWidth(-1.0f);
+        ImGui::InputScalar("##Seed", ImGuiDataType_U64, &resource.seed, nullptr, nullptr, nullptr,
                            ImGuiInputTextFlags_CharsDecimal);
         ImGui::PopID();
     }
     ImGui::EndTable();
-    ImGui::TextDisabled("Area in km2. Spacing in km.");
+    ImGui::TextDisabled("Area in km2. Distances in km.");
 }
 
 void DrawDepositSettings(bool validSeed)

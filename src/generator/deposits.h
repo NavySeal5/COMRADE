@@ -21,6 +21,7 @@ struct DepositSettings {
     static constexpr int maxCount = 32;
     static constexpr float minAllowedArea = 0.05f;
     static constexpr float maxAllowedArea = 2.0f;
+    static constexpr float maxBorderDistanceKm = TerrainLayout::playableBorderMetres / 1000.0f;
     bool enabled = true;
     int richness = 75;
     float minAreaKm2 = 0.10f;
@@ -28,6 +29,7 @@ struct DepositSettings {
     float spacingKm = 0.50f;
     int count = 5;
     std::uint64_t seed = 0;
+    float borderDistanceKm = 0.0f;
 
     int RequestedCount() const { return enabled && richness > 0 ? count : 0; }
 

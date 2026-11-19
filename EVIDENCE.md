@@ -849,3 +849,16 @@ All six deposit types start with a minimum area of 0.10 km² and a maximum area 
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-smaller-deposits/plugins` matches the build. SHA-256 `e554ccf35bbc51629c42e38f704128f15750fa3d28b2b4c6ae633b46261e49ce`. |
 | Deposit defaults | Pass in local checks | The deposit check verified the area and spacing defaults and measured all 25 patches for seed 1. The preview and setup sharing checks passed. |
 | In-game defaults | Pending | Open a new setup and check **Min area** and **Max area** under **Deposits** → **Advanced**. |
+
+### Deposit border distance in 0.10.18
+
+Each resource has a **Border** slider under **Advanced**. It sets a minimum distance of 0 to 8 km between a patch edge and the playable border. The planner uses a bound that contains the entire patch. A value of 0 uses the existing placement margin. The seed column is labeled **Seed**.
+
+Setup format 4 stores the distance for each resource. Formats 1 to 3 use a distance of 0 km.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-smaller-deposits/plugins` matches the build. SHA-256 `a60dd2c8148cc4dbbeb6a3c37a4d9bc6281720606972c90ebee93dcb1ada3a99`. |
+| Placement and setup codes | Pass in local checks | The deposit control check verified a 2.50 km coal distance, a separate 1.50 km iron distance with Hard Steel, and the shortage at 8 km. The shape and setup sharing checks passed. |
+| Advanced preview control | Pass in local check | The preview check changed the gravel border distance and verified that the new preview used it after slider release. |
+| In-game control | Pending | Open **Deposits** → **Advanced**, set one resource's **Border** to 2.50 km, and check its patches after the preview refreshes. |

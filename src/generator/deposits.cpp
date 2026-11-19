@@ -127,6 +127,14 @@ int AccessMargin(float bound)
     return static_cast<int>(std::ceil((bound + accessMarginMetres / texelMetres) / texelsPerCell));
 }
 
+int PlacementMargin(float bound, int accessMargin, float borderDistanceKm)
+{
+    constexpr float mapInset = worldMetres * 0.5f - TerrainLayout::playableBorderMetres;
+    const float fromMapEdge = mapInset + borderDistanceKm * 1000.0f + bound * texelMetres;
+    const int first = static_cast<int>(std::ceil(fromMapEdge / cellMetres));
+    return std::max(accessMargin, first - TerrainLayout::playableMin);
+}
+
 bool SuitableGround(const std::vector<int>& unsuitable, int column, int row, int margin)
 {
     constexpr int size = TerrainLayout::size;
@@ -150,8 +158,9 @@ SteelSites ChooseSteelSites(std::uint64_t seed, float angle, const DepositSetup&
         const float bound = 1.35f * RadiusForArea(typicalArea);
         clearance[type] = halfGap + bound;
         const int margin = AccessMargin(bound);
-        for (int row = TerrainLayout::playableMin + margin; row <= TerrainLayout::playableMax - margin; row += 4) {
-            for (int column = TerrainLayout::playableMin + margin; column <= TerrainLayout::playableMax - margin;
+        const int inset = PlacementMargin(bound, margin, settings.borderDistanceKm);
+        for (int row = TerrainLayout::playableMin + inset; row <= TerrainLayout::playableMax - inset; row += 4) {
+            for (int column = TerrainLayout::playableMin + inset; column <= TerrainLayout::playableMax - inset;
                  column += 4) {
                 if (SuitableGround(unsuitable, column, row, margin)) {
                     candidates[type].push_back({column * texelsPerCell, row * texelsPerCell});
@@ -259,6 +268,7 @@ bool IsValid(const DepositSetup& setup)
                    settings.minAreaKm2 <= settings.maxAreaKm2 &&
                    settings.maxAreaKm2 <= DepositSettings::maxAllowedArea &&
                    settings.spacingKm >= 0.0f && settings.spacingKm <= 6.0f &&
+                   settings.borderDistanceKm >= 0.0f && settings.borderDistanceKm <= DepositSettings::maxBorderDistanceKm &&
                    settings.count >= 0 && settings.count <= DepositSettings::maxCount;
         });
 }
@@ -309,8 +319,10 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < count; ++attempt) {
             const float bound = BoundingRadius(patch);
             const int margin = AccessMargin(bound);
-            const int first = TerrainLayout::playableMin + margin;
-            const int last = TerrainLayout::playableMax - margin;
+            const int inset = PlacementMargin(bound, margin, settings.borderDistanceKm);
+            const int first = TerrainLayout::playableMin + inset;
+            const int last = TerrainLayout::playableMax - inset;
+            if (first > last) break;
             const int column = first + static_cast<int>(Next(state) % (last - first + 1));
             const int row = first + static_cast<int>(Next(state) % (last - first + 1));
             if (!SuitableGround(unsuitable, column, row, margin)) continue;

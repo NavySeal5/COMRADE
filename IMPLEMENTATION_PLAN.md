@@ -28,6 +28,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Deposit richness (%) | Deposit intensity for each type on a 0–100% scale. Check the in-game mine preview at known sample points. |
 | Deposit patch area (km²) | Target surface area of each patch for the selected type. Set both area limits from 0.05 to 2.00 km². Show the number and area of the patches that fit. Use a versioned default target count for each type. |
 | Deposit spacing (km) | Minimum horizontal distance between planned patch centres of the same type. Keep same-type patches distinct. |
+| Deposit border distance (km) | Minimum distance between the edge of a deposit patch and the playable border. Set this distance for each resource. |
 | Customs house count and type | Enter counts by stock house type for each faction. The sum gives that faction's total. Identify each type by its name and verified road and rail connections. |
 | Customs house spacing (km) | Minimum distance between houses along the same continuous faction border. Spread sites along eligible segments. Check footprints and access across all segments. |
 
