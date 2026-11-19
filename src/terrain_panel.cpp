@@ -635,7 +635,7 @@ constexpr auto tableStyle = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInner
 void DrawTerrainSettings()
 {
     DrawBiomeSelection();
-    if (settings.generatorVersion == 1 && ImGui::Button("Use new terrain and deposits")) {
+    if (settings.generatorVersion < map_generator::latestGeneratorVersion && ImGui::Button("Use current generator")) {
         settings.generatorVersion = map_generator::latestGeneratorVersion;
     }
     ImGui::Spacing();

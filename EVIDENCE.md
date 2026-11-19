@@ -686,3 +686,16 @@ The map seed and resource seed give repeatable patch areas within the selected r
 | Patch area and setup codes | Pass in local checks | The range of 0.50 to 2.50 km2 with map seed 1 and coal seed 42 gave five coal patches from 0.88 to 2.45 km2. The plan repeated exactly. Older setup formats loaded, and the default ore and gravel checksums still matched. |
 | Normal and advanced views | Pass in local check | `build/check_preview.cmd` checked the advanced table and the normal table, kept the same window bounds, and verified that the settings stayed in place when the advanced table closed. |
 | In-game controls | Pending | Set a size range and a reroll seed. Preview, close the advanced view, and check that the preview keeps the selected settings. |
+
+### Hard Steel distribution in 0.10.3
+
+Generator version 3 gives coal and iron several placement areas across the map. It selects these areas from dry land and keeps at least the selected gap between the full patch bounds. A large gap or limited dry land can reduce the number of patches that fit. The placement areas use the map seed and the deposit settings. Each resource seed changes only its own patches.
+
+Older setup codes keep their generator version and layout. Select **Use current generator** on the **Terrain** tab to apply the new placement to an older setup.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-hard-steel/plugins` matches the build. SHA-256 `ebe96f794ab4d3e9b72b6364090438ad96f61e52a264357b997ee80f5aea684e`. |
+| Deposit distribution and gap | Pass in local check | `build/check_deposit_controls.cmd` placed 7 coal and 4 iron patches on seed 1 with a 0.50 km gap. No straight line could put all coal centers on one side and all iron centers on the other. Generator version 2 kept the two groups on opposite sides. The smallest measured distance between the new patch bounds was 3.02 km for this setup. The check also measured patch separation and checked independent rerolls across several map seeds and gaps from 0 to 8 km. |
+| Preview, setup codes, and default deposits | Pass in local checks | `build/check_preview.cmd`, `build/check_sharing.cmd`, `build/check_deposits.cmd`, and `build/check_shapes.cmd` passed. The default ore and gravel checksums matched the prior build. |
+| In-game placement | Pending | Preview seed 1 with 7 coal patches, 4 iron patches, and a 0.50 km gap. Reroll coal and check that iron stays in place. Compare the last preview with the generated map. |

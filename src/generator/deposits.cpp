@@ -18,6 +18,55 @@ constexpr float accessMarginMetres = 120.0f;
 constexpr float maxGradient = 0.14054f; // tan(8 degrees)
 constexpr float angleStep = 2.0f * std::numbers::pi_v<float> / depositOutlineSize;
 
+struct SteelSite { float x, y; std::size_t type; };
+using SteelSites = std::array<SteelSite, 64>;
+
+SteelSites MakeSteelSites(std::uint64_t seed, float pitch, float axisX, float axisY)
+{
+    constexpr float midpoint = resourceMapSize * 0.5f;
+    auto state = Mix(seed ^ 0x07895a3b4280cfd6ULL);
+    const auto jitter = [&] {
+        return (static_cast<float>(Next(state) >> 40) / 16777216.0f - 0.5f) * 0.28f;
+    };
+    SteelSites sites{};
+    for (int row = 0; row < 8; ++row) {
+        for (int column = 0; column < 8; ++column) {
+            const float u = (column - 3.5f + jitter()) * pitch;
+            const float v = (row - 3.5f + jitter()) * pitch;
+            sites[row * 8 + column] = {midpoint + u * axisX - v * axisY, midpoint + u * axisY + v * axisX,
+                                       (row + column) % 2 == 0 ? coalIndex : ironIndex};
+        }
+    }
+    return sites;
+}
+
+bool FitsSteelGap(const SteelSites& sites, std::size_t type, float x, float y, float clearance)
+{
+    const SteelSite* own = nullptr;
+    float nearest = 0.0f;
+    for (const auto& site : sites) {
+        if (site.type != type) continue;
+        const float dx = x - site.x;
+        const float dy = y - site.y;
+        const float squared = dx * dx + dy * dy;
+        if (!own || squared < nearest) {
+            own = &site;
+            nearest = squared;
+        }
+    }
+    // Keep the whole patch and half the gap on its side of each opposite-type bisector.
+    // Two buffered patches of different types cannot cross the same bisector.
+    for (const auto& other : sites) {
+        if (other.type == type) continue;
+        const float dx = own->x - other.x;
+        const float dy = own->y - other.y;
+        const float projection = (x - (own->x + other.x) * 0.5f) * dx +
+                                 (y - (own->y + other.y) * 0.5f) * dy;
+        if (projection < clearance * std::sqrt(dx * dx + dy * dy)) return false;
+    }
+    return true;
+}
+
 auto MakeOutline(std::uint64_t seed)
 {
     const auto phase = [&seed] { return angleStep * depositOutlineSize *
@@ -64,6 +113,84 @@ auto UnsuitableCells(const TerrainLayout& terrain)
         }
     }
     return sums;
+}
+
+float RadiusForArea(float area)
+{
+    return 1000.0f * std::sqrt(area / std::numbers::pi_v<float>) / texelMetres;
+}
+
+int AccessMargin(float bound)
+{
+    return static_cast<int>(std::ceil((bound + accessMarginMetres / texelMetres) / texelsPerCell));
+}
+
+bool SuitableGround(const std::vector<int>& unsuitable, int column, int row, int margin)
+{
+    constexpr int size = TerrainLayout::size;
+    const int left = column - margin;
+    const int right = column + margin;
+    const int bottom = row - margin;
+    const int top = row + margin;
+    return unsuitable[top * size + right] - unsuitable[top * size + left] -
+        unsuitable[bottom * size + right] + unsuitable[bottom * size + left] == 0;
+}
+
+SteelSites ChooseSteelSites(std::uint64_t seed, float angle, const DepositSetup& setup,
+                            const std::vector<int>& unsuitable, float halfGap)
+{
+    // Score dry ground for both resources without consulting either reroll seed.
+    std::array<std::vector<std::array<float, 2>>, 2> candidates;
+    std::array<float, 2> clearance{};
+    for (const auto type : {coalIndex, ironIndex}) {
+        const auto& settings = setup.resources[type];
+        const float typicalArea = (settings.minAreaKm2 + settings.maxAreaKm2) * 0.5f;
+        const float bound = 1.35f * RadiusForArea(typicalArea);
+        clearance[type] = halfGap + bound;
+        const int margin = AccessMargin(bound);
+        for (int row = TerrainLayout::playableMin + margin; row <= TerrainLayout::playableMax - margin; row += 4) {
+            for (int column = TerrainLayout::playableMin + margin; column <= TerrainLayout::playableMax - margin;
+                 column += 4) {
+                if (SuitableGround(unsuitable, column, row, margin)) {
+                    candidates[type].push_back({column * texelsPerCell, row * texelsPerCell});
+                }
+            }
+        }
+    }
+    const float gap = setup.steelSpacingKm;
+    const float pitch = std::max(4.0f + 2.0f * std::min(gap, 4.0f), gap + 5.0f) * 1000.0f / texelMetres;
+    SteelSites best{};
+    float bestScore = -1.0f;
+    for (int proposal = 0; proposal < 12; ++proposal) {
+        const float direction = angle + proposal * 0.219f;
+        const float scale = 1.0f + static_cast<float>(proposal % 3) * 0.18f;
+        const auto sites = MakeSteelSites(seed + proposal, pitch * scale, std::cos(direction), std::sin(direction));
+        std::array<float, 2> supply{};
+        std::array<std::array<float, 4>, 2> supplyByQuarter{};
+        for (const auto type : {coalIndex, ironIndex}) {
+            const float weight = 1.0f / setup.resources[type].RequestedCount();
+            for (const auto& [x, y] : candidates[type]) {
+                if (!FitsSteelGap(sites, type, x, y, clearance[type])) continue;
+                constexpr float middle = resourceMapSize * 0.5f;
+                const int quarter = (x >= middle) + 2 * (y >= middle);
+                supplyByQuarter[type][quarter] += weight;
+                supply[type] += weight;
+            }
+        }
+        float mixedSupply = 0.0f;
+        for (std::size_t quarter = 0; quarter < supplyByQuarter[coalIndex].size(); ++quarter) {
+            const float shared = std::min(supplyByQuarter[coalIndex][quarter], supplyByQuarter[ironIndex][quarter]);
+            mixedSupply += std::sqrt(shared);
+        }
+        const float mixWeight = std::max(0.0f, 3.0f - gap);
+        const float score = std::min(supply[coalIndex], supply[ironIndex]) +
+                            0.15f * (supply[coalIndex] + supply[ironIndex]) + mixWeight * mixedSupply;
+        if (score > bestScore) {
+            best = sites;
+            bestScore = score;
+        }
+    }
+    return best;
 }
 
 template<class Write>
@@ -142,7 +269,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         throw std::invalid_argument("The deposit settings or terrain grid are invalid.");
     }
     const auto unsuitable = UnsuitableCells(terrain);
-    // Keep the dividing line independent of the resource seeds so each side can reroll independently.
+    // Keep placement areas independent of the resource seeds so each type can reroll independently.
     const auto steelBits = Mix(seed ^ 0x8c504cafca81d80fULL);
     const float angle = static_cast<float>(steelBits >> 40) / 16777216.0f * 2.0f * std::numbers::pi_v<float>;
     const float steelX = std::cos(angle);
@@ -150,6 +277,8 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
     const float halfSteelGap = setup.steelSpacingKm * 500.0f / texelMetres;
     const bool separateSteel = setup.hardSteel && setup.resources[coalIndex].RequestedCount() > 0 &&
         setup.resources[ironIndex].RequestedCount() > 0;
+    const auto steelSites = separateSteel && generatorVersion >= 3
+        ? ChooseSteelSites(seed, angle, setup, unsuitable, halfSteelGap) : SteelSites{};
     DepositPlan plan;
     for (std::size_t type = 0; type < setup.resources.size(); ++type) {
         const auto& settings = setup.resources[type];
@@ -164,7 +293,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         const auto nextPatch = [&] {
             const float fraction = static_cast<float>(Next(sizeState) >> 40) / 16777216.0f;
             const float area = std::lerp(settings.minAreaKm2, settings.maxAreaKm2, fraction);
-            const float radius = 1000.0f * std::sqrt(area / std::numbers::pi_v<float>) / texelMetres;
+            const float radius = RadiusForArea(area);
             DepositPatch patch{0, 0, radius, richness};
             if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
             return patch;
@@ -173,25 +302,25 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         auto patch = nextPatch();
         for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < count; ++attempt) {
             const float bound = BoundingRadius(patch);
-            const auto margin = static_cast<int>(std::ceil((bound + accessMarginMetres / texelMetres) / texelsPerCell));
+            const int margin = AccessMargin(bound);
             const int first = TerrainLayout::playableMin + margin;
             const int last = TerrainLayout::playableMax - margin;
             const int column = first + static_cast<int>(Next(state) % (last - first + 1));
             const int row = first + static_cast<int>(Next(state) % (last - first + 1));
-            const int left = column - margin;
-            const int right = column + margin;
-            const int bottom = row - margin;
-            const int top = row + margin;
-            if (unsuitable[top * size + right] - unsuitable[top * size + left] -
-                unsuitable[bottom * size + right] + unsuitable[bottom * size + left] != 0) continue;
+            if (!SuitableGround(unsuitable, column, row, margin)) continue;
 
             const int x = static_cast<int>(column * texelsPerCell);
             const int y = static_cast<int>(row * texelsPerCell);
             if (separateSteel && (type == coalIndex || type == ironIndex)) {
-                constexpr float midpoint = resourceMapSize * 0.5f;
-                const float signedDistance = (x - midpoint) * steelX + (y - midpoint) * steelY;
-                const float distanceOnSide = type == coalIndex ? signedDistance : -signedDistance;
-                if (distanceOnSide < halfSteelGap + bound) continue;
+                const float clearance = halfSteelGap + bound;
+                if (generatorVersion >= 3) {
+                    if (!FitsSteelGap(steelSites, type, static_cast<float>(x), static_cast<float>(y), clearance)) continue;
+                } else {
+                    constexpr float midpoint = resourceMapSize * 0.5f;
+                    const float signedDistance = (x - midpoint) * steelX + (y - midpoint) * steelY;
+                    const float distanceOnSide = type == coalIndex ? signedDistance : -signedDistance;
+                    if (distanceOnSide < clearance) continue;
+                }
             }
             const bool tooClose = std::any_of(patches.begin(), patches.end(), [&](const DepositPatch& other) {
                 const int dx = x - other.column;

@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace map_generator {
-inline constexpr int latestGeneratorVersion = 2;
+inline constexpr int latestGeneratorVersion = 3;
 
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
