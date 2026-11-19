@@ -718,7 +718,7 @@ void DrawTerrainSettings()
         settings.generatorVersion = map_generator::latestGeneratorVersion;
     }
     ImGui::Spacing();
-    ImGui::SliderInt("Playable water (%)", &settings.waterPercent, 0, 100, "%d", clamp);
+    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
     if (previewTexture && ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Water inside the playable border\nPreview estimate %.1f%%", preview->waterPercent);
     }

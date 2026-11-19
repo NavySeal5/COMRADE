@@ -829,3 +829,13 @@ The water target uses the area inside the playable border at ±8 km. The **Playa
 | Heightmap water coverage | Pass in local check | `build/check_water_coverage.cmd` measured the generated 2048 × 2048 heightmap inside the playable border and across the full map. The latest logged seed `6350464680973359722` gave 18.04% inside the border and 11.58% across the full map at the 18% inland target. At 22% water and 30% coast, it gave 21.98% inside and 25.67% across the full map. All eight checked heightmaps were within 0.23 percentage points of the playable target. |
 | Windows x64 build and preview | Pass | `build.cmd` and the local preview check passed. The DLL in `build/tesmio-playable-water/plugins` matches the build. SHA-256 `27010464758149fca6edb520703c729a45e7df15952936a21630a81196b67c23`. |
 | In-game control | Pending | Open the terrain tab and hover over **Playable water (%)** after the preview appears. |
+
+### Playable area checks in 0.10.16
+
+The water slider uses its original label, **Water coverage (%)**.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Playable area | Pass in local check | Eight heightmaps met the water target within 0.23 percentage points. The check also verified the coast target on the playable perimeter, hill changes and deposit bounds inside the playable area, and customs house positions on its border. |
+| Windows x64 build and preview | Pass | `build.cmd` and the local preview check passed. The DLL in `build/tesmio-playable-water/plugins` matches the build. SHA-256 `3cc3ae6ee0e65798200e55891b06be3577e41832d672eef15b2a4b93b09eb09a`. |
+| In-game label | Pending | Open **Terrain** and check the **Water coverage (%)** label. |

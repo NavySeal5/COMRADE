@@ -19,7 +19,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 
 | Setting | Meaning |
 | --- | --- |
-| Playable water (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
+| Water coverage (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
 | Coastal border (%) | Percentage of the playable perimeter that touches water connected to the outer map edge. Measure length along the playable perimeter. Show both water and coastal border results. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
@@ -31,7 +31,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Customs house count and type | Enter counts by stock house type for each faction. The sum gives that faction's total. Identify each type by its name and verified road and rail connections. |
 | Customs house spacing (km) | Minimum distance between houses along the same continuous faction border. Spread sites along eligible segments. Check footprints and access across all segments. |
 
-Use the stock border layout and faction assignment for the first release. Check the units against the game before setting ranges and defaults. List the supported ranges and tolerances in the project evidence after calibration. Use the terrain rules to find a layout within those ranges. When constraints conflict, show the achievable values or tell the player which settings to change. Keep the selected seed through this process. Allow a count of zero for either faction. Warn when the selected game mode needs road access and the layout has no usable road customs house.
+Use the stock playable area and its border for map settings. Measure water coverage inside that area and coastal coverage on its perimeter. Place hills and deposits inside the area. Place customs houses on the stock border for each faction. Check the units against the game before setting ranges and defaults. List the supported ranges and tolerances in the project evidence after calibration. Use the terrain rules to find a layout within those ranges. When constraints conflict, show the achievable values or tell the player which settings to change. Keep the selected seed through this process. Allow a count of zero for either faction. Warn when the selected game mode needs road access and the layout has no usable road customs house.
 
 ## Generation, preview, and sharing rules
 
