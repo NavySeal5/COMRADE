@@ -1,11 +1,28 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string_view>
 #include <vector>
 
 namespace map_generator {
-inline constexpr int latestGeneratorVersion = 4;
+inline constexpr int latestGeneratorVersion = 5;
+
+enum class Landscape { Classic, Mainland, SplitMainland, Archipelago };
+
+struct LandscapePreset {
+    const char* id;
+    const char* name;
+    int waterPercent;
+    int coastPercent;
+};
+
+inline constexpr std::array landscapePresets{
+    LandscapePreset{"classic", "Classic", 18, 0},
+    LandscapePreset{"mainland", "Mainland", 25, 25},
+    LandscapePreset{"split-mainland", "Split mainland", 40, 25},
+    LandscapePreset{"archipelago", "Archipelago", 65, 75},
+};
 
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
@@ -16,6 +33,7 @@ struct TerrainSetup {
     int hillHeight = 160;
     int hillSlope = 15;
     int generatorVersion = latestGeneratorVersion;
+    Landscape landscape = Landscape::Classic;
 
     bool operator==(const TerrainSetup&) const = default;
 };

@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 4;
+constexpr int formatVersion = 5;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -199,13 +199,21 @@ bool Field(const Members& members, std::string_view name, Value& value)
     return Read(Find(members, name), value);
 }
 
-bool ReadTerrain(const Members& root, TerrainSetup& terrain)
+bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
 {
     Members fields;
-    return Field(root, "terrain", fields) && fields.size() == 5 &&
-        Field(fields, "waterPercent", terrain.waterPercent) && Field(fields, "coastPercent", terrain.coastPercent) &&
-        Field(fields, "hillCount", terrain.hillCount) && Field(fields, "hillHeight", terrain.hillHeight) &&
-        Field(fields, "hillSlope", terrain.hillSlope);
+    if (!Field(root, "terrain", fields) || fields.size() != (version >= 5 ? 6U : 5U) ||
+        !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
+        !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
+        !Field(fields, "hillSlope", terrain.hillSlope)) return false;
+    if (version < 5) return true;
+
+    std::string id;
+    if (!Field(fields, "landscape", id)) return false;
+    const auto preset = std::ranges::find(landscapePresets, id, &LandscapePreset::id);
+    if (preset == landscapePresets.end()) return false;
+    terrain.landscape = static_cast<Landscape>(preset - landscapePresets.begin());
+    return true;
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -340,7 +348,8 @@ std::string EncodeSetup(const MapSettings& settings)
         {"seed", Quoted(NumberText(terrain.seed))},
         {"terrain", Object({{"waterPercent", NumberText(terrain.waterPercent)}, {"coastPercent", NumberText(terrain.coastPercent)},
             {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
-            {"hillSlope", NumberText(terrain.hillSlope)}})},
+            {"hillSlope", NumberText(terrain.hillSlope)},
+            {"landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id)}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},
@@ -378,7 +387,7 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* areaR
     std::string seed;
     if (!Field(root, "seed", seed) || !ParseSeed(seed, decoded.setup.seed)) return SetupError::Seed;
     const bool extended = versionOfFormat >= 2;
-    if (root.size() != (extended ? 10U : 9U) || !ReadTerrain(root, decoded.setup) ||
+    if (root.size() != (extended ? 10U : 9U) || !ReadTerrain(root, decoded.setup, versionOfFormat) ||
         !ReadDeposits(root, decoded.deposits, versionOfFormat) ||
         !ReadCustoms(root, decoded.customs)) return SetupError::Malformed;
 

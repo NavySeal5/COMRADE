@@ -872,3 +872,16 @@ The warning triangle below the preview also shows customs shortages and names th
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-smaller-deposits/plugins` matches the build. SHA-256 `1469ca061836f27d172c39b16be51852d7a56c59c0861a7c5fd1b9dbb4bc7599`. |
 | Warning icon and customs planner | Pass in local checks | The preview check verified customs warnings when all terrain targets were met. It checked a shortage, a faction without road access, and a plan with no warnings. The customs planner check passed. |
 | In-game warning | Pending | Enable customs counts and set water coverage and coastal border to 100%. Hover over the warning triangle. |
+
+### Landscape presets in 0.11.0
+
+The **Landscape** control offers **Classic**, **Mainland**, **Split mainland**, and **Archipelago**. A preset selection sets starting water and coastal values. Both sliders remain editable. The new generator reserves water channels and land regions before it applies those targets. When a channel needs more water or coast than the player requests, the preview warning shows the difference.
+
+Setup format 5 stores the landscape. Formats 1 to 4 use **Classic** and keep their generator version.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-landscapes/plugins` matches the build. SHA-256 `d853aaaf2dd4c5cb435ac32521898477c513d848b62293d5dc61d102b0552d50`. |
+| Landscapes and coastal targets | Pass in local check | `build/check_landmasses.cmd` checked nine combinations with 64 seeds each. At the starting settings, the three new presets gave one, two, and five connected land regions of at least 5 km², respectively, for every tested seed. For seed 1, the exported heightmaps gave 25.02%, 40.05%, and 64.99% water inside the playable border. The split and archipelago shapes kept their channels with 0% requested water and coast. |
+| Compatibility and preview | Pass in local checks | Setup sharing preserved the landscape and loaded older setup formats as Classic. The preview, deposit controls, and legacy shape checks passed. |
+| In-game landscapes | Pending | Select **Split mainland** and **Archipelago** on **Terrain** without changing the seed. Compare the shapes. Change **Coastal border** and check the preview. Generate one map and compare it with the preview. |

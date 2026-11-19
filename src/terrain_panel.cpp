@@ -422,7 +422,8 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             host.log("advanced-map-generator seed %llu, water %.1f%%, coast %.1f%%, hills %d.",
                      static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                      preview->coastPercent, preview->hillCount);
-            host.log("advanced-map-generator selected biome %s.", biomes[BiomeIndex(current.biome)].name);
+            host.log("advanced-map-generator selected biome %s, landscape %s.", biomes[BiomeIndex(current.biome)].name,
+                     map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name);
             if (current.setup.generatorVersion > 1) {
                 host.log("advanced-map-generator peak rise %.1f m, maximum hill slope %.2f deg.",
                          preview->maxHillRise, preview->maxHillSlope);
@@ -451,6 +452,9 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         host.log("advanced-map-generator preview ready: seed %llu, water %.1f%%, coast %.1f%%, hills %d, %zu planned customs houses.",
                  static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                  preview->coastPercent, preview->hillCount, previewCustoms.sites.size());
+        host.log("advanced-map-generator preview landscape %s, water target %d%%, coastal border target %d%%.",
+                 map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name,
+                 current.setup.waterPercent, current.setup.coastPercent);
     } catch (const std::exception&) {
         error = "Map generation failed. Try again with the same settings.";
     }
@@ -724,6 +728,21 @@ void DrawTerrainSettings()
         settings.generatorVersion = map_generator::latestGeneratorVersion;
     }
     ImGui::Spacing();
+    using map_generator::Landscape;
+    const auto selected = static_cast<std::size_t>(settings.landscape);
+    if (ImGui::BeginCombo("Landscape", map_generator::landscapePresets[selected].name)) {
+        for (std::size_t index = 0; index < map_generator::landscapePresets.size(); ++index) {
+            const auto& preset = map_generator::landscapePresets[index];
+            if (ImGui::Selectable(preset.name, index == selected) && index != selected) {
+                settings.landscape = static_cast<Landscape>(index);
+                settings.generatorVersion = map_generator::latestGeneratorVersion;
+                settings.waterPercent = preset.waterPercent;
+                settings.coastPercent = preset.coastPercent;
+            }
+            if (index == selected) ImGui::SetItemDefaultFocus();
+        }
+        ImGui::EndCombo();
+    }
     ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
     if (previewTexture && ImGui::IsItemHovered()) {
         ImGui::SetTooltip("Water inside the playable border\nPreview estimate %.1f%%", preview->waterPercent);
