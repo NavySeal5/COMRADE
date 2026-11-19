@@ -931,9 +931,12 @@ void DrawTerrainSettings()
     ImGui::Spacing();
     using map_generator::Landscape;
     const auto selected = static_cast<std::size_t>(settings.landscape);
-    if (ImGui::BeginCombo("Landscape", map_generator::landscapePresets[selected].name)) {
-        for (std::size_t index = 0; index < map_generator::landscapePresets.size(); ++index) {
-            const auto& preset = map_generator::landscapePresets[index];
+    const auto& presets = map_generator::landscapePresets;
+    const auto firstPreset = static_cast<std::size_t>(defaultLandscape);
+    if (ImGui::BeginCombo("Landscape", presets[selected].name)) {
+        for (std::size_t row = 0; row < presets.size(); ++row) {
+            const auto index = row == 0 ? firstPreset : row <= firstPreset ? row - 1 : row;
+            const auto& preset = presets[index];
             if (ImGui::Selectable(preset.name, index == selected) && index != selected) {
                 settings.landscape = static_cast<Landscape>(index);
                 settings.generatorVersion = map_generator::latestGeneratorVersion;

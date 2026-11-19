@@ -1098,3 +1098,13 @@ The landscape list shows **Lake** for the former Classic preset. New sessions st
 | Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `9ab8a1da8c1f624eebb2a8f867efe3ba73f8cdc9c9f4277b1e3c002ea2420b0f` matches the DLL in `build/tesmio-lake-rivers-defaults/plugins`. |
 | First open and setup sharing | Pass in local checks | The preview check verified Rivers and 13 degrees on first open and verified the Lake name. The sharing check verified existing codes and retained the 5 degree fallback for codes from before beach settings were stored. |
 | In-game defaults | Pending | Start a fresh game session. Open the panel and check Rivers, the fixed beach angle, and the Lake name in the landscape list. |
+
+### Landscape list order in 0.18.4
+
+The landscape list shows **Rivers** first and **Lake** second.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `5ddd5abb0b7270a0fdec7e494afb913ee9db7fa260bd576bd11d9973edae880a` matches the DLL in `build/tesmio-rivers-first/plugins`. |
+| Dropdown order | Pass in local check | The preview check opened the dropdown with Lake selected and verified the order Rivers, Lake, Mainland. |
+| In-game dropdown | Pending | Open the **Landscape** dropdown and check that **Rivers** is the first item. |
