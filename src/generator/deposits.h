@@ -9,21 +9,39 @@
 namespace map_generator {
 inline constexpr std::array depositNames{"Coal", "Iron", "Oil", "Uranium", "Bauxite", "Gravel"};
 inline constexpr std::array depositCounts{5, 5, 4, 3, 3, 5};
+inline constexpr std::size_t coalIndex = 0;
+inline constexpr std::size_t ironIndex = 1;
 inline constexpr std::size_t gravelIndex = depositNames.size() - 1;
 inline constexpr int resourceMapSize = 1024;
 inline constexpr int gravelMaskSize = 2048;
 inline constexpr std::size_t depositOutlineSize = 32;
 
 struct DepositSettings {
+    static constexpr int maxCount = 32;
     bool enabled = true;
     int richness = 75;
     float areaKm2 = 1.0f;
     float spacingKm = 2.0f;
+    int count = 5;
+    std::uint64_t seed = 0;
+
+    int RequestedCount() const { return enabled && richness > 0 ? count : 0; }
 
     bool operator==(const DepositSettings&) const = default;
 };
 
-using DepositSetup = std::array<DepositSettings, depositNames.size()>;
+struct DepositSetup {
+    static constexpr float maxSteelSpacingKm = 12.0f;
+    std::array<DepositSettings, depositNames.size()> resources = [] {
+        std::array<DepositSettings, depositNames.size()> defaults{};
+        for (std::size_t type = 0; type < defaults.size(); ++type) defaults[type].count = depositCounts[type];
+        return defaults;
+    }();
+    bool hardSteel = false;
+    float steelSpacingKm = 3.0f;
+
+    bool operator==(const DepositSetup&) const = default;
+};
 
 struct DepositPatch {
     int column;

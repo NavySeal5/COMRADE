@@ -646,3 +646,20 @@ The generator window keeps the same size and position at a given screen resoluti
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-fixed-panel/plugins` matches the build. SHA-256 `e18b1bbc30e20458672399f1a0b924357d4197d15650aae796c48c2e8508e2e8`. |
 | Window size and position | Pass in local check | `build/check_preview.cmd` compared window bounds with different tabs, status messages, and preview states at 1920 × 1080. The window and preview scaled at 1280 × 720, then kept the same bounds when a message appeared. |
 | In-game layout | Pending | Compare the panel bounds before and after a preview and a clipboard message. |
+
+### Deposit counts, Hard Steel, and rerolls in 0.10.0
+
+The **Deposits** tab accepts 0 to 32 patches for each resource. The legend shows the planned count and the requested count. A different color marks a shortage.
+
+**Hard Steel** starts off. Its default minimum gap is 3 km, with a range of 0 to 12 km. When both coal and iron are active, the planner uses the map seed to set a dividing line. It places the full patch bounds on opposite sides of that line with the requested gap between them. A large gap can lower the number of sites that fit.
+
+Each **Reroll** button changes its resource seed and refreshes the preview. The main map seed and the resource seed determine the new patch plan. The other resources, terrain, and customs keep their layouts. This also applies when a player rerolls coal or iron in Hard Steel mode.
+
+Setup format 2 stores the counts, resource seeds, and Hard Steel settings. Format 1 still loads with the original counts, resource seeds of zero, and Hard Steel off.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-deposit-controls/plugins` matches the build. SHA-256 `2fe760011daf23bfb96112baf3427331e2ff2af9dac162fb0064165747cf190b`. |
+| Counts, spacing, and rerolls | Pass in local check | `build/check_deposit_controls.cmd` checked changed and zero counts, a spacing shortage, and repeated rerolls of coal, iron, and oil. It checked the gap for every coal and iron pair and confirmed that the other layouts stayed fixed. The seed 1 test requested 7 coal and 4 iron patches. Hard Steel found 5 coal and 4 iron patches, with at least 4.80 km between their bounds. |
+| Preview and setup codes | Pass in local checks | `build/check_preview.cmd` selected the Gravel reroll and checked that the preview refreshed. `build/check_sharing.cmd` and the deposit controls check passed for both setup formats. The prior ore and gravel checksums still match when using the original settings. |
+| In-game deposit controls | Pending | Change a count, enable Hard Steel, and reroll coal or iron. Compare the preview and generated map, then paste the copied setup and check the same layouts again. |

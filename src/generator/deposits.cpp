@@ -117,11 +117,13 @@ unsigned DepositRichnessAt(unsigned peak, float radiusFraction)
 
 bool IsValid(const DepositSetup& setup)
 {
-    return std::all_of(setup.begin(), setup.end(), [](const DepositSettings& settings) {
-        return settings.richness >= 0 && settings.richness <= 100 &&
-               settings.areaKm2 >= 0.25f && settings.areaKm2 <= 4.0f &&
-               settings.spacingKm >= 0.0f && settings.spacingKm <= 6.0f;
-    });
+    return setup.steelSpacingKm >= 0.0f && setup.steelSpacingKm <= DepositSetup::maxSteelSpacingKm &&
+        std::ranges::all_of(setup.resources, [](const DepositSettings& settings) {
+            return settings.richness >= 0 && settings.richness <= 100 &&
+                   settings.areaKm2 >= 0.25f && settings.areaKm2 <= 4.0f &&
+                   settings.spacingKm >= 0.0f && settings.spacingKm <= 6.0f &&
+                   settings.count >= 0 && settings.count <= DepositSettings::maxCount;
+        });
 }
 
 DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup,
@@ -132,19 +134,29 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         throw std::invalid_argument("The deposit settings or terrain grid are invalid.");
     }
     const auto unsuitable = UnsuitableCells(terrain);
+    // Keep the dividing line independent of the resource seeds so each side can reroll independently.
+    const auto steelBits = Mix(seed ^ 0x8c504cafca81d80fULL);
+    const float angle = static_cast<float>(steelBits >> 40) / 16777216.0f * 2.0f * std::numbers::pi_v<float>;
+    const float steelX = std::cos(angle);
+    const float steelY = std::sin(angle);
+    const float halfSteelGap = setup.steelSpacingKm * 500.0f / texelMetres;
+    const bool separateSteel = setup.hardSteel && setup.resources[coalIndex].RequestedCount() > 0 &&
+        setup.resources[ironIndex].RequestedCount() > 0;
     DepositPlan plan;
-    for (std::size_t type = 0; type < setup.size(); ++type) {
-        const auto& settings = setup[type];
-        if (!settings.enabled || settings.richness == 0) continue;
+    for (std::size_t type = 0; type < setup.resources.size(); ++type) {
+        const auto& settings = setup.resources[type];
+        const int count = settings.RequestedCount();
+        if (count == 0) continue;
 
         const float radius = 1000.0f * std::sqrt(settings.areaKm2 / std::numbers::pi_v<float>) / texelMetres;
         const auto richness = static_cast<std::uint8_t>((settings.richness * 255 + 50) / 100);
         auto state = Mix(seed ^ (0xc465c7e1da2c57d1ULL + 0x9e3779b97f4a7c15ULL * type));
+        if (settings.seed != 0) state = Mix(state ^ Mix(settings.seed));
         auto shapeState = Mix(state ^ 0x50c89909a3a95297ULL);
         auto& patches = plan[type];
         DepositPatch patch{0, 0, radius, richness};
         if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
-        for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < depositCounts[type]; ++attempt) {
+        for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < count; ++attempt) {
             const float bound = BoundingRadius(patch);
             const auto margin = static_cast<int>(std::ceil((bound + accessMarginMetres / texelMetres) / texelsPerCell));
             const int first = TerrainLayout::playableMin + margin;
@@ -160,6 +172,12 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
 
             const int x = static_cast<int>(column * texelsPerCell);
             const int y = static_cast<int>(row * texelsPerCell);
+            if (separateSteel && (type == coalIndex || type == ironIndex)) {
+                constexpr float midpoint = resourceMapSize * 0.5f;
+                const float signedDistance = (x - midpoint) * steelX + (y - midpoint) * steelY;
+                const float distanceOnSide = type == coalIndex ? signedDistance : -signedDistance;
+                if (distanceOnSide < halfSteelGap + bound) continue;
+            }
             const bool tooClose = std::any_of(patches.begin(), patches.end(), [&](const DepositPatch& other) {
                 const int dx = x - other.column;
                 const int dy = y - other.row;

@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 1;
+constexpr int formatVersion = 2;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -208,18 +208,25 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain)
         Field(fields, "hillSlope", terrain.hillSlope);
 }
 
-bool ReadDeposits(const Members& root, DepositSetup& deposits)
+bool ReadDeposits(const Members& root, DepositSetup& deposits, bool extended)
 {
     Members resources;
-    if (!Field(root, "deposits", resources) || resources.size() != deposits.size()) return false;
-    for (std::size_t type = 0; type < deposits.size(); ++type) {
-        auto& deposit = deposits[type];
+    if (!Field(root, "deposits", resources) || resources.size() != deposits.resources.size()) return false;
+    for (std::size_t type = 0; type < deposits.resources.size(); ++type) {
+        auto& deposit = deposits.resources[type];
         Members fields;
-        if (!Field(resources, depositNames[type], fields) || fields.size() != 4 ||
+        if (!Field(resources, depositNames[type], fields) || fields.size() != (extended ? 6U : 4U) ||
             !Field(fields, "enabled", deposit.enabled) || !Field(fields, "richness", deposit.richness) ||
             !Field(fields, "areaKm2", deposit.areaKm2) || !Field(fields, "spacingKm", deposit.spacingKm)) return false;
+        if (extended) {
+            std::string seed;
+            if (!Field(fields, "count", deposit.count) || !Field(fields, "seed", seed) ||
+                !ParseSeed(seed, deposit.seed)) return false;
+        }
     }
-    return true;
+    Members steel;
+    return !extended || (Field(root, "hardSteel", steel) && steel.size() == 2 &&
+        Field(steel, "enabled", deposits.hardSteel) && Field(steel, "spacingKm", deposits.steelSpacingKm));
 }
 
 bool ReadCustoms(const Members& root, CustomsSetup& customs)
@@ -269,11 +276,12 @@ std::string Object(std::initializer_list<std::pair<std::string_view, std::string
 std::string EncodeDeposits(const DepositSetup& deposits)
 {
     std::string result{"{"};
-    for (std::size_t type = 0; type < deposits.size(); ++type) {
-        const auto& deposit = deposits[type];
+    for (std::size_t type = 0; type < deposits.resources.size(); ++type) {
+        const auto& deposit = deposits.resources[type];
         AppendField(result, depositNames[type], Object({{"enabled", deposit.enabled ? "true" : "false"},
             {"richness", NumberText(deposit.richness)}, {"areaKm2", NumberText(deposit.areaKm2)},
-            {"spacingKm", NumberText(deposit.spacingKm)}}));
+            {"spacingKm", NumberText(deposit.spacingKm)}, {"count", NumberText(deposit.count)},
+            {"seed", Quoted(NumberText(deposit.seed))}}));
     }
     result.push_back('}');
     return result;
@@ -321,6 +329,8 @@ std::string EncodeSetup(const MapSettings& settings)
             {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
             {"hillSlope", NumberText(terrain.hillSlope)}})},
         {"deposits", EncodeDeposits(settings.deposits)},
+        {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
+            {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},
         {"customs", Object({{"enabled", customs.enabled ? "true" : "false"}, {"spacingKm", NumberText(customs.spacingKm)},
             {factionKeys[0], EncodeCounts(customs.counts[0])}, {factionKeys[1], EncodeCounts(customs.counts[1])}})}
     });
@@ -334,8 +344,9 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings)
     int version = 0;
     if (!Field(root, "format", identifier)) return SetupError::Malformed;
     if (identifier != format) return SetupError::Format;
-    if (!Field(root, "formatVersion", version)) return SetupError::Malformed;
-    if (version != formatVersion) return SetupError::FormatVersion;
+    int versionOfFormat = 0;
+    if (!Field(root, "formatVersion", versionOfFormat)) return SetupError::Malformed;
+    if (versionOfFormat < 1 || versionOfFormat > formatVersion) return SetupError::FormatVersion;
     if (!Field(root, "generatorVersion", version)) return SetupError::Malformed;
     if (version < 1 || version > latestGeneratorVersion) return SetupError::GeneratorVersion;
     identifier.clear();
@@ -353,7 +364,9 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings)
     decoded.biome = static_cast<Biome>(biome - biomes.begin());
     std::string seed;
     if (!Field(root, "seed", seed) || !ParseSeed(seed, decoded.setup.seed)) return SetupError::Seed;
-    if (root.size() != 9 || !ReadTerrain(root, decoded.setup) || !ReadDeposits(root, decoded.deposits) ||
+    const bool extended = versionOfFormat >= 2;
+    if (root.size() != (extended ? 10U : 9U) || !ReadTerrain(root, decoded.setup) ||
+        !ReadDeposits(root, decoded.deposits, extended) ||
         !ReadCustoms(root, decoded.customs)) return SetupError::Malformed;
     if (!IsValid(decoded)) return SetupError::Settings;
     settings = decoded;
