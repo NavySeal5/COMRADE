@@ -1065,3 +1065,15 @@ Generator 14 uses one shoreline profile from the main landmass to the edge in Ma
 | Fjord, River Delta, and Rivers | Pass in local checks | Tested 16 seeds and inspected the terrain images. The fjord and delta water targets matched. Rivers used the same border openings with 0%, 22%, and 100% lake targets. The 22% target matched and all added water stayed inland. |
 | Preview, sharing, and compatibility | Pass in local checks | Preview and setup sharing checks passed. Terrain checksums matched the previous source across 1,152 layouts for generator versions 1 to 13. |
 | In-game shoreline and lake checks | Pending | Compare the screenshot settings. In Rivers, change water coverage from 0% to 22% on the same seed and check the river mouths. |
+
+### Shoreline corners, Isthmus, and rivers in 0.18.1
+
+Generator 15 continues land into the map margin only where the land reaches the playable border. The four exterior corners stay water in Mainland, Split Mainland, and Archipelago. Archipelago rounds island shores near corners. Isthmus uses a continuous strip with a curved centre and consistent width. In Rivers, added lake water can join the river network.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | The build from staged source passed. SHA-256 `46202967613087c3832bf44cf09a4e2776f98962e60e0b7d5a3affe5864b29b7` matches the DLL in `build/tesmio-corner-profiles/plugins`. |
+| Reported corner shapes | Pass in local checks | The Mainland, Split Mainland, and Archipelago screenshot seeds produced 1,260, 2,520, and 429 unconnected exterior land cells before the fix. All three produced zero after it. The Archipelago layout kept 14 islands and six border connections. Another 60 layouts at 30% water passed the exterior check. |
+| Isthmus and river lakes | Pass in local checks | The reported Isthmus seed at 62% water measured 70 to 82 cells wide along the map. At 31% water coverage, added lakes touched the reported Rivers network at 442 terrain cells. The border openings stayed in place. |
+| Preview, sharing, and compatibility | Pass in local checks | Preview and sharing checks passed. Terrain checksums matched the previous source across 1,332 layouts for generator versions 1 to 14. |
+| In-game checks | Pending | Repeat the five screenshot setups with the current generator. |

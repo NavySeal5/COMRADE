@@ -12,7 +12,8 @@ inline constexpr int minIslandAreaVersion = 11;
 inline constexpr int landscapeBorderVersion = 12;
 inline constexpr int landscapeShapeControlsVersion = 13;
 inline constexpr int naturalShoreVersion = 14;
-inline constexpr int latestGeneratorVersion = naturalShoreVersion;
+inline constexpr int roundedCornersVersion = 15;
+inline constexpr int latestGeneratorVersion = roundedCornersVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
 

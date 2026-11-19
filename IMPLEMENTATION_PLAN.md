@@ -46,12 +46,12 @@ Use the stock playable area and its border for map settings. Measure water cover
 
 ## Landscape connections
 
-- **Mainland** and **Split mainland** use the same shoreline profile at the border and in the interior. **Split mainland** keeps the strait open. **Isthmus** joins its opposite approaches through a narrow neck.
+- **Mainland** and **Split mainland** use the same shoreline profile at the border and in the interior. **Split mainland** keeps the strait open. **Isthmus** uses a continuous strip with a curved centre and a consistent width.
 - **Peninsula** follows the curve of its main landmass at the border. The approach gets wider when the water target leaves more land.
-- **Archipelago** uses the requested number of island connections where they fit. Set the width of each connection from the available island area. Keep the other islands offshore and report a shortage in the warning tooltip.
+- **Archipelago** uses the requested number of island connections where they fit. Set the width of each connection from the available island area. Round the island shores near the map corners. Keep the other islands offshore and report a shortage in the warning tooltip.
 - **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** uses a variable number of inlets with different widths, depths, curves, and branches.
 - **River delta** has an open sea side and an opposite land side with the river inlet. The seed varies the position of the forks and the curves of the arms.
-- **Rivers** has land along the border between river mouths. Place inland lakes apart from the rivers to meet the lake coverage target.
+- **Rivers** has land along the border between river mouths. Place inland lakes to meet the lake coverage target. A lake can join a river.
 
 ## Generation, preview, and sharing rules
 

@@ -358,18 +358,21 @@ std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& 
             }
         }
     }
-    const auto toRiver = DistanceTo(wet, true);
+    const bool joinLakes = setup.generatorVersion >= roundedCornersVersion;
+    const auto toRiver = joinLakes ? std::vector<float>{} : DistanceTo(wet, true);
     struct LakeCell { float rank; int index; };
     std::vector<LakeCell> lakes;
     for (int y = first + 5; y <= last - 5; ++y) {
         for (int x = first + 5; x <= last - 5; ++x) {
             const int index = Index(x, y);
             const float margin = 4.0f + 14.0f * Noise(seed ^ 0x8f141ULL, x, y, 44);
-            if (toRiver[index] < 3.5f || std::min({x - first, last - x, y - first, last - y}) < margin) continue;
+            const int toBorder = std::min({x - first, last - x, y - first, last - y});
+            if (wet[index] || (!joinLakes && (toRiver[index] < 3.5f || toBorder < margin))) continue;
             const float rank = 0.66f * Noise(seed ^ 0x889afULL, x, y, 39) +
                                0.24f * Noise(seed ^ 0xba14ULL, x, y, 19) +
                                0.10f * Noise(seed ^ 0xf80dULL, x, y, 8);
-            lakes.push_back({rank, index});
+            const float borderBias = joinLakes ? 0.27f * Smooth((margin - toBorder) / margin) : 0.0f;
+            lakes.push_back({rank + borderBias, index});
         }
     }
     std::ranges::sort(lakes, [](const auto& a, const auto& b) {
@@ -379,6 +382,37 @@ std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& 
     const int lakeCells = std::min(target, static_cast<int>(lakes.size()));
     for (int i = 0; i < lakeCells; ++i) wet[lakes[i].index] = true;
     layout.lakePercent = 100.0f * lakeCells / (playSide * playSide);
+    ExtendBorder(wet);
+    return wet;
+}
+
+std::vector<bool> PlaceEvenIsthmus(const TerrainSetup& setup)
+{
+    const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
+    const float phase = 6.283185f * Noise(seed ^ 0x02adULL, 0, 0, 1);
+    const float amplitude = std::min(23.0f, 0.53f * setup.waterPercent);
+    std::array<float, playSide> centres{}, widthScale{};
+    for (int u = 0; u < playSide; ++u) {
+        const float t = static_cast<float>(u) / edgeSpan;
+        centres[u] = edgeMiddle + amplitude * (0.70f * std::sin(5.0f * t + phase) +
+            0.20f * std::sin(8.4f * t - phase));
+        widthScale[u] = 0.90f + 0.20f * Noise(seed ^ 0x7c2bULL, u, 0, 47);
+    }
+    struct LandRank { float distance; int index; };
+    std::vector<LandRank> candidates;
+    for (int y = first; y <= last; ++y) {
+        for (int x = first; x <= last; ++x) {
+            const auto [u, v] = LandscapeCoordinates({x, y}, seed, true);
+            candidates.push_back({std::abs(v - centres[u]) / widthScale[u], Index(x, y)});
+        }
+    }
+    std::ranges::sort(candidates, [](const auto& a, const auto& b) {
+        return a.distance == b.distance ? a.index < b.index : a.distance < b.distance;
+    });
+    std::vector<bool> wet(size * size, true);
+    const int target = (playSide * playSide * (100 - setup.waterPercent) + 50) / 100;
+    const int land = std::max(4 * playSide, target);
+    for (int i = 0; i < land; ++i) wet[candidates[i].index] = false;
     ExtendBorder(wet);
     return wet;
 }
@@ -965,7 +999,8 @@ void SeedMainlandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, con
     }
 }
 
-void AttachIslandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, int core, int root, float halfWidth)
+void AttachIslandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, int core, int root, float halfWidth,
+                       int cornerInset)
 {
     const int rootX = root % size, rootY = root / size;
     const bool vertical = rootX == first || rootX == last;
@@ -973,7 +1008,8 @@ void AttachIslandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, int
     const int region = cells[core].region;
     const auto borderCell = [&](int along) { return vertical ? Index(rootX, along) : Index(along, rootY); };
     for (const int direction : {-1, 1}) {
-        for (int along = edge; along > first && along < last && std::abs(along - edge) <= halfWidth; along += direction) {
+        for (int along = edge; along >= first + cornerInset && along <= last - cornerInset &&
+             std::abs(along - edge) <= halfWidth; along += direction) {
             const int index = borderCell(along);
             if (cells[index].region != region) break;
             dry[index] = true;
@@ -988,12 +1024,40 @@ void AttachIslandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, int
     }
 }
 
+void RoundIslandCoasts(std::vector<LandCell>& cells, const std::vector<bool>& dry,
+                       const std::array<int, regionLimit>& roots, std::uint64_t seed)
+{
+    for (int y = first; y <= last; ++y) {
+        for (int x = first; x <= last; ++x) {
+            const int index = Index(x, y);
+            auto& cell = cells[index];
+            if (cell.region < 0) continue;
+            const int root = roots[cell.region];
+            const int rootX = root < 0 ? -1 : root % size;
+            const int rootY = root < 0 ? -1 : root / size;
+            const int xEdge = std::min(x - first, last - x);
+            const int yEdge = std::min(y - first, last - y);
+            const float reach = 24.0f + 10.0f * Noise(seed ^ 0x7bc6ULL, x, y, 29);
+            if (!dry[index] && std::hypot(std::max(0.0f, reach - xEdge), std::max(0.0f, reach - yEdge)) > reach + 3.0f) {
+                cell.region = -1;
+                continue;
+            }
+            const int xOffshore = rootX == first ? last - x : rootX == last ? x - first : xEdge;
+            const int yOffshore = rootY == first ? last - y : rootY == last ? y - first : yEdge;
+            const float xCoast = Smooth((reach - xOffshore) / reach);
+            const float yCoast = Smooth((reach - yOffshore) / reach);
+            cell.rank += 32.0f * (xCoast + yCoast);
+        }
+    }
+}
+
 void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, const TerrainSetup& setup,
                           int regionLandLimit)
 {
     const auto seed = Mix(setup.seed ^ 0x29e52ULL);
     const bool revisedShape = setup.generatorVersion >= landscapeShapeControlsVersion;
     const bool naturalShore = setup.generatorVersion >= naturalShoreVersion;
+    const bool roundedCorners = setup.generatorVersion >= roundedCornersVersion;
     std::array<int, regionLimit> cores;
     cores.fill(-1);
     for (int y = first + 5; y <= last - 5; ++y) {
@@ -1013,8 +1077,8 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
     if (setup.islands.borderConnections > 0) {
         // Start at the middle of each shore segment wide enough for a land approach.
         for (int side = 0; side < 4; ++side) {
-            const int end = (side + 1) * edgeSpan - 2;
-            for (int start = side * edgeSpan + 3; start < end;) {
+            const int end = (side + 1) * edgeSpan - (roundedCorners ? 14 : 2);
+            for (int start = side * edgeSpan + (roundedCorners ? 14 : 3); start < end;) {
                 const int region = cells[Index(border[start])].region;
                 int stop = start + 1;
                 while (stop < end && cells[Index(border[stop])].region == region) ++stop;
@@ -1074,7 +1138,7 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
         int root = core;
         while (towardEdge[root] != root) root = towardEdge[root];
         if (naturalShore) {
-            AttachIslandShore(cells, dry, core, root, shoreWidth);
+            AttachIslandShore(cells, dry, core, root, shoreWidth, roundedCorners ? 14 : 1);
             attachedRoots[region] = root;
             ++connected;
             continue;
@@ -1116,6 +1180,10 @@ void ConnectIslandBorders(std::vector<LandCell>& cells, std::vector<bool>& dry, 
         }
         ++connected;
     }
+    if (roundedCorners) {
+        RoundIslandCoasts(cells, dry, attachedRoots, seed);
+        return;
+    }
     for (int y = first; y <= last; ++y) {
         for (int x = first; x <= last; ++x) {
             const int index = Index(x, y);
@@ -1154,7 +1222,7 @@ void ExtendLandscapeBorder(std::vector<bool>& wet)
     }
 }
 
-void ContinueNaturalShore(std::vector<bool>& wet)
+void ContinueNaturalShore(std::vector<bool>& wet, bool roundedCorners)
 {
     const auto mirror = [](int coordinate) {
         if (coordinate < first) return first + (first - coordinate) / 3;
@@ -1162,13 +1230,31 @@ void ContinueNaturalShore(std::vector<bool>& wet)
         return coordinate;
     };
     std::vector<bool> dryBorder(wet.size());
-    for (Point point : border) dryBorder[Index(point)] = !wet[Index(point)];
-    const auto toDryBorder = DistanceTo(dryBorder, true);
+    if (!roundedCorners) {
+        for (Point point : border) dryBorder[Index(point)] = !wet[Index(point)];
+    }
+    const auto toDryBorder = roundedCorners ? std::vector<float>{} : DistanceTo(dryBorder, true);
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
             if (x < first || x > last || y < first || y > last) {
                 const int edge = Index(std::clamp(x, first, last), std::clamp(y, first, last));
-                wet[Index(x, y)] = toDryBorder[edge] > 4.0f || wet[Index(mirror(x), mirror(y))];
+                if (roundedCorners) {
+                    const bool outsideX = x < first || x > last;
+                    const bool outsideY = y < first || y > last;
+                    const int sample = Index(mirror(x), mirror(y));
+                    bool water = outsideX && outsideY;
+                    if (!water) {
+                        const int delta = outsideX ? 1 : size;
+                        const int step = sample < edge ? -delta : delta;
+                        for (int i = edge;; i += step) {
+                            water |= wet[i];
+                            if (water || i == sample) break;
+                        }
+                    }
+                    wet[Index(x, y)] = water;
+                } else {
+                    wet[Index(x, y)] = toDryBorder[edge] > 4.0f || wet[Index(mirror(x), mirror(y))];
+                }
             }
         }
     }
@@ -1206,6 +1292,8 @@ void PickLegacyBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, std:
 std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& layout)
 {
     if (UsesLakeCoverage(setup)) return PlaceRiversAndLakes(setup, layout);
+    const bool roundedCorners = setup.generatorVersion >= roundedCornersVersion;
+    if (roundedCorners && setup.landscape == Landscape::Isthmus) return PlaceEvenIsthmus(setup);
     auto cells = RankLandscape(setup);
     const auto islands = ActiveIslandSettings(setup);
     const bool customIslands = islands != IslandSettings{};
@@ -1312,7 +1400,7 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
     }
     if (HasNaturalMainlandShore(setup) ||
         (setup.generatorVersion >= naturalShoreVersion && setup.landscape == Landscape::Archipelago)) {
-        ContinueNaturalShore(wet);
+        ContinueNaturalShore(wet, roundedCorners);
     } else if (detailed && !shapedBorder) ExtendLandscapeBorder(wet);
     else ExtendBorder(wet);
     return wet;
