@@ -9,7 +9,8 @@ namespace map_generator {
 inline constexpr int islandControlsVersion = 9;
 inline constexpr int landscapeTypesVersion = 10;
 inline constexpr int minIslandAreaVersion = 11;
-inline constexpr int latestGeneratorVersion = minIslandAreaVersion;
+inline constexpr int landscapeBorderVersion = 12;
+inline constexpr int latestGeneratorVersion = landscapeBorderVersion;
 
 enum class Landscape { Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers };
 
@@ -46,6 +47,7 @@ struct BeachSettings {
 
 struct IslandSettings {
     static constexpr int maxCount = 32;
+    static constexpr int defaultBorderConnections = 2;
     static constexpr float minAreaKm2 = 0.1f;
     static constexpr float maxAreaKm2 = 6.0f;
     static constexpr float maxGapKm = 3.0f;
@@ -54,6 +56,7 @@ struct IslandSettings {
     float areaKm2 = 0.0f;
     float gapKm = 0.0f;
     float minimumAreaKm2 = 0.0f;
+    int borderConnections = defaultBorderConnections;
 
     bool operator==(const IslandSettings&) const = default;
 };
@@ -87,6 +90,7 @@ struct TerrainLayout {
     float coastPercent = 0;
     int hillCount = 0;
     int islandCount = 0;
+    int connectedIslandCount = 0;
     int undersizedIslandCount = 0;
     float maxHillSlope = 0;
     float maxHillRise = 0;

@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 9;
+constexpr int formatVersion = 10;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -223,10 +223,11 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
     }
     Members islands;
     return version < 8 ||
-        (Field(fields, "islands", islands) && islands.size() == (version >= 9 ? 4U : 3U) &&
+        (Field(fields, "islands", islands) && islands.size() == (version >= 10 ? 5U : version >= 9 ? 4U : 3U) &&
          Field(islands, "count", terrain.islands.count) && Field(islands, "areaKm2", terrain.islands.areaKm2) &&
          Field(islands, "gapKm", terrain.islands.gapKm) &&
-         (version < 9 || Field(islands, "minimumAreaKm2", terrain.islands.minimumAreaKm2)));
+         (version < 9 || Field(islands, "minimumAreaKm2", terrain.islands.minimumAreaKm2)) &&
+         (version < 10 || Field(islands, "borderConnections", terrain.islands.borderConnections)));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -378,7 +379,8 @@ std::string EncodeSetup(const MapSettings& settings)
             {"islands", Object({{"count", NumberText(terrain.islands.count)},
                                 {"areaKm2", NumberText(terrain.islands.areaKm2)},
                                 {"gapKm", NumberText(terrain.islands.gapKm)},
-                                {"minimumAreaKm2", NumberText(terrain.islands.minimumAreaKm2)}})}})},
+                                {"minimumAreaKm2", NumberText(terrain.islands.minimumAreaKm2)},
+                                {"borderConnections", NumberText(terrain.islands.borderConnections)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

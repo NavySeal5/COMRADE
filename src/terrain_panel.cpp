@@ -457,6 +457,10 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
             host.log("advanced-map-generator %s archipelago: %d islands, target %d, min area %.2f km2, max area %.2f km2, min gap %.2f km, %d undersized islands omitted.",
                      result.full ? "generated" : "preview", preview->islandCount, islands.count,
                      islands.minimumAreaKm2, islands.areaKm2, islands.gapKm, preview->undersizedIslandCount);
+            if (current.setup.generatorVersion >= map_generator::landscapeBorderVersion) {
+                host.log("advanced-map-generator archipelago land connections: %d/%d islands.",
+                         preview->connectedIslandCount, islands.borderConnections);
+            }
         }
         if (result.full) {
             if (!test_map_handoff::Arm(std::move(result.samples), std::move(result.resourceMaps),
@@ -500,9 +504,9 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         host.log("advanced-map-generator preview ready: seed %llu, water %.1f%%, coast %.1f%%, hills %d, %zu planned customs houses.",
                  static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                  preview->coastPercent, preview->hillCount, previewCustoms.sites.size());
-        host.log("advanced-map-generator preview landscape %s, water target %d%%, coastal border target %d%%.",
+        host.log("advanced-map-generator preview landscape %s, water target %d%%.",
                  map_generator::landscapePresets[static_cast<std::size_t>(current.setup.landscape)].name,
-                 current.setup.waterPercent, current.setup.coastPercent);
+                 current.setup.waterPercent);
         const auto& beach = current.setup.beach;
         host.log("advanced-map-generator preview beach %s, angle %.2f to %.2f deg.",
                  beach.varied ? "varied" : "fixed", beach.varied ? beach.minAngle : beach.fixedAngle,
@@ -745,13 +749,18 @@ void DrawCustomsLegend()
 
 void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, const CustomsPlan& customs)
 {
+    using map_generator::Landscape;
+    const bool shapedBorder = setup.generatorVersion >= map_generator::landscapeBorderVersion &&
+        setup.landscape != Landscape::Classic;
     const bool waterMissed = std::abs(layout.waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f;
-    const bool coastMissed = std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
+    const bool coastMissed = !shapedBorder && std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
     const bool hillsMissed = layout.hillCount != setup.hillCount;
-    const bool islandsMissed = setup.landscape == map_generator::Landscape::Archipelago &&
+    const bool islandsMissed = setup.landscape == Landscape::Archipelago &&
         setup.islands.count > 0 && layout.islandCount != setup.islands.count;
+    const bool connectionsMissed = shapedBorder && setup.landscape == Landscape::Archipelago &&
+        layout.connectedIslandCount != setup.islands.borderConnections;
     const bool islandsOmitted = layout.undersizedIslandCount > 0;
-    if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !islandsOmitted &&
+    if (!waterMissed && !coastMissed && !hillsMissed && !islandsMissed && !islandsOmitted && !connectionsMissed &&
         !customs.NeedsApproval()) return;
 
     const auto origin = ImGui::GetCursorScreenPos();
@@ -779,6 +788,10 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     }
     if (islandsMissed) {
         ImGui::Text("Islands, requested %d, preview %d", setup.islands.count, layout.islandCount);
+    }
+    if (connectionsMissed) {
+        ImGui::Text("Islands connected to border, requested %d, preview %d", setup.islands.borderConnections,
+                    layout.connectedIslandCount);
     }
     if (islandsOmitted) {
         ImGui::Text("Islands below %.1f km2 omitted: %d", setup.islands.minimumAreaKm2, layout.undersizedIslandCount);
@@ -865,6 +878,13 @@ void DrawIslandSettings()
     ImGui::SliderFloat("Min island gap (km)", &islands.gapKm, 0.0f, IslandSettings::maxGapKm,
                        islands.gapKm == 0.0f ? "Auto" : "%.2f", clamp);
     ImGui::SetItemTooltip("Minimum water gap between island regions.");
+    if (settings.generatorVersion >= map_generator::landscapeBorderVersion) {
+        ImGui::SliderInt("Islands with land access", &islands.borderConnections, 0, IslandSettings::maxCount, "%d", clamp);
+        if (ImGui::IsItemHovered() && previewTexture && previewSettings.setup.landscape == map_generator::Landscape::Archipelago &&
+            previewSettings.setup.generatorVersion >= map_generator::landscapeBorderVersion) {
+            ImGui::SetTooltip("Islands connected to the playable border: %d", preview->connectedIslandCount);
+        }
+    }
 }
 
 void DrawTerrainSettings()
@@ -891,9 +911,12 @@ void DrawTerrainSettings()
     }
     ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
     if (previewTexture && ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("Water inside the playable border\nPreview estimate %.1f%%", preview->waterPercent);
+        ImGui::SetTooltip("Water inside the playable border: %.1f%%\nCoastal border: %.1f%%",
+                          preview->waterPercent, preview->coastPercent);
     }
-    ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+    if (settings.landscape == Landscape::Classic || settings.generatorVersion < map_generator::landscapeBorderVersion) {
+        ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
+    }
     if (settings.landscape == Landscape::Archipelago && settings.generatorVersion >= map_generator::islandControlsVersion) {
         DrawIslandSettings();
     }

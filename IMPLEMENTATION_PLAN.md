@@ -25,7 +25,8 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Max island area (km²) | Area limit from 0.1 to 6 km² for each island region inside the playable border. **Auto** uses the water target to allocate the available land. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
-| Coastal border (%) | Percentage of the playable perimeter that touches water connected to the outer map edge. Measure length along the playable perimeter. Show both water and coastal border results. |
+| Coastal border (%) | Percentage of the playable perimeter that touches ocean water. Classic and earlier generator versions use a slider. The current generator uses the border shape of the selected preset. The water coverage tooltip shows both measurements. |
+| Islands with land access | Target number of Archipelago islands with a land approach to the playable border. Each selected island gets one approach. The other islands stay offshore. Select zero for an offshore map. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
@@ -41,6 +42,14 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Customs house spacing (km) | Minimum distance between houses along the same continuous faction border. Spread sites along eligible segments. Check footprints and access across all segments. |
 
 Use the stock playable area and its border for map settings. Measure water coverage inside that area and coastal coverage on its perimeter. Place hills and deposits inside the area. Place customs houses on the stock border for each faction. Check the units against the game before setting ranges and defaults. List the supported ranges and tolerances in the project evidence after calibration. Use the terrain rules to find a layout within those ranges. When constraints conflict, show the achievable values or tell the player which settings to change. Keep the selected seed through this process. Allow a count of zero for either faction. Warn when the selected game mode needs road access and the layout has no usable road customs house.
+
+## Landscape connections
+
+- **Mainland** has a broad land approach on one side. **Peninsula** has a root on one side and a tapered arm inland.
+- **Split mainland** gives each landmass an approach on its own side and keeps the strait open. **Isthmus** joins its opposite approaches through a narrow neck.
+- **Archipelago** uses the requested number of island connections where they fit. Keep each approach inside its island region and its area limit. Report a shortage in the warning tooltip.
+- **Atoll** stays offshore and keeps its lagoon. **Fjord** opens its inlets toward one sea-facing side and connects to land on the back.
+- **River delta** has an open sea side, an opposite land side, and two shores along the flanks. **Rivers** keep border land along the banks and leave the river mouths open.
 
 ## Generation, preview, and sharing rules
 

@@ -1030,3 +1030,14 @@ The maximum manual island area is 6 km². The minimum area control has the same 
 | Windows x64 build and staged DLL | Pass | The build from staged source passed. The DLL in `build/tesmio-island-area-cap/plugins` matches the build. SHA-256 `ec20ca23c65869c1d461387b3dce0d8007d299f345fbfa0fbad83202a24945d8`. |
 | Area limit, preview, and setup import | Pass in local checks | The landscape check verified the 6 km² cap across 16 crowded layouts. Preview and sharing checks passed. Import adjusted older maximum and minimum values to 6 km² and kept an Auto maximum when it was set. |
 | In-game control range | Pending | In **Terrain → Archipelago**, move both area sliders to the right. Check that they stop at 6.0 km². |
+
+### Borders by landscape in 0.16.0
+
+Generator version 12 gives each landscape its own approach to the playable border. Archipelago has a count of islands with land access. It defaults to two. The generator selects eligible islands, joins them to the boundary, and keeps the other islands offshore. It reports a connection shortage in the warning tooltip. River Delta has opposite sea and land edges and shores along the two flanks. Classic keeps its coastal border slider. Earlier generator versions keep their previous layouts.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | The build from staged source passed. The DLL in `build/tesmio-landscape-borders/plugins` matches the build. SHA-256 `10c2fe276e9cf9a55435b10bc2f94155083b96834e26a9f67b6511f819e0f8c1`. |
+| Shape and water coverage | Pass in local checks | The border check used 32 seeds for each of the nine shaped presets. The border shapes and default water targets passed. Test layouts for 0, 1, 3, and 6 island connections matched all 32 seeds for each count and stayed within the 5 km² island cap. Reviewed the final terrain images for all nine presets. |
+| Preview, sharing, and compatibility | Pass in local checks | Preview and setup sharing checks passed. The terrain checksums matched across 792 layouts in generator versions 1 to 11. Both checksums were `2ba14f85e2aa8997`. |
+| In-game border shapes | Pending | Compare zero and three land connections on the same Archipelago seed. Check River Delta for opposite sea and land edges with transitions along the flanks. |
