@@ -711,3 +711,19 @@ Generator version 4 permits all deposit types on dry slopes. The patch and its m
 | Mountain deposits and water exclusion | Pass in local checks | Seed 1 with 0% water, 12 requested hill regions, 440 m hill height, and a 30° slope limit placed 15 patch centers on slopes above 8°. The 15 patches included all six deposit types. The new planner met the default counts on a continuous dry slope, including coal and iron with a 0.50 km Hard Steel gap. It placed no patches on a flooded map. Version 3 kept the former result on the continuous slope. |
 | Deposit controls, preview, and setup codes | Pass in local checks | The 0.50 km gap test kept 7 coal and 4 iron patches mixed on seed 1. Gap and reroll checks passed. The preview, setup sharing, and shape checks passed. |
 | In-game mountain deposits | Pending | Compare the preview and generated map with the mountain settings above. Use the resource overlays to check coal and gravel on the slopes. |
+
+### Deposit defaults in 0.10.5
+
+| Resource | Minimum area (km²) | Maximum area (km²) | Minimum spacing (km) |
+| --- | --- | --- | --- |
+| Coal, iron, bauxite, and gravel | 0.25 | 0.50 | 0.50 |
+| Uranium | 0.25 | 0.30 | 2.00 |
+| Oil | 0.35 | 0.70 | 0.50 |
+
+Setup codes use the area and spacing they contain. The new defaults apply to a fresh setup.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-current/plugins` matches the build. SHA-256 `78be1e4d242d63936345159788f85a0e7a59b8ba4fdad77225b5a4e67b063a02`. |
+| Deposit defaults and generation | Pass in local checks | `build/check_deposits.cmd` checked the six default rows and all 25 default patches on seed 1. Deposit controls, preview, setup sharing, and shape checks passed. The legacy shapes check used the former explicit settings and gave the same ore and gravel checksums. |
+| In-game defaults | Pending | Start a fresh setup, select **Deposits**, and enable **Advanced**. Compare the area and spacing values with the table above. |
