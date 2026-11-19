@@ -1118,3 +1118,13 @@ Fjord side shores grow with the interior landmass. The coast continues into the 
 | Windows x64 build and test DLL | Pass | Built from staged source. SHA-256 `6b3ab7a22a27e2679a1c1a9d3b993c762d159f75f0fd9818184afd540ab0a2b6` matches the DLL in `build/tesmio-fjord-flanks/plugins`. |
 | Fjord side shores and coverage | Pass in local checks | At 48% water on seed `5066777181439732252`, the shore offsets from the interior decreased from 52 and 48 terrain cells to 1 and 7. The rendered comparison showed both fixed strips removed. All 96 test layouts met their water targets at 40%, 48%, and 52%. The preview check passed. |
 | In-game Fjord | Pending | Use the reported seed at 48% water and check both side shores. |
+
+### Fjord water limit in 0.18.6
+
+The Fjord water coverage control accepts 20% to 52%. The preview reports a difference when the sea and inlets require more water than the selected value.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `f8273f2c1d3deb8fb6bda74170c9374f49b89d4c55c883a385d4ccc63229d5e3` matches the build in `build/tesmio-fjord-water-min/plugins`. |
+| Fjord limits and preview | Pass in local checks | Validation accepted 20% and 52% and rejected 19% and 53%. Seed `5066777181439732252` generated 33.61% water at the 20% target. All 96 Fjord shoreline cases and the preview check passed. |
+| In-game slider | Pending | Select **Fjord** and drag the water coverage slider to its lower limit. |

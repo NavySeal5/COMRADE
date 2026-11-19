@@ -39,7 +39,7 @@ inline constexpr std::array landscapePresets{
     LandscapePreset{"archipelago", "Archipelago", 65, 75, {57, 90}},
     LandscapePreset{"peninsula", "Peninsula", 38, 55, {30, 72}},
     LandscapePreset{"atoll", "Atoll", 65, 100, {45, 85}},
-    LandscapePreset{"fjord", "Fjord", 42, 45, {40, 52}},
+    LandscapePreset{"fjord", "Fjord", 42, 45, {20, 52}},
     LandscapePreset{"isthmus", "Isthmus", 55, 25, {45, 88}},
     LandscapePreset{"river-delta", "River delta", 24, 30, {16, 45}},
     LandscapePreset{"rivers", "Rivers", 18, 20, {0, 38}},
