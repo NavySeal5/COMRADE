@@ -737,3 +737,14 @@ The preview legend shows the customs markers, planned and requested counts by ty
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-current/plugins` matches the build. SHA-256 `9f6c72c34d9333abc37cfd53985ddd8dd291289d02030108b716c828222b16d0`. |
 | Legend position and customs layout | Pass in local checks | `build/check_preview.cmd` located the faction counts to the right of the map at 1920 × 1080 and 1280 × 720. It located the counts below the map at 900 × 1080 after scrolling. Clearing the marker checkbox kept the counts visible. `build/check_customs.cmd` passed. |
 | In-game legend | Pending | Enable custom counts and select **Preview**. Check the markers and counts in the legend beside the map. |
+
+### Preview text cleanup in 0.10.7
+
+The user marked five blocks for removal. They contain the new seed confirmation, deposit richness note, customs launch note, Hard Steel gap note, and terrain summary below the map. Preview status and warnings remain visible when applicable.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| In-game legend in 0.10.6 | Pass | The user screenshot shows the customs symbols and counts beside the map. The loader log reports plugin version 0.10.6 and a preview with 16 planned customs houses. |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The game held the DLL in `build/tesmio-current` open, so the updated DLL was staged in `build/tesmio-ui-cleanup/plugins`. Both build and staged DLL have SHA-256 `d37b0318f5dd1f4b64dada5d7ccaca6d3916e5545c09a0d048e32437b6af51e4`. |
+| Preview and seed controls | Pass in local checks | The preview check captured rendered text and checked the map and legend positions. The sharing check confirmed that **New seed** changes the seed and refreshes the preview without a confirmation message. |
+| In-game text cleanup | Pending | Select **New seed**, open **Deposits**, enable **Hard Steel**, and preview with custom customs counts. Check the five marked areas from the user screenshot. |

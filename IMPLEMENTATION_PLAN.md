@@ -39,7 +39,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 - Use a specified random number algorithm, stable iteration order, and stable placement tie-breaks. Derive separate random sequences for terrain, each deposit type, and customs houses. Use the same canonical terrain and feature coordinates for preview and generation.
 - Define reproducibility for the same generator version, map data, and supported game build. Compare the terrain and deposit output data and the customs layout. Verify the locations, variants, and factions that the game actually placed. Save metadata is outside this comparison.
 - Sample the layout on a small grid for the preview. Use an in-memory image and layout data. In the Random Map screen, build full-resolution game files and start a world only when the player selects **Generate**. Display elevation and water, with layers for deposits and customs houses. Include a legend for richness, factions, and road and rail access.
-- Label preview measurements as estimates. Show planned counts and mark sites that require final game validation. Use one setup snapshot for each request. Discard obsolete results when settings change. Mark an old preview as out of date. Generate from the current setup and report any game placement failure that changes the planned layout.
+- Show planned counts and mark sites that require final game validation. Use one setup snapshot for each request. Discard obsolete results when settings change. Mark an old preview as out of date. Generate from the current setup and report any game placement failure that changes the planned layout.
 - Accept an unsigned 64-bit seed as decimal text. **New seed** selects a new value. **Copy seed** copies the value as plain text. **Paste seed** changes only the seed and refreshes the preview.
 - **Copy setup** copies a single-line JSON text code. Include a format identifier, a format version, the generator version, the map data identifier, the seed as a decimal string, and all effective map settings. **Paste setup** validates the entire code before it changes any fields. Refresh the preview after a successful paste. Keep the current setup when validation fails. Give a specific error for an unsupported format, generator version, map data version, or biome.
 
@@ -93,7 +93,7 @@ Use the stock border layout and faction assignment for the first release. Check 
 
 ## Step 7. Finish the preview
 
-- Add the deposit and customs house layers, a legend, and the water, coast, deposit, and customs measurements.
+- Add the deposit and customs house layers and their legend. Record water and coast measurements in the log. Show deposit and customs counts in the legend.
 - Check terrain orientation and layer alignment. Handle repeated requests, rapid settings changes, and return to the main menu while a preview is running.
 
 **Check.** Compare the preview and loaded map for coastline, hill regions, deposit locations, and customs sites. Check that a newer request takes priority over a preview in progress. Verify that **Preview** stops before full-resolution generation and creates no game files.

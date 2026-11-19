@@ -250,7 +250,7 @@ void Share(SharingAction action)
         if (validSeed && seed == terrain.seed) ++seed;
         value.setup.seed = seed;
         ApplySharedSettings(value);
-        SetSharingMessage("New seed selected.");
+        SetSharingMessage(nullptr);
         break;
     }
     case SharingAction::CopySeed:
@@ -525,8 +525,6 @@ void DrawDepositLegend()
             }
         }
     }
-    ImGui::TextDisabled("Brighter fill shows");
-    ImGui::TextDisabled("higher richness.");
     ImGui::EndGroup();
 }
 
@@ -567,7 +565,6 @@ void DrawCustomsLegend()
             ImGui::TextColored(factionInk[faction], "%s has no road access.", factionNames[faction]);
         }
     }
-    ImGui::TextDisabled("The game checks each site at launch.");
     ImGui::PopTextWrapPos();
 }
 
@@ -597,19 +594,10 @@ void DrawPreview(bool current, float imageSize, bool legendBeside)
     } else {
         const auto& setup = previewSettings.setup;
         if (!current) ImGui::Text("Preview is out of date. Seed %llu.", static_cast<unsigned long long>(setup.seed));
-        ImGui::Text("%s biome", biomes[BiomeIndex(previewSettings.biome)].name);
-        ImGui::TextDisabled("Estimates. The line marks the playable border.");
-        ImGui::Text("Water %.1f%% of %d%%", preview->waterPercent, setup.waterPercent);
-        ImGui::Text("Coastal border %.1f%% of %d%%", preview->coastPercent, setup.coastPercent);
-        ImGui::Text("Hills %d of %d   Max slope %.1f deg", preview->hillCount, setup.hillCount,
-                    preview->maxHillSlope);
         if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
             std::abs(preview->coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f ||
             preview->hillCount != setup.hillCount) {
             ImGui::TextDisabled("Some targets could not fit.");
-        }
-        if (setup.generatorVersion > 1) {
-            ImGui::Text("Peak rise %.0f m of %d m", preview->maxHillRise, setup.hillHeight);
         }
     }
     ImGui::EndGroup();
@@ -732,7 +720,6 @@ bool DrawDepositSettings(bool validSeed)
     if (depositSettings.hardSteel) {
         ImGui::SliderFloat("Coal and iron gap (km)", &depositSettings.steelSpacingKm, 0.0f,
                            DepositSetup::maxSteelSpacingKm, "%.2f", clamp);
-        ImGui::TextDisabled("Distance between patch edges.");
     }
     return reroll;
 }
