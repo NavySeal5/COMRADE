@@ -516,7 +516,10 @@ The generator now plans one power site for each land customs house. It uses the 
 | --- | --- | --- |
 | Stock asset and helper | Pass | WRSR 1.1.1.13 uses the same asset at the four border calls to `0x4E4C40`. The installed executable matches the helper prologue. |
 | Planner and build | Pass | `build/check_customs.cmd` checked the power offsets and angles on all four sides and passed the prior planner checks. `build.cmd` passed. The DLL in `build/tesmio-customs-power/plugins` matches the build. SHA-256 `8e2398069157e36667fd4943cf8abf631a6d00faf7314f7ce0aa4c05ca551be5`. |
-| Power placement, trade, and reload | Pending | Generate the six-house seed 1 test map. Check the paired power connections, electricity trade, and save and reload. |
+| Power placement | Pass in 0.5.1 | The seed 1 log shows six land houses and six matching power connections. Four pairs are on the West border and two are on the Soviet border. The check found zero extra houses or power connections. |
+| Power connection operation and reload | Pass in 0.5.1 | The user confirmed that each connection worked and stayed beside its house after reload. The loader log records game initialization after generation and again after reload. |
+
+The log is `build/tesmio-customs-power/step6-0.5.1-customs-power-reload.log`. The reload result uses the user's in-game check and the loader log. The test save file was not identified for a separate binary check.
 
 Use the default settings and seed 1. In the generated map, find the gravel patch about 70% from the left and 58% from the top of the full minimap. This is at mask texel `(1440, 864)`. Move a quarry preview over the patch center and nearby grass. Save as **COMRADE Gravel Check** without building a quarry, then reload and check the patch again. Read the log and saved `mask.dds` after the user reports the result.
 
