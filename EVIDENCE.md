@@ -819,3 +819,13 @@ Both deposit area controls accept 0.05 to 2.00 km². The minimum cannot exceed t
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `57ceb38025ef941c51dd6f49148afd4ae5b121149459bc0d73df6ee0388f0aae`. |
 | Area limits, setup codes, and preview | Pass in local checks | The deposit check generated patches at both endpoints and rejected values outside the new limits. The setup sharing check preserved both endpoints and verified the reduction and message for older codes. The deposit controls and preview checks passed. |
 | In-game area controls | Pending | Open **Deposits** and enable **Advanced**. Check the lower and upper ends of both area sliders. |
+
+### Playable water coverage in 0.10.15
+
+The water target uses the area inside the playable border at ±8 km. The **Playable water (%)** slider shows the preview estimate on hover.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Heightmap water coverage | Pass in local check | `build/check_water_coverage.cmd` measured the generated 2048 × 2048 heightmap inside the playable border and across the full map. The latest logged seed `6350464680973359722` gave 18.04% inside the border and 11.58% across the full map at the 18% inland target. At 22% water and 30% coast, it gave 21.98% inside and 25.67% across the full map. All eight checked heightmaps were within 0.23 percentage points of the playable target. |
+| Windows x64 build and preview | Pass | `build.cmd` and the local preview check passed. The DLL in `build/tesmio-playable-water/plugins` matches the build. SHA-256 `27010464758149fca6edb520703c729a45e7df15952936a21630a81196b67c23`. |
+| In-game control | Pending | Open the terrain tab and hover over **Playable water (%)** after the preview appears. |

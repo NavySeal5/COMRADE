@@ -718,7 +718,10 @@ void DrawTerrainSettings()
         settings.generatorVersion = map_generator::latestGeneratorVersion;
     }
     ImGui::Spacing();
-    ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
+    ImGui::SliderInt("Playable water (%)", &settings.waterPercent, 0, 100, "%d", clamp);
+    if (previewTexture && ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("Water inside the playable border\nPreview estimate %.1f%%", preview->waterPercent);
+    }
     ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
     ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
     ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);

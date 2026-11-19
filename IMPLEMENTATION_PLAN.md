@@ -19,7 +19,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 
 | Setting | Meaning |
 | --- | --- |
-| Water coverage (%) | Percentage of the playable map surface below the water level. The target applies to all water on the map, including inland lakes. |
+| Playable water (%) | Percentage of the surface inside the playable border below the water level. This includes lakes and ocean water inside that border. |
 | Coastal border (%) | Percentage of the playable perimeter that touches water connected to the outer map edge. Measure length along the playable perimeter. Show both water and coastal border results. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
