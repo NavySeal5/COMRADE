@@ -76,6 +76,7 @@ std::shared_ptr<const TerrainLayout> preview;
 ComPtr<ID3D11ShaderResourceView> previewTexture;
 std::future<Work> pending;
 std::optional<Request> queued;
+std::optional<MapSettings> requestedSettings;
 bool discard = false;
 bool generating = false;
 const char* error = nullptr;
@@ -160,6 +161,7 @@ void UploadPreview(ID3D11Device* device, Biome biome)
 
 void Run(Request request)
 {
+    requestedSettings = request.settings;
     error = nullptr;
     if (pending.valid()) {
         queued = request;
@@ -179,6 +181,17 @@ void DiscardWork()
     queued.reset();
     discard = pending.valid();
     generating = false;
+}
+
+void RefreshPreview(const MapSettings& current)
+{
+    if (requestedSettings == current) return;
+    if (previewTexture && previewSettings == current) {
+        requestedSettings = current;
+        DiscardWork();
+    } else {
+        Run({current, false, false});
+    }
 }
 
 bool WriteClipboard(std::string_view text)
@@ -380,12 +393,18 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
         pending = {};
         discard = false;
         const auto next = std::exchange(queued, std::nullopt);
-        if (next && valid && next->settings == current) Run(*next);
+        if (next) {
+            if (valid && next->settings == current) Run(*next);
+            else requestedSettings.reset();
+        }
         return false;
     }
     try {
         auto result = pending.get();
-        if (!valid || result.settings != current) return false;
+        if (!valid || result.settings != current) {
+            requestedSettings.reset();
+            return false;
+        }
         if (preview != result.layout || previewSettings.biome != result.settings.biome || !previewTexture) {
             preview = std::move(result.layout);
             UploadPreview(device, result.settings.biome);
@@ -724,10 +743,9 @@ void DrawAdvancedDeposits()
     ImGui::TextDisabled("Area in km2. Spacing in km.");
 }
 
-bool DrawDepositSettings(bool validSeed)
+void DrawDepositSettings(bool validSeed)
 {
-    bool reroll = false;
-    if (!ImGui::BeginTable("Deposit settings", 4, tableStyle)) return reroll;
+    if (!ImGui::BeginTable("Deposit settings", 4, tableStyle)) return;
     ImGui::TableSetupColumn("Generate", ImGuiTableColumnFlags_WidthStretch, 1.6f);
     ImGui::TableSetupColumn("Count", ImGuiTableColumnFlags_WidthStretch, 0.70f);
     ImGui::TableSetupColumn("Rich. %", ImGuiTableColumnFlags_WidthStretch);
@@ -750,10 +768,7 @@ bool DrawDepositSettings(bool validSeed)
         ImGui::EndDisabled();
         ImGui::TableSetColumnIndex(3);
         ImGui::BeginDisabled(!validSeed || resource.RequestedCount() == 0);
-        if (ImGui::Button("Reroll")) {
-            ++resource.seed;
-            reroll = true;
-        }
+        if (ImGui::Button("Reroll")) ++resource.seed;
         ImGui::EndDisabled();
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
             ImGui::SetTooltip("%s deposit seed %llu", map_generator::depositNames[type],
@@ -770,7 +785,6 @@ bool DrawDepositSettings(bool validSeed)
         ImGui::SliderFloat("Coal and iron gap (km)", &depositSettings.steelSpacingKm, 0.0f,
                            DepositSetup::maxSteelSpacingKm, "%.2f", clamp);
     }
-    return reroll;
 }
 
 void DrawCustomsSettings()
@@ -806,16 +820,15 @@ void DrawCustomsSettings()
     if (!available) ImGui::TextDisabled("Customs controls are unavailable on this build.");
 }
 
-bool DrawSettingsTabs(bool validSeed)
+void DrawSettingsTabs(bool validSeed)
 {
-    bool reroll = false;
-    if (!ImGui::BeginTabBar("Map settings")) return reroll;
+    if (!ImGui::BeginTabBar("Map settings")) return;
     if (ImGui::BeginTabItem("Terrain")) {
         DrawTerrainSettings();
         ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Deposits")) {
-        reroll = DrawDepositSettings(validSeed);
+        DrawDepositSettings(validSeed);
         ImGui::EndTabItem();
     }
     if (ImGui::BeginTabItem("Customs houses")) {
@@ -823,7 +836,6 @@ bool DrawSettingsTabs(bool validSeed)
         ImGui::EndTabItem();
     }
     ImGui::EndTabBar();
-    return reroll;
 }
 
 struct WorkspaceLayout {
@@ -877,7 +889,8 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     std::uint64_t seed = 0;
     const bool validSeed = map_generator::ParseSeed(seedText, seed);
     ImGui::Spacing();
-    const bool reroll = DrawSettingsTabs(validSeed);
+    DrawSettingsTabs(validSeed);
+    const bool editing = ImGui::IsAnyItemActive();
     ImGui::PopItemWidth();
     ImGui::EndDisabled();
 
@@ -885,7 +898,6 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     if (validSeed) setup.seed = seed;
     const MapSettings current{setup, depositSettings, customsSettings, biomeSettings};
     const bool valid = validSeed && map_generator::IsValid(current);
-    if (reroll && valid) Run({current, false, false});
     const bool needsApproval = valid && preview && current == previewSettings && previewCustoms.NeedsApproval();
     const bool shortage = needsApproval && previewCustoms.Shortage();
     const bool canLaunchBiome = test_map_handoff::BiomeAvailable(biomeSettings);
@@ -937,6 +949,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         ImGui::EndTable();
         return escapePressed ? Action::Escape : Action::Back;
     }
+    if (valid && !editing && !generating && !test_map_handoff::Armed()) RefreshPreview(current);
     const bool ready = ReadResult(device, host, current, valid);
     if (stacked) ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(stacked ? 0 : 1);
@@ -965,6 +978,7 @@ void Open()
 void Close()
 {
     DiscardWork();
+    requestedSettings.reset();
     error = nullptr;
     sharingMessage = nullptr;
 }

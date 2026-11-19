@@ -768,3 +768,13 @@ On first open, the panel enables **Set customs house counts** if the game build 
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-ui-cleanup/plugins` matches the build. SHA-256 `b57ed8b01800d9a38d552efba8225338aee47c3a1e29ad62b53ba429409c6de2`. |
 | Customs defaults, tooltip, and planning | Pass in local checks | The sharing check verified the first panel open, count limits and variation over 256 seeds, and retention on reopen. The preview check captured the tooltip text. The customs planner check passed. |
 | In-game customs defaults and tooltip | Pending | Open the panel and check **Set customs house counts**. Select **Preview** and hover over a customs marker. |
+
+### Automatic preview in 0.10.10
+
+The panel requests a preview on open and after a valid map setting changes. It waits for a slider release or the end of a text edit. The **Preview** button can still request a refresh. Requests use a copy of the settings and obsolete results stay out of the preview.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-ui-cleanup/plugins` matches the build. SHA-256 `5ba70f951c6db28e60dc3f744a52d7c100f930827610ddb4a4880e77b96c22c1`. |
+| Automatic preview and slider release | Pass in local checks | The preview check moved the gravel count slider through two positions while held. It saw no request during the drag and one preview after release. It also checked automatic preview on open, deposit toggle and reroll, window layout, and request replacement. The setup sharing check passed. |
+| In-game automatic preview | Pending | Open the panel. Drag a slider and hold it, then release it. Check the map before and after release. Change a checkbox and check that the map refreshes. |
