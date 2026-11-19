@@ -636,7 +636,7 @@ void DrawCustomsLegend()
     ImGui::PopTextWrapPos();
 }
 
-void DrawPreview(bool current, float imageSize, bool legendBeside)
+void DrawPreview(float imageSize, bool legendBeside)
 {
     ImGui::BeginGroup();
     ImGui::BeginGroup();
@@ -659,7 +659,6 @@ void DrawPreview(bool current, float imageSize, bool legendBeside)
     ImGui::EndGroup();
     if (previewTexture) {
         const auto& setup = previewSettings.setup;
-        if (!current) ImGui::Text("Preview is out of date. Seed %llu.", static_cast<unsigned long long>(setup.seed));
         if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
             std::abs(preview->coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f ||
             preview->hillCount != setup.hillCount) {
@@ -945,7 +944,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool ready = ReadResult(device, host, current, valid);
     if (stacked) ImGui::TableNextRow();
     ImGui::TableSetColumnIndex(stacked ? 0 : 1);
-    DrawPreview(valid && current == previewSettings, imageSize, legendBeside);
+    DrawPreview(imageSize, legendBeside);
     ImGui::EndTable();
     return ready ? Action::Launch : Action::KeepOpen;
 }

@@ -789,3 +789,13 @@ The preview refreshes automatically. The panel no longer shows a preview button 
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `c7541318f90cf9489448cf4219af265d23bbc6a5f472e9c8888ba323295f6887`. The previous launcher DLL was in use. |
 | Preview controls and slider release | Pass in local checks | The preview check captured panel text while a preview request was in progress. It verified removal of the button and status text, automatic refresh, and the slider release rule. The setup sharing check passed. |
 | In-game preview controls | Pending | Change a map setting and check that the preview refreshes and **Back** stays in place. |
+
+### Preview message in 0.10.12
+
+The panel omits the message “Preview is out of date.”
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `c664916d99e6e9cf37b6d5683fda360dd27bbfdc6f76b0f740b6423c549f52e6`. |
+| Preview text and automatic refresh | Pass in local check | `build/check_preview.cmd` checked the panel text during a slider drag and during a pending preview. Automatic refresh after release passed. |
+| In-game preview message | Pending | Drag and release a slider. Check that the preview refreshes and the message stays absent. |
