@@ -799,3 +799,13 @@ The panel omits the message “Preview is out of date.”
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `c664916d99e6e9cf37b6d5683fda360dd27bbfdc6f76b0f740b6423c549f52e6`. |
 | Preview text and automatic refresh | Pass in local check | `build/check_preview.cmd` checked the panel text during a slider drag and during a pending preview. Automatic refresh after release passed. |
 | In-game preview message | Pending | Drag and release a slider. Check that the preview refreshes and the message stays absent. |
+
+### Terrain warning icon in 0.10.13
+
+An amber triangle below the preview marks missed terrain targets. Its tooltip lists the requested and preview values for each missed target. The check covers water coverage, coastal border, and hill regions.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-auto-preview/plugins` matches the build. SHA-256 `52e98fab907c54ea109a3d414d7c5258249fec403d3ef1328a5f8845bcdb5766`. |
+| Icon and tooltip | Pass in local check | `build/check_preview.cmd` checked the icon with missed targets, each tooltip row on hover, omission of a met target, and absence of the icon when all targets were met. |
+| In-game warning | Pending | Request 100% water and 12 hill regions. Hover over the warning triangle below the preview. |

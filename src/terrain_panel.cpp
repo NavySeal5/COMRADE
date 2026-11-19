@@ -636,6 +636,39 @@ void DrawCustomsLegend()
     ImGui::PopTextWrapPos();
 }
 
+void DrawTerrainWarning(const TerrainSetup& setup, const TerrainLayout& layout)
+{
+    const bool waterMissed = std::abs(layout.waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f;
+    const bool coastMissed = std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
+    const bool hillsMissed = layout.hillCount != setup.hillCount;
+    if (!waterMissed && !coastMissed && !hillsMissed) return;
+
+    const auto origin = ImGui::GetCursorScreenPos();
+    ImGui::Dummy({24.0f, 24.0f});
+    auto& draw = *ImGui::GetWindowDrawList();
+    const ImVec2 top{origin.x + 12.0f, origin.y + 3.0f};
+    const ImVec2 right{origin.x + 22.0f, origin.y + 21.0f};
+    const ImVec2 left{origin.x + 2.0f, origin.y + 21.0f};
+    constexpr ImU32 ink = IM_COL32(65, 34, 12, 255);
+    draw.AddTriangleFilled(top, right, left, IM_COL32(255, 188, 61, 255));
+    draw.AddTriangle(top, right, left, ink);
+    draw.AddLine({top.x, origin.y + 9.0f}, {top.x, origin.y + 14.0f}, ink, 2.0f);
+    draw.AddCircleFilled({top.x, origin.y + 17.5f}, 1.1f, ink);
+
+    if (!ImGui::IsItemHovered()) return;
+    ImGui::BeginTooltip();
+    if (waterMissed) {
+        ImGui::Text("Water coverage, requested %d%%, preview %.1f%%", setup.waterPercent, layout.waterPercent);
+    }
+    if (coastMissed) {
+        ImGui::Text("Coastal border, requested %d%%, preview %.1f%%", setup.coastPercent, layout.coastPercent);
+    }
+    if (hillsMissed) {
+        ImGui::Text("Hill regions, requested %d, preview %d", setup.hillCount, layout.hillCount);
+    }
+    ImGui::EndTooltip();
+}
+
 void DrawPreview(float imageSize, bool legendBeside)
 {
     ImGui::BeginGroup();
@@ -657,14 +690,7 @@ void DrawPreview(float imageSize, bool legendBeside)
     ImGui::EndGroup();
     if (previewTexture) DrawLayers(corner, imageSize, imageHovered);
     ImGui::EndGroup();
-    if (previewTexture) {
-        const auto& setup = previewSettings.setup;
-        if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
-            std::abs(preview->coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f ||
-            preview->hillCount != setup.hillCount) {
-            ImGui::TextDisabled("Some targets could not fit.");
-        }
-    }
+    if (previewTexture) DrawTerrainWarning(previewSettings.setup, *preview);
     ImGui::EndGroup();
 }
 
