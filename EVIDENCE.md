@@ -1161,3 +1161,14 @@ Generator 20 sets the Fjord water range to 35% to 52%. Earlier shared setups kee
 | Windows x64 build and test DLL | Pass | SHA-256 `4ca0814b301eb82d080ce99eacf71184f87b900af96d90bb1df3e4df55d8d078` matches the DLL in `build/tesmio-fjord-35/plugins`. |
 | Limits, terrain, and sharing | Pass in local checks | Accepted 35% and 52% and rejected 34% and 53%. All 96 layouts at 35%, 42%, and 52% met the coverage tolerance and matched generator 19 elevations. A shared generator 19 setup at 20% still decoded and generated. |
 | In-game slider | Pending | Select **Fjord** and drag **Water coverage (%)** to its lower limit. |
+
+### Riverbank and beach edges in 0.19.2
+
+Generator 21 smooths the distance to the shoreline before it applies the beach slope. The heightmap uses bounded cubic interpolation for layouts with water and land. Earlier generator versions use the original method.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `fc0d56d16890fe70861f7755e8d5021e716b765051bca05ca402775785372107` matches the DLL in `build/tesmio-smooth-shores/plugins`. |
+| Diagonal riverbank | Pass in local checks | In the full-resolution heightmap, RMS distance from a straight contour fell from 17.19 m to 5.57 m at the waterline and from 12.17 m to 5.62 m at 16 m elevation. |
+| Layout and preview | Pass in local checks | All 44 wet layouts kept the same planned land and water cells. Full-resolution water coverage changed by at most 0.233 percentage points. Fixed and varied beach slopes were included. The preview checks passed. |
+| In-game topography | Pending | Generate **River delta** with seed `59`, enable **Topography**, and inspect a diagonal bank and the beach near the river mouth. |

@@ -1765,6 +1765,53 @@ float VariedBeachRise(const BeachSettings& beach, std::uint64_t seed, int shoreA
     return BeachRisePerCell(std::lerp(beach.minAngle, beach.maxAngle, variation));
 }
 
+std::vector<float> SmoothShoreDistance(const std::vector<bool>& wet, const std::vector<float>& toWater,
+                                       const std::vector<float>& toLand)
+{
+    std::vector<float> signedDistance(wet.size());
+    for (std::size_t i = 0; i < wet.size(); ++i) {
+        signedDistance[i] = wet[i] ? 0.5f - toLand[i] : toWater[i] - 0.5f;
+    }
+
+    constexpr std::array weights{1, 8, 28, 56, 70, 56, 28, 8, 1};
+    constexpr int radius = static_cast<int>(weights.size()) / 2;
+    const auto filter = [&](const std::vector<float>& source, bool horizontal) {
+        std::vector<float> result(source.size());
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                float sum = 0.0f;
+                for (int offset = -radius; offset <= radius; ++offset) {
+                    const int sx = horizontal ? std::clamp(x + offset, 0, size - 1) : x;
+                    const int sy = horizontal ? y : std::clamp(y + offset, 0, size - 1);
+                    sum += weights[offset + radius] * source[Index(sx, sy)];
+                }
+                result[Index(x, y)] = sum / 256.0f;
+            }
+        }
+        return result;
+    };
+    auto distance = filter(filter(signedDistance, true), false);
+    // Keep every planned land and water cell, including narrow channels.
+    for (std::size_t i = 0; i < distance.size(); ++i) {
+        constexpr float minimumDistance = 0.025f;
+        distance[i] = wet[i] ? std::min(distance[i], -minimumDistance) : std::max(distance[i], minimumDistance);
+    }
+    return distance;
+}
+
+float MonotoneCubic(float a, float b, float c, float d, float t)
+{
+    const auto slope = [](float left, float right) {
+        return left * right > 0.0f ? 2.0f * left * right / (left + right) : 0.0f;
+    };
+    const float rise = c - b;
+    const float startSlope = slope(b - a, rise);
+    const float endSlope = slope(rise, d - c);
+    const float smoothed = b + t * (startSlope + t * (3.0f * rise - 2.0f * startSlope - endSlope +
+                           t * (startSlope + endSlope - 2.0f * rise)));
+    return std::clamp(smoothed, std::min(b, c), std::max(b, c));
+}
+
 std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& river)
 {
     auto seed = Mix(setup.seed ^ 0x410d05ee5dddaae7ULL);
@@ -1929,11 +1976,14 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     std::vector<int> nearestWater, nearestLand;
     const auto toWater = DistanceTo(wet, true, varies ? &nearestWater : nullptr);
     const auto toLand = DistanceTo(wet, false, varies ? &nearestLand : nullptr);
+    layout.smoothShore = setup.generatorVersion >= smoothShoreVersion &&
+        std::ranges::find(wet, true) != wet.end() && std::ranges::find(wet, false) != wet.end();
+    const auto shore = layout.smoothShore ? SmoothShoreDistance(wet, toWater, toLand) : std::vector<float>{};
     const float fixedRise = BeachRisePerCell(beach.varied ? beach.minAngle : beach.fixedAngle);
     const auto beachSeed = Mix(setup.seed ^ 0xdd18f5fc5bdd12e7ULL);
     layout.elevation.resize(wet.size());
     for (std::size_t i = 0; i < wet.size(); ++i) {
-        const float shoreDistance = (wet[i] ? toLand[i] : toWater[i]) - 0.5f;
+        const float shoreDistance = layout.smoothShore ? std::abs(shore[i]) : (wet[i] ? toLand[i] : toWater[i]) - 0.5f;
         const float heightLimit = wet[i] ? -seaFloorHeight : flatLandHeight;
         float rise = fixedRise;
         if (varies && rise * shoreDistance < heightLimit) {
@@ -1966,9 +2016,24 @@ std::vector<float> MakeGameHeightmap(const TerrainLayout& layout)
             const auto ix = static_cast<int>(column);
             const auto tx = column - static_cast<float>(ix);
             const auto ty = row - static_cast<float>(iy);
-            const auto top = std::lerp(layout.elevation[Index(ix, iy)], layout.elevation[Index(ix + 1, iy)], tx);
-            const auto bottom = std::lerp(layout.elevation[Index(ix, iy + 1)], layout.elevation[Index(ix + 1, iy + 1)], tx);
-            const auto height = std::lerp(top, bottom, ty);
+            const float a = layout.elevation[Index(ix, iy)];
+            const float b = layout.elevation[Index(ix + 1, iy)];
+            const float c = layout.elevation[Index(ix, iy + 1)];
+            const float d = layout.elevation[Index(ix + 1, iy + 1)];
+            float height = a;
+            if (!layout.smoothShore) {
+                height = std::lerp(std::lerp(a, b, tx), std::lerp(c, d, tx), ty);
+            } else if (a != b || a != c || a != d) {
+                // Limit interpolation between samples to avoid new peaks or pits.
+                const int left = std::max(ix - 1, 0);
+                const int right = std::min(ix + 2, size - 1);
+                const auto rowHeight = [&](int sampleRow) {
+                    const int rowIndex = std::clamp(sampleRow, 0, size - 1) * size;
+                    return MonotoneCubic(layout.elevation[rowIndex + left], layout.elevation[rowIndex + ix],
+                                         layout.elevation[rowIndex + ix + 1], layout.elevation[rowIndex + right], tx);
+                };
+                height = MonotoneCubic(rowHeight(iy - 1), rowHeight(iy), rowHeight(iy + 1), rowHeight(iy + 2), ty);
+            }
             result[y * outputSize + x] = (height - TerrainLayout::gameHeightOffset) / TerrainLayout::gameHeightScale;
         }
     }

@@ -18,7 +18,8 @@ inline constexpr int fjordFlankVersion = 17;
 inline constexpr int isthmusCoastVersion = 18;
 inline constexpr int reliefLandformsVersion = 19;
 inline constexpr int fjordWaterMinimumVersion = 20;
-inline constexpr int latestGeneratorVersion = fjordWaterMinimumVersion;
+inline constexpr int smoothShoreVersion = 21;
+inline constexpr int latestGeneratorVersion = smoothShoreVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -149,6 +150,7 @@ struct TerrainLayout {
     int undersizedIslandCount = 0;
     float maxHillSlope = 0;
     float maxHillRise = 0;
+    bool smoothShore = false;
 };
 
 bool ParseSeed(std::string_view text, std::uint64_t& value);
