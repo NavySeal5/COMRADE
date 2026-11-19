@@ -12,6 +12,7 @@ inline constexpr std::array depositCounts{5, 5, 4, 3, 3, 5};
 inline constexpr std::size_t gravelIndex = depositNames.size() - 1;
 inline constexpr int resourceMapSize = 1024;
 inline constexpr int gravelMaskSize = 2048;
+inline constexpr std::size_t depositOutlineSize = 32;
 
 struct DepositSettings {
     bool enabled = true;
@@ -29,6 +30,7 @@ struct DepositPatch {
     int row;
     float radius;
     std::uint8_t richness;
+    std::array<float, depositOutlineSize> outline{};
 
     bool operator==(const DepositPatch&) const = default;
 };
@@ -41,7 +43,10 @@ using GravelMask = std::vector<std::uint8_t>;
 inline constexpr std::array<std::uint32_t, 2> depositMasks{0x00FFFFFF, 0x00FFFF00};
 
 bool IsValid(const DepositSetup& setup);
-DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup);
+DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup,
+                         int generatorVersion = latestGeneratorVersion);
+std::array<float, 2> DepositOutlineOffset(const DepositPatch& patch, std::size_t vertex);
+float DepositRadiusAt(const DepositPatch& patch, float dx, float dy);
 unsigned DepositRichnessAt(unsigned peak, float radiusFraction);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan);

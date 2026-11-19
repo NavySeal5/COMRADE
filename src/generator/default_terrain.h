@@ -5,6 +5,8 @@
 #include <vector>
 
 namespace map_generator {
+inline constexpr int latestGeneratorVersion = 2;
+
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
     std::uint64_t seed = 1;
@@ -13,6 +15,7 @@ struct TerrainSetup {
     int hillCount = 5;
     int hillHeight = 160;
     int hillSlope = 15;
+    int generatorVersion = latestGeneratorVersion;
 
     bool operator==(const TerrainSetup&) const = default;
 };
@@ -30,6 +33,7 @@ struct TerrainLayout {
     float coastPercent = 0;
     int hillCount = 0;
     float maxHillSlope = 0;
+    float maxHillRise = 0;
 };
 
 bool ParseSeed(std::string_view text, std::uint64_t& value);

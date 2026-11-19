@@ -16,6 +16,34 @@ constexpr float cellMetres = worldMetres / terrainCells;
 constexpr float texelsPerCell = resourceMapSize / terrainCells;
 constexpr float accessMarginMetres = 120.0f;
 constexpr float maxGradient = 0.14054f; // tan(8 degrees)
+constexpr float angleStep = 2.0f * std::numbers::pi_v<float> / depositOutlineSize;
+
+auto MakeOutline(std::uint64_t seed)
+{
+    const auto phase = [&seed] { return angleStep * depositOutlineSize *
+        (static_cast<float>(Next(seed) >> 40) / 16777216.0f); };
+    const std::array phases{phase(), phase(), phase(), phase()};
+    std::array<float, depositOutlineSize> outline{};
+    for (std::size_t i = 0; i < outline.size(); ++i) {
+        const float angle = static_cast<float>(i) * angleStep;
+        outline[i] = 1.0f + 0.25f * std::cos(angle * 2.0f + phases[0]) +
+                     0.14f * std::sin(angle * 3.0f + phases[1]) +
+                     0.12f * std::cos(angle * 5.0f + phases[2]) +
+                     0.06f * std::sin(angle * 9.0f + phases[3]);
+    }
+    float area = 0.0f;
+    for (std::size_t i = 0; i < outline.size(); ++i) {
+        area += outline[i] * outline[(i + 1) % outline.size()];
+    }
+    const float scale = std::sqrt(std::numbers::pi_v<float> / (0.5f * std::sin(angleStep) * area));
+    for (auto& radius : outline) radius *= scale;
+    return outline;
+}
+
+float BoundingRadius(const DepositPatch& patch)
+{
+    return patch.radius * (patch.outline.front() == 0.0f ? 1.0f : std::ranges::max(patch.outline));
+}
 
 auto UnsuitableCells(const TerrainLayout& terrain)
 {
@@ -44,19 +72,40 @@ void RasterizePatch(const DepositPatch& patch, int size, Write write)
     const int scale = size / resourceMapSize;
     const int centerX = patch.column * scale;
     const int centerY = patch.row * scale;
-    const float radius = patch.radius * scale;
-    const auto extent = static_cast<int>(std::ceil(radius));
+    const auto extent = static_cast<int>(std::ceil(BoundingRadius(patch) * scale));
     for (int row = centerY - extent; row <= centerY + extent; ++row) {
         for (int column = centerX - extent; column <= centerX + extent; ++column) {
             const int dx = column - centerX;
             const int dy = row - centerY;
             const float distance = std::sqrt(static_cast<float>(dx * dx + dy * dy));
+            const float radius = DepositRadiusAt(patch, static_cast<float>(dx), static_cast<float>(dy)) * scale;
             if (distance > radius) continue;
             const auto richness = DepositRichnessAt(patch.richness, distance / radius);
             write(row * size + column, richness);
         }
     }
 }
+}
+
+std::array<float, 2> DepositOutlineOffset(const DepositPatch& patch, std::size_t vertex)
+{
+    const float angle = static_cast<float>(vertex) * angleStep;
+    const float radius = patch.radius * (patch.outline.front() == 0.0f ? 1.0f : patch.outline[vertex]);
+    return {std::cos(angle) * radius, std::sin(angle) * radius};
+}
+
+float DepositRadiusAt(const DepositPatch& patch, float dx, float dy)
+{
+    if (patch.outline.front() == 0.0f) return patch.radius;
+    float angle = std::atan2(dy, dx);
+    if (angle < 0.0f) angle += 2.0f * std::numbers::pi_v<float>;
+    const float sector = angle / angleStep;
+    const auto start = static_cast<std::size_t>(sector);
+    const float local = (sector - static_cast<float>(start)) * angleStep;
+    const float a = patch.outline[start % patch.outline.size()];
+    const float b = patch.outline[(start + 1) % patch.outline.size()];
+    return patch.radius * (a * b * std::sin(angleStep)) /
+        (b * std::sin(angleStep - local) + a * std::sin(local));
 }
 
 unsigned DepositRichnessAt(unsigned peak, float radiusFraction)
@@ -75,7 +124,8 @@ bool IsValid(const DepositSetup& setup)
     });
 }
 
-DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup)
+DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup,
+                         int generatorVersion)
 {
     constexpr int size = TerrainLayout::size;
     if (!IsValid(setup) || terrain.elevation.size() != size * size) {
@@ -88,14 +138,17 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         if (!settings.enabled || settings.richness == 0) continue;
 
         const float radius = 1000.0f * std::sqrt(settings.areaKm2 / std::numbers::pi_v<float>) / texelMetres;
-        const auto margin = static_cast<int>(std::ceil((radius + accessMarginMetres / texelMetres) / texelsPerCell));
-        const int first = TerrainLayout::playableMin + margin;
-        const int last = TerrainLayout::playableMax - margin;
         const auto richness = static_cast<std::uint8_t>((settings.richness * 255 + 50) / 100);
-        const float spacing = std::max(2.0f * radius + 2.0f, settings.spacingKm * 1000.0f / texelMetres);
         auto state = Mix(seed ^ (0xc465c7e1da2c57d1ULL + 0x9e3779b97f4a7c15ULL * type));
+        auto shapeState = Mix(state ^ 0x50c89909a3a95297ULL);
         auto& patches = plan[type];
+        DepositPatch patch{0, 0, radius, richness};
+        if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
         for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < depositCounts[type]; ++attempt) {
+            const float bound = BoundingRadius(patch);
+            const auto margin = static_cast<int>(std::ceil((bound + accessMarginMetres / texelMetres) / texelsPerCell));
+            const int first = TerrainLayout::playableMin + margin;
+            const int last = TerrainLayout::playableMax - margin;
             const int column = first + static_cast<int>(Next(state) % (last - first + 1));
             const int row = first + static_cast<int>(Next(state) % (last - first + 1));
             const int left = column - margin;
@@ -107,12 +160,18 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
 
             const int x = static_cast<int>(column * texelsPerCell);
             const int y = static_cast<int>(row * texelsPerCell);
-            const bool tooClose = std::any_of(patches.begin(), patches.end(), [&](const DepositPatch& patch) {
-                const int dx = x - patch.column;
-                const int dy = y - patch.row;
+            const bool tooClose = std::any_of(patches.begin(), patches.end(), [&](const DepositPatch& other) {
+                const int dx = x - other.column;
+                const int dy = y - other.row;
+                const float spacing = std::max(bound + BoundingRadius(other) + 2.0f,
+                                               settings.spacingKm * 1000.0f / texelMetres);
                 return dx * dx + dy * dy < spacing * spacing;
             });
-            if (!tooClose) patches.push_back({x, y, radius, richness});
+            if (tooClose) continue;
+            patch.column = x;
+            patch.row = y;
+            patches.push_back(patch);
+            if (generatorVersion != 1) patch.outline = MakeOutline(Next(shapeState));
         }
     }
     return plan;

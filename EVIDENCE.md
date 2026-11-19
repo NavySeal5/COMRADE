@@ -599,3 +599,18 @@ The preview uses a land color for each biome. The setup code stores the biome an
 | Gameplay settings | Start year passed in Step 2 | The 0.8.0 log has no separate result for start year or difficulty. |
 
 The in-game log is `build/tesmio-new-game-flow/step9-0.8.0-biome-game-check.log`.
+
+## Terrain, deposits, and panel improvements
+
+Advanced Map Generator 0.9.0. The panel uses a warm paper background, a red heading, and dark text. The preview shows all six deposit types by default, with a color key beside the map. The player can also select one deposit type or hide deposits. Hover over overlapping patches to see each type and its peak richness.
+
+Generator version 2 makes mountain regions with curved ridges, branches, and changes in height along the ridges. It limits the measured slope. When the full peak height cannot fit at the selected slope, the preview shows the lower result. Deposit patches have seeded outlines. The planner checks the full outline and access space for dry, level ground. The same outlines control the preview and the game textures. The outline area uses the selected patch area.
+
+Setup codes from generator version 1 keep their original terrain and deposits. Select **Use new terrain and deposits** under **Terrain** to update an older setup.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The staged DLL in `build/tesmio-terrain-and-preview/plugins` matches the build. SHA-256 `94c49f20961faf0a4bbaf15cd9c37b629da7fd7a84b435abd5d4821c880bc118`. |
+| Mountain and deposit shapes | Pass | `build/check_shapes.cmd` checked seed repeatability, water coverage, slope, deposit area, and agreement between the deposit outline and the texture boundary. The seed 1 inland and coastal maps each gave five regions at 15°. The measured peak rises were 128.7 m and 131.7 m for a 160 m target. |
+| Older setups and preview modes | Pass in local checks | The version 1 setup round trip preserved its version. Its two ore checksums and gravel checksum matched the 0.8.0 baseline. The preview check drew all deposits, one type, and no deposits. The deposit, customs, and setup sharing checks passed. |
+| Game appearance and placement | Pending | Check the panel, legend, and all-deposits layer in the game. Compare mountain ridges and deposit outlines with a generated map. |

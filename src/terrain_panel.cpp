@@ -90,7 +90,8 @@ void StartWork(Request request)
         if (!result.layout) {
             result.layout = std::make_shared<TerrainLayout>(map_generator::GenerateDefaultTerrain(setup));
         }
-        result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, request.settings.deposits);
+        result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, request.settings.deposits,
+                                                  setup.generatorVersion);
         result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, request.settings.customs);
         result.full = request.full && (!result.customsPlan.NeedsApproval() || request.acceptShortage);
         if (result.full) {
@@ -121,11 +122,19 @@ void UploadPreview(ID3D11Device* device, Biome biome)
     std::vector<std::uint32_t> pixels(size * size);
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
-            const float height = preview->elevation[(size - 1 - y) * size + x];
-            const auto light = static_cast<int>(std::clamp(height / 2.8f, 0.0f, 125.0f));
+            const int row = size - 1 - y;
+            const auto heightAt = [](int column, int gridRow) {
+                return preview->elevation[std::clamp(gridRow, 0, size - 1) * size + std::clamp(column, 0, size - 1)];
+            };
+            const float height = heightAt(x, row);
+            const float slope = heightAt(x + 1, row) - heightAt(x - 1, row) +
+                                heightAt(x, row - 1) - heightAt(x, row + 1);
+            const auto light = static_cast<int>(std::clamp(height / 4.0f, 0.0f, 95.0f));
+            const auto shade = static_cast<int>(std::clamp(slope, -36.0f, 36.0f));
             const auto depth = static_cast<int>(std::clamp(-height, 0.0f, 42.0f));
+            const auto channel = [shade](int value) { return std::clamp(value + shade, 0, 255); };
             pixels[y * size + x] = height < 0 ? IM_COL32(32, 112 - depth, 152 - depth, 255) :
-                IM_COL32(std::min(255, land.red + light), land.green + light / 2, land.blue + light, 255);
+                IM_COL32(channel(land.red + light), channel(land.green + light / 2), channel(land.blue + light), 255);
         }
     }
     D3D11_TEXTURE2D_DESC description{};
@@ -304,7 +313,7 @@ void DrawSharingControls()
     if (sharingMessage) {
         const auto wrap = ImGui::GetCursorPosX() + 340.0f;
         ImGui::PushTextWrapPos(wrap);
-        if (sharingError) ImGui::TextColored({1.0f, 0.72f, 0.50f, 1.0f}, "%s", sharingMessage);
+        if (sharingError) ImGui::TextColored({0.55f, 0.18f, 0.13f, 1.0f}, "%s", sharingMessage);
         else ImGui::TextUnformatted(sharingMessage);
         ImGui::PopTextWrapPos();
     }
@@ -342,6 +351,10 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
                      static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                      preview->coastPercent, preview->hillCount);
             host.log("advanced-map-generator selected biome %s.", biomes[BiomeIndex(current.biome)].name);
+            if (current.setup.generatorVersion > 1) {
+                host.log("advanced-map-generator peak rise %.1f m, maximum hill slope %.2f deg.",
+                         preview->maxHillRise, preview->maxHillSlope);
+            }
             for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
                 const auto& resource = result.settings.deposits[type];
                 const auto& patches = previewDeposits[type];
@@ -383,16 +396,42 @@ void DrawCustomsCounts()
 constexpr ImU32 borderColor = IM_COL32(245, 232, 180, 255);
 constexpr ImU32 markerOutline = IM_COL32(17, 22, 30, 255);
 constexpr std::array factionColors{IM_COL32(83, 175, 255, 255), IM_COL32(251, 107, 108, 255)};
+constexpr std::array depositColors{
+    IM_COL32(137, 147, 194, 255), IM_COL32(248, 109, 56, 255), IM_COL32(46, 204, 234, 255),
+    IM_COL32(221, 247, 72, 255), IM_COL32(236, 107, 198, 255), IM_COL32(253, 240, 212, 255),
+};
 constexpr auto depositLayers = [] {
-    std::array<const char*, map_generator::depositNames.size() + 1> labels{"None"};
-    std::copy(map_generator::depositNames.begin(), map_generator::depositNames.end(), labels.begin() + 1);
+    std::array<const char*, map_generator::depositNames.size() + 2> labels{"None", "All deposits"};
+    std::copy(map_generator::depositNames.begin(), map_generator::depositNames.end(), labels.begin() + 2);
     return labels;
 }();
 
-ImU32 DepositColor(unsigned richness)
+bool DepositVisible(std::size_t type)
 {
-    const auto alpha = 30 + static_cast<int>(richness * 225 / 255);
-    return IM_COL32(255, 209, 70, alpha);
+    return depositLayer == 1 || depositLayer == static_cast<int>(type) + 2;
+}
+
+ImU32 DepositColor(std::size_t type, unsigned richness)
+{
+    const auto alpha = static_cast<ImU32>(35 + richness * 170 / 255);
+    return (depositColors[type] & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+}
+
+void DrawDeposit(ImDrawList& draw, std::size_t type, const map_generator::DepositPatch& patch,
+                 ImVec2 center, float texelScale)
+{
+    std::array<ImVec2, map_generator::depositOutlineSize> edge{}, core{};
+    for (std::size_t i = 0; i < edge.size(); ++i) {
+        const auto [column, row] = map_generator::DepositOutlineOffset(patch, edge.size() - 1 - i);
+        edge[i] = {center.x + column * texelScale, center.y - row * texelScale};
+        core[i] = {center.x + column * texelScale * 0.75f, center.y - row * texelScale * 0.75f};
+    }
+    const auto count = static_cast<int>(edge.size());
+    draw.AddConcavePolyFilled(edge.data(), count,
+                             DepositColor(type, map_generator::DepositRichnessAt(patch.richness, 0.94f)));
+    draw.AddConcavePolyFilled(core.data(), count, DepositColor(type, patch.richness));
+    draw.AddPolyline(edge.data(), count, markerOutline, 2.5f, ImDrawFlags_Closed);
+    draw.AddPolyline(edge.data(), count, depositColors[type], 1.2f, ImDrawFlags_Closed);
 }
 
 void DrawCustomsMarker(ImDrawList& draw, ImVec2 center, std::size_t type, ImU32 color)
@@ -424,17 +463,19 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
     draw.AddRect(pixel(map_generator::WorldToPreview(-edge, edge)),
                  pixel(map_generator::WorldToPreview(edge, -edge)), borderColor);
     const auto mouse = ImGui::GetMousePos();
-    const map_generator::DepositPatch* hoveredPatch = nullptr;
+    std::array<const map_generator::DepositPatch*, map_generator::depositNames.size()> hoveredPatches{};
     const map_generator::CustomsSite* hoveredSite = nullptr;
     draw.PushClipRect(corner, {corner.x + size, corner.y + size}, true);
-    if (depositLayer > 0) {
-        for (const auto& patch : previewDeposits[static_cast<std::size_t>(depositLayer - 1)]) {
+    const float texelScale = size / map_generator::resourceMapSize;
+    for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
+        if (!DepositVisible(type)) continue;
+        for (const auto& patch : previewDeposits[type]) {
             const auto center = pixel(map_generator::DepositToPreview(patch));
-            const auto radius = map_generator::DepositRadiusInPreview(patch) * size;
-            const auto outerRichness = map_generator::DepositRichnessAt(patch.richness, 0.94f);
-            draw.AddCircleFilled(center, radius, DepositColor(outerRichness));
-            draw.AddCircleFilled(center, radius * 0.75f, DepositColor(patch.richness));
-            if (hovered && std::hypot(mouse.x - center.x, mouse.y - center.y) <= radius) hoveredPatch = &patch;
+            DrawDeposit(draw, type, patch, center, texelScale);
+            if (!hovered) continue;
+            const float dx = (mouse.x - center.x) / texelScale;
+            const float dy = (center.y - mouse.y) / texelScale;
+            if (std::hypot(dx, dy) <= map_generator::DepositRadiusAt(patch, dx, dy)) hoveredPatches[type] = &patch;
         }
     }
     if (showCustoms) {
@@ -455,17 +496,50 @@ void DrawLayers(ImVec2 corner, float size, bool hovered)
         ImGui::SetTooltip("%s\n%s\nX %.0f m   Z %.0f m\nPlanned site. The game checks placement.",
                          map_generator::customsFactions[hoveredSite->faction],
                          map_generator::customsTypes[hoveredSite->type], hoveredSite->x, hoveredSite->z);
-    } else if (hoveredPatch) {
-        ImGui::SetTooltip("%s\nPeak richness %.0f%%", depositLayers[static_cast<std::size_t>(depositLayer)],
-                         hoveredPatch->richness * (100.0 / 255.0));
+    } else if (std::ranges::any_of(hoveredPatches, [](const auto* patch) { return patch != nullptr; })) {
+        ImGui::BeginTooltip();
+        for (std::size_t type = 0; type < hoveredPatches.size(); ++type) {
+            if (const auto* patch = hoveredPatches[type]) {
+                ImGui::Text("%s   %.0f%% peak richness", map_generator::depositNames[type],
+                            patch->richness * (100.0 / 255.0));
+            }
+        }
+        ImGui::EndTooltip();
     }
 }
 
 void DrawLayerControls()
 {
-    ImGui::SetNextItemWidth(110.0f);
+    ImGui::SetNextItemWidth(130.0f);
     ImGui::Combo("Deposit layer", &depositLayer, depositLayers.data(), static_cast<int>(depositLayers.size()));
     ImGui::Checkbox("Show customs houses", &showCustoms);
+}
+
+void DrawDepositLegend()
+{
+    ImGui::BeginGroup();
+    ImGui::TextUnformatted("Deposits");
+    for (std::size_t type = 0; type < depositColors.size(); ++type) {
+        const auto origin = ImGui::GetCursorScreenPos();
+        const ImVec2 end{origin.x + 14.0f, origin.y + 12.0f};
+        auto& draw = *ImGui::GetWindowDrawList();
+        draw.AddRectFilled(origin, end, depositColors[type]);
+        draw.AddRect(origin, end, markerOutline);
+        ImGui::Dummy({14.0f, ImGui::GetTextLineHeight()});
+        ImGui::SameLine();
+        if (previewTexture && DepositVisible(type)) {
+            const auto& resource = previewSettings.deposits[type];
+            const auto count = previewDeposits[type].size();
+            const int target = resource.enabled && resource.richness > 0 ? map_generator::depositCounts[type] : 0;
+            ImGui::Text("%s  %zu/%d", map_generator::depositNames[type], count, target);
+            if (depositLayer > 1) ImGui::TextDisabled("%.2f km2 total", static_cast<double>(count) * resource.areaKm2);
+        } else {
+            ImGui::TextDisabled("%s", map_generator::depositNames[type]);
+        }
+    }
+    ImGui::TextDisabled("Brighter fill shows");
+    ImGui::TextDisabled("higher richness.");
+    ImGui::EndGroup();
 }
 
 void DrawCustomsLegend()
@@ -473,8 +547,8 @@ void DrawCustomsLegend()
     auto& draw = *ImGui::GetWindowDrawList();
     for (std::size_t faction = 0; faction < factionColors.size(); ++faction) {
         if (faction > 0) ImGui::SameLine();
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(factionColors[faction]), "%s",
-                           map_generator::customsFactions[faction]);
+        constexpr std::array factionInk{ImVec4{0.15f, 0.34f, 0.62f, 1.0f}, ImVec4{0.64f, 0.16f, 0.19f, 1.0f}};
+        ImGui::TextColored(factionInk[faction], "%s", map_generator::customsFactions[faction]);
     }
     for (std::size_t type = 0; type < map_generator::customsTypes.size(); ++type) {
         if (type > 0) ImGui::SameLine();
@@ -489,9 +563,10 @@ void DrawCustomsLegend()
 
 void DrawPreview(bool current)
 {
-    constexpr float imageSize = 257.0f;
+    constexpr float imageSize = 320.0f;
     ImGui::BeginGroup();
     DrawLayerControls();
+    ImGui::BeginGroup();
     if (previewTexture) {
         const auto corner = ImGui::GetCursorScreenPos();
         ImGui::Image(reinterpret_cast<ImTextureID>(previewTexture.Get()), {imageSize, imageSize});
@@ -502,6 +577,9 @@ void DrawPreview(bool current)
                                                 IM_COL32(22, 31, 38, 255));
         ImGui::Dummy({imageSize, imageSize});
     }
+    ImGui::SameLine(0.0f, 14.0f);
+    DrawDepositLegend();
+    ImGui::EndGroup();
     if (!previewTexture) {
         ImGui::TextDisabled("Select Preview to see the terrain.");
     } else {
@@ -518,14 +596,8 @@ void DrawPreview(bool current)
             preview->hillCount != setup.hillCount) {
             ImGui::TextDisabled("Some targets could not fit.");
         }
-        if (depositLayer > 0) {
-            const auto type = static_cast<std::size_t>(depositLayer - 1);
-            const auto& resource = previewSettings.deposits[type];
-            const auto count = previewDeposits[type].size();
-            const int target = resource.enabled && resource.richness > 0 ? map_generator::depositCounts[type] : 0;
-            ImGui::Text("%s %zu of %d patches, %.2f km2 total", map_generator::depositNames[type], count, target,
-                        static_cast<double>(count) * resource.areaKm2);
-            if (target > 0) ImGui::TextDisabled("Brighter color shows higher richness.");
+        if (setup.generatorVersion > 1) {
+            ImGui::Text("Peak rise %.0f m of %d m", preview->maxHillRise, setup.hillHeight);
         }
         if (showCustoms) {
             if (previewSettings.customs.enabled) {
@@ -571,6 +643,9 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     constexpr auto clamp = ImGuiSliderFlags_AlwaysClamp;
     if (ImGui::TreeNodeEx("Terrain", ImGuiTreeNodeFlags_DefaultOpen)) {
         DrawBiomeSelection();
+        if (settings.generatorVersion == 1 && ImGui::Button("Use new terrain and deposits")) {
+            settings.generatorVersion = map_generator::latestGeneratorVersion;
+        }
         ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, 0, 100, "%d", clamp);
         ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
         ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);

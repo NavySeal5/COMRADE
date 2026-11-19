@@ -214,6 +214,112 @@ void PlaceHills(const TerrainSetup& setup, const std::vector<float>& toWater, Te
     }
     layout.maxHillSlope = std::atan(maximumGradient) * degrees;
 }
+
+struct RidgePoint { float x, y; };
+
+float Smooth(float value)
+{
+    const float t = std::clamp(value, 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+float RidgeFalloff(RidgePoint a, RidgePoint b, float x, float y, float width)
+{
+    const float dx = b.x - a.x;
+    const float dy = b.y - a.y;
+    const float t = std::clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy), 0.0f, 1.0f);
+    return Smooth(1.0f - std::hypot(x - a.x - t * dx, y - a.y - t * dy) / width);
+}
+
+void AddRidges(std::vector<float>& uplift, Point centre, int extent, float rise, std::uint64_t seed)
+{
+    const auto unit = [&seed] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    const float angle = unit() * 2.0f * std::numbers::pi_v<float>;
+    const float cosAngle = std::cos(angle);
+    const float sinAngle = std::sin(angle);
+    const std::array spine{RidgePoint{-0.68f, unit() * 0.24f - 0.12f}, RidgePoint{-0.22f, -0.24f + unit() * 0.17f},
+                          RidgePoint{0.22f, 0.07f + unit() * 0.17f}, RidgePoint{0.68f, unit() * 0.24f - 0.12f}};
+    const RidgePoint north{-0.46f + unit() * 0.44f, 0.40f + unit() * 0.22f};
+    const RidgePoint south{0.46f - unit() * 0.44f, -0.62f + unit() * 0.22f};
+    const float northRise = 0.60f + unit() * 0.20f;
+    const float southRise = 0.60f + unit() * 0.20f;
+    const float width = 0.49f + unit() * 0.12f;
+    const int side = extent * 2 + 1;
+    std::vector<float> shape(side * side);
+    float peak = 0.0f;
+    for (int dy = -extent; dy <= extent; ++dy) {
+        for (int dx = -extent; dx <= extent; ++dx) {
+            const float x = (dx * cosAngle + dy * sinAngle) / extent;
+            const float y = (-dx * sinAngle + dy * cosAngle) / extent;
+            const float edge = 0.91f + 0.09f * Noise(seed ^ 0x386bbc1ULL, centre.x + dx, centre.y + dy, 12);
+            const float radius = std::hypot(x, y * (1.19f + 0.14f * x)) / edge;
+            if (radius >= 1.0f) continue;
+            const float ridge = std::max({
+                0.73f * RidgeFalloff(spine[0], spine[1], x, y, width),
+                RidgeFalloff(spine[1], spine[2], x, y, width),
+                0.87f * RidgeFalloff(spine[2], spine[3], x, y, width),
+                northRise * RidgeFalloff(spine[1], north, x, y, width * 0.8f),
+                southRise * RidgeFalloff(spine[2], south, x, y, width * 0.8f)
+            });
+            const float detail = 0.90f + 0.20f * Noise(seed, centre.x + dx, centre.y + dy, 7);
+            auto& elevation = shape[(dy + extent) * side + dx + extent];
+            elevation = 0.25f * Smooth(1.0f - radius) + ridge * detail * Smooth((1.0f - radius) / 0.35f);
+            peak = std::max(peak, elevation);
+        }
+    }
+    for (int y = 0; y < side; ++y) {
+        for (int x = 0; x < side; ++x) {
+            auto& target = uplift[Index(centre.x + x - extent, centre.y + y - extent)];
+            target = std::max(target, rise * shape[y * side + x] / peak);
+        }
+    }
+}
+
+void PlaceMountains(const TerrainSetup& setup, const std::vector<float>& toWater, TerrainLayout& layout)
+{
+    if (!setup.hillCount) return;
+    const float rise = static_cast<float>(setup.hillHeight);
+    const float limit = std::tan(setup.hillSlope / degrees);
+    const int extent = static_cast<int>(std::ceil(std::max(10.0f, 3.4f * rise / (metresPerCell * limit))));
+    std::vector<Point> candidates;
+    for (int y = first + extent; y <= last - extent; ++y) {
+        for (int x = first + extent; x <= last - extent; ++x) {
+            // Eight-direction distances can be 8.3% greater than straight-line distances.
+            if (toWater[Index(x, y)] >= 1.083f * extent + 10.0f) candidates.push_back({x, y});
+        }
+    }
+    auto state = Mix(setup.seed ^ 0x7c198542ed6a03b1ULL);
+    std::vector<Point> centres;
+    std::vector<float> uplift(size * size);
+    while (!candidates.empty() && static_cast<int>(centres.size()) < setup.hillCount) {
+        const auto index = Next(state) % candidates.size();
+        const auto centre = candidates[index];
+        candidates[index] = candidates.back();
+        candidates.pop_back();
+        const auto separated = [centre, extent](Point other) {
+            return std::hypot(static_cast<float>(other.x - centre.x), static_cast<float>(other.y - centre.y)) >=
+                   1.35f * extent;
+        };
+        if (!std::ranges::all_of(centres, separated)) continue;
+        AddRidges(uplift, centre, extent, rise, Next(state));
+        centres.push_back(centre);
+    }
+    float gradient = 0.0f;
+    for (int y = first; y < last; ++y) {
+        for (int x = first; x < last; ++x) {
+            const float a = uplift[Index(x, y)], b = uplift[Index(x + 1, y)];
+            const float c = uplift[Index(x, y + 1)], d = uplift[Index(x + 1, y + 1)];
+            const float dx = std::max(std::abs(b - a), std::abs(d - c));
+            const float dy = std::max(std::abs(c - a), std::abs(d - b));
+            gradient = std::max(gradient, std::hypot(dx, dy) / metresPerCell);
+        }
+    }
+    const float scale = gradient > limit ? limit / gradient : 1.0f;
+    for (std::size_t i = 0; i < uplift.size(); ++i) layout.elevation[i] += scale * uplift[i];
+    layout.hillCount = static_cast<int>(centres.size());
+    layout.maxHillRise = centres.empty() ? 0.0f : scale * rise;
+    layout.maxHillSlope = std::atan(scale * gradient) * degrees;
+}
 }
 
 bool ParseSeed(std::string_view text, std::uint64_t& value)
@@ -232,7 +338,8 @@ bool IsValid(const TerrainSetup& setup)
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
            setup.hillHeight >= 20 && setup.hillHeight <= TerrainSetup::maxHillHeight &&
-           setup.hillSlope >= 2 && setup.hillSlope <= 45;
+           setup.hillSlope >= 2 && setup.hillSlope <= 45 &&
+           setup.generatorVersion >= 1 && setup.generatorVersion <= latestGeneratorVersion;
 }
 
 TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
@@ -247,7 +354,8 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
         layout.elevation[i] = wet[i] ? -std::min(42.0f, 4.0f * (toLand[i] - 0.5f)) :
                                       std::min(flatLandHeight, 4.0f * (toWater[i] - 0.5f));
     }
-    PlaceHills(setup, toWater, layout);
+    if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
+    else PlaceMountains(setup, toWater, layout);
     MeasureWater(wet, layout);
     return layout;
 }

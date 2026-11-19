@@ -17,9 +17,4 @@ constexpr PreviewPoint DepositToPreview(const DepositPatch& patch)
 {
     return {static_cast<float>(patch.column) / resourceMapSize, 1.0f - static_cast<float>(patch.row) / resourceMapSize};
 }
-
-constexpr float DepositRadiusInPreview(const DepositPatch& patch)
-{
-    return patch.radius / resourceMapSize;
-}
 }

@@ -8,6 +8,7 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <mutex>
@@ -140,6 +141,60 @@ bool LoadCursorTexture()
     return true;
 }
 
+void SetMenuStyle(ImGuiIO& io)
+{
+    ImGui::StyleColorsLight();
+    auto& style = ImGui::GetStyle();
+    style.WindowPadding = {14.0f, 12.0f};
+    style.FramePadding = {7.0f, 4.0f};
+    style.WindowBorderSize = 1.0f;
+    style.FrameBorderSize = 1.0f;
+    style.WindowRounding = 3.0f;
+    style.FrameRounding = 2.0f;
+    auto* colors = style.Colors;
+    const ImVec4 ink{0.21f, 0.12f, 0.09f, 1.0f};
+    const ImVec4 paper{0.96f, 0.90f, 0.79f, 1.0f};
+    const ImVec4 field{0.98f, 0.94f, 0.86f, 1.0f};
+    const ImVec4 border{0.65f, 0.47f, 0.34f, 1.0f};
+    const ImVec4 button{0.88f, 0.75f, 0.58f, 1.0f};
+    const ImVec4 hover{0.91f, 0.71f, 0.55f, 1.0f};
+    const ImVec4 pressed{0.80f, 0.56f, 0.44f, 1.0f};
+    const ImVec4 accent{0.55f, 0.19f, 0.15f, 1.0f};
+    colors[ImGuiCol_Text] = ink;
+    colors[ImGuiCol_TextDisabled] = {0.42f, 0.31f, 0.24f, 1.0f};
+    colors[ImGuiCol_WindowBg] = paper;
+    colors[ImGuiCol_PopupBg] = field;
+    colors[ImGuiCol_Border] = colors[ImGuiCol_Separator] = border;
+    colors[ImGuiCol_FrameBg] = field;
+    colors[ImGuiCol_FrameBgHovered] = colors[ImGuiCol_ButtonHovered] = colors[ImGuiCol_HeaderHovered] = hover;
+    colors[ImGuiCol_FrameBgActive] = colors[ImGuiCol_ButtonActive] = colors[ImGuiCol_HeaderActive] = pressed;
+    colors[ImGuiCol_Button] = colors[ImGuiCol_Header] = button;
+    colors[ImGuiCol_CheckMark] = colors[ImGuiCol_SliderGrab] = colors[ImGuiCol_SliderGrabActive] = accent;
+    colors[ImGuiCol_TextSelectedBg] = {0.73f, 0.36f, 0.29f, 0.45f};
+
+    char windows[MAX_PATH];
+    const auto length = GetWindowsDirectoryA(windows, MAX_PATH);
+    if (length && length < MAX_PATH) {
+        const auto fontPath = std::string(windows, length) + "\\Fonts\\arial.ttf";
+        if (GetFileAttributesA(fontPath.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            io.FontDefault = io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 18.0f);
+        }
+    }
+}
+
+void DrawPanelHeading()
+{
+    constexpr char title[] = "Advanced Map Generator";
+    const auto text = ImGui::CalcTextSize(title);
+    const auto origin = ImGui::GetCursorScreenPos();
+    const float width = std::max(text.x + 18.0f, ImGui::GetContentRegionAvail().x);
+    const float height = text.y + 12.0f;
+    auto& draw = *ImGui::GetWindowDrawList();
+    draw.AddRectFilled(origin, {origin.x + width, origin.y + height}, IM_COL32(131, 48, 41, 255), 2.0f);
+    draw.AddText({origin.x + 9.0f, origin.y + 6.0f}, IM_COL32(255, 242, 218, 255), title);
+    ImGui::Dummy({text.x + 18.0f, height});
+}
+
 wchar_t* ObserveText(void* language, int id)
 {
     if (enabled && id == settingsTitleId &&
@@ -211,7 +266,7 @@ bool InitGui(IDXGISwapChain* swap)
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NoMouseCursorChange;
-    ImGui::StyleColorsDark();
+    SetMenuStyle(io);
     const bool windowReady = ImGui_ImplWin32_Init(description.OutputWindow);
     const bool graphicsReady = windowReady && ImGui_ImplDX11_Init(device.Get(), context.Get());
     if (graphicsReady && SetWindowSubclass(description.OutputWindow, WindowInput, 1, 0)) {
@@ -246,7 +301,6 @@ void DrawMenu()
     if (!panelOpen) {
         ImGui::SetNextWindowPos({display.x * 0.50f, display.y * 0.77f}, ImGuiCond_Always, {0.5f, 0.0f});
         ImGui::Begin("##MapGeneratorButton", nullptr, flags);
-        ImGui::PushStyleColor(ImGuiCol_Button, {0.19f, 0.28f, 0.38f, 1.0f});
         ImGui::PushFont(nullptr, 18.0f);
         if (ImGui::Button("Advanced Map Generator", {245, 38})) {
             panelOpen = true;
@@ -273,7 +327,6 @@ void DrawMenu()
         }
         launcherHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
         ImGui::PopFont();
-        ImGui::PopStyleColor();
         ImGui::End();
     }
     const bool showCursor = (panelOpen || launcherHovered) && GetForegroundWindow() == gameWindow &&
@@ -288,12 +341,12 @@ void DrawMenu()
     if (panelOpen) {
         ImGui::GetBackgroundDrawList()->AddRectFilled({0, 0}, display, IM_COL32(0, 0, 0, 125));
         ImGui::SetNextWindowPos({display.x * 0.5f, display.y * 0.5f}, ImGuiCond_Always, {0.5f, 0.5f});
+        ImGui::SetNextWindowSizeConstraints({0, 0}, {display.x - 32.0f, display.y - 32.0f});
         // A combo popup needs to keep focus on the following frames.
         if (openedThisFrame) ImGui::SetNextWindowFocus();
         ImGui::Begin("##MapGeneratorPanel", nullptr, flags);
         ImGui::PushFont(nullptr, 18.0f);
-        ImGui::TextUnformatted("Advanced Map Generator");
-        ImGui::Separator();
+        DrawPanelHeading();
         const auto action = terrain_panel::Draw(device.Get(), *host, escapePressed);
         if (action != terrain_panel::Action::KeepOpen) {
             terrain_panel::Close();
