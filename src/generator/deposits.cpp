@@ -10,7 +10,7 @@
 namespace map_generator {
 namespace {
 constexpr int terrainCells = TerrainLayout::size - 1;
-constexpr float worldMetres = 20000.0f;
+constexpr float worldMetres = TerrainLayout::worldSizeMetres;
 constexpr float texelMetres = worldMetres / resourceMapSize;
 constexpr float cellMetres = worldMetres / terrainCells;
 constexpr float texelsPerCell = resourceMapSize / terrainCells;
@@ -52,12 +52,18 @@ void RasterizePatch(const DepositPatch& patch, int size, Write write)
             const int dy = row - centerY;
             const float distance = std::sqrt(static_cast<float>(dx * dx + dy * dy));
             if (distance > radius) continue;
-            const auto falloff = std::clamp((1.0f - distance / radius) * 4.0f, 0.0f, 1.0f);
-            const auto richness = std::max(1U, static_cast<unsigned>(patch.richness * (0.25f + 0.75f * falloff) + 0.5f));
+            const auto richness = DepositRichnessAt(patch.richness, distance / radius);
             write(row * size + column, richness);
         }
     }
 }
+}
+
+unsigned DepositRichnessAt(unsigned peak, float radiusFraction)
+{
+    if (peak == 0 || radiusFraction > 1.0f) return 0;
+    const auto falloff = std::clamp((1.0f - radiusFraction) * 4.0f, 0.0f, 1.0f);
+    return std::max(1U, static_cast<unsigned>(peak * (0.25f + 0.75f * falloff) + 0.5f));
 }
 
 bool IsValid(const DepositSetup& setup)

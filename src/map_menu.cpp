@@ -279,14 +279,14 @@ void DrawMenu()
         ImGui::PushFont(nullptr, 18.0f);
         ImGui::TextUnformatted("Advanced Map Generator");
         ImGui::Separator();
-        const bool ready = terrain_panel::Draw(device.Get(), *host);
-        ImGui::Spacing();
-        if (ImGui::Button("Back", {110, 28}) || escapePressed || ready) {
+        const auto action = terrain_panel::Draw(device.Get(), *host, escapePressed);
+        if (action != terrain_panel::Action::KeepOpen) {
             terrain_panel::Close();
             panelOpen = false;
             drainInput = true;
-            if (!ready) {
-                host->log("advanced-map-generator panel closed with %s.", escapePressed ? "Escape" : "Back");
+            if (action != terrain_panel::Action::Launch) {
+                host->log("advanced-map-generator panel closed with %s.",
+                          action == terrain_panel::Action::Escape ? "Escape" : "Back");
             }
         }
         ImGui::PopFont();

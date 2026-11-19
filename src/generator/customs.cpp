@@ -9,8 +9,8 @@
 namespace map_generator {
 namespace {
 constexpr int size = TerrainLayout::size;
-constexpr float halfWorld = 10000.0f;
-constexpr float border = 8000.0f;
+constexpr float halfWorld = TerrainLayout::worldSizeMetres / 2.0f;
+constexpr float border = TerrainLayout::playableBorderMetres;
 constexpr float cell = 2.0f * halfWorld / (size - 1);
 // Each square includes the building and space beyond its road and rail connections.
 constexpr std::array clearance{100.0f, 140.0f, 210.0f};

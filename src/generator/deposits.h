@@ -42,6 +42,7 @@ inline constexpr std::array<std::uint32_t, 2> depositMasks{0x00FFFFFF, 0x00FFFF0
 
 bool IsValid(const DepositSetup& setup);
 DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const DepositSetup& setup);
+unsigned DepositRichnessAt(unsigned peak, float radiusFraction);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan);
 }

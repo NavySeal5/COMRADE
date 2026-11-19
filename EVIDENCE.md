@@ -532,3 +532,19 @@ $runtime = (Resolve-Path '.\build\tesmio-gravel-late').Path
 $game = 'D:\SteamLibrary\steamapps\common\SovietRepublic\SOVIET64.exe'
 & "$runtime\tesmiolauncher.exe" --game $game --dll "$runtime\tesmioloader.dll" --nogui
 ```
+
+## Step 7. Preview layers and measurements
+
+Advanced Map Generator 0.6.0. The preview shows one selected deposit layer at a time. It shows richer parts of each patch in a brighter color. The customs layer marks planned land houses by faction color and by shape for road, road and rail, and large road and rail. With stock placement, the game selects customs sites at launch.
+
+The terrain image, deposit patches, and customs sites use the same map coordinates as generation. Positive X is to the right. Positive Z is up. The line marks the stock playable border at ±8,000 m. The panel shows measured water, coastal border, hill count and slope, selected deposit area and count, and planned customs counts. The game checks the planned customs sites during launch.
+
+The panel keeps one active request and the newest waiting request. A newer request takes priority over an older result. The panel discards results that have different settings and marks the last displayed preview as out of date. Closing the panel discards pending and waiting results. **Preview** uses the small terrain grid and feature plans. **Generate** builds the full map data.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-preview-layers/plugins` matches the build. SHA-256 `64fff43822e1563afebc5e8b31b27fd9ba9f0aecec8b23f19f583984ee6864de`. |
+| Projection and richness | Pass | `build/check_preview.cmd` checked the known gravel position, the north and east customs coordinates, and the patch richness at the center and edge. |
+| Requests and preview-only output | Pass | The local check held an older request open, submitted two newer requests, and verified that only the last request updated the preview. It checked changed settings, close and reopen, and a queued generation. The preview produced no full-resolution heightmap, resource maps, or gravel mask and did not arm a launch. |
+| Generator regression checks | Pass | `build/check_deposits.cmd` and `build/check_customs.cmd` passed. The deposit and gravel checksums and the six-house seed 1 layout match 0.5.1. |
+| In-game preview | Pending | Check layer controls, legend, and alignment. Compare a preview to the generated map. Change the seed while preparing a preview and check that the latest request appears. Close and reopen the panel during a preview. Check the local log for world startup or saves during the preview-only checks. |

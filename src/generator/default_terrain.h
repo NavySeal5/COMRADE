@@ -21,6 +21,8 @@ struct TerrainLayout {
     static constexpr int size = 257;
     static constexpr int playableMin = 26;
     static constexpr int playableMax = 230;
+    static constexpr float worldSizeMetres = 20000.0f;
+    static constexpr float playableBorderMetres = 8000.0f;
     static constexpr float gameHeightScale = 600.0f;
     static constexpr float gameHeightOffset = -120.0f;
     std::vector<float> elevation;

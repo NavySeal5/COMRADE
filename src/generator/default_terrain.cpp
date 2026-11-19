@@ -19,7 +19,7 @@ constexpr int first = TerrainLayout::playableMin;
 constexpr int last = TerrainLayout::playableMax;
 constexpr int playSide = last - first + 1;
 constexpr int perimeter = (last - first) * 4;
-constexpr float metresPerCell = 20000.0f / (size - 1);
+constexpr float metresPerCell = TerrainLayout::worldSizeMetres / (size - 1);
 constexpr float diagonal = 1.41421356f;
 constexpr float degrees = 180.0f / std::numbers::pi_v<float>;
 // The stock Topography shader draws contours at half-metre intervals.

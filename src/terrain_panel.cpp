@@ -9,6 +9,7 @@
 #include <cmath>
 #include <future>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <utility>
 
@@ -16,6 +17,7 @@
 #include "customs.h"
 #include "deposits.h"
 #include "imgui.h"
+#include "preview_coordinates.h"
 #include "terrain_panel.h"
 #include "tesmio_api.h"
 #include "test_map_handoff.h"
@@ -30,10 +32,21 @@ using map_generator::CustomsSetup;
 using map_generator::CustomsPlan;
 using Microsoft::WRL::ComPtr;
 
-struct Work {
+struct MapSettings {
     TerrainSetup setup;
     DepositSetup deposits;
     CustomsSetup customs;
+    bool operator==(const MapSettings&) const = default;
+};
+
+struct Request {
+    MapSettings settings;
+    bool full;
+    bool acceptShortage;
+};
+
+struct Work {
+    MapSettings settings;
     std::shared_ptr<const TerrainLayout> layout;
     DepositPlan plan;
     CustomsPlan customsPlan;
@@ -48,33 +61,34 @@ DepositSetup depositSettings;
 CustomsSetup customsSettings;
 int selectedDeposit = 0;
 int selectedFaction = 0;
+int depositLayer = 1;
+bool showCustoms = true;
 char seedText[21] = "1";
-TerrainSetup previewSetup;
-DepositSetup previewDepositSetup;
+MapSettings previewSettings;
 DepositPlan previewDeposits;
 CustomsPlan previewCustoms;
 std::shared_ptr<const TerrainLayout> preview;
 ComPtr<ID3D11ShaderResourceView> previewTexture;
 std::future<Work> pending;
+std::optional<Request> queued;
 bool discard = false;
 bool generating = false;
 const char* error = nullptr;
 
-void StartWork(TerrainSetup setup, DepositSetup deposits, CustomsSetup customs, bool full, bool acceptShortage)
+void StartWork(Request request)
 {
-    auto cached = setup == previewSetup ? preview : nullptr;
-    std::packaged_task<Work()> work([setup, deposits, customs, full, acceptShortage, cached = std::move(cached)] {
+    const auto cached = request.settings.setup == previewSettings.setup ? preview : nullptr;
+    std::packaged_task<Work()> work([request, cached] {
+        const auto& [setup, deposits, customs] = request.settings;
         Work result;
-        result.setup = setup;
-        result.deposits = deposits;
-        result.customs = customs;
+        result.settings = request.settings;
         result.layout = cached;
         if (!result.layout) {
             result.layout = std::make_shared<TerrainLayout>(map_generator::GenerateDefaultTerrain(setup));
         }
         result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, deposits);
         result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, customs);
-        result.full = full && (!result.customsPlan.NeedsApproval() || acceptShortage);
+        result.full = request.full && (!result.customsPlan.NeedsApproval() || request.acceptShortage);
         if (result.full) {
             result.samples = map_generator::MakeGameHeightmap(*result.layout);
             result.resourceMaps = map_generator::MakeResourceMaps(result.plan);
@@ -86,7 +100,7 @@ void StartWork(TerrainSetup setup, DepositSetup deposits, CustomsSetup customs, 
     std::thread worker(std::move(work));
     worker.detach();
     pending = std::move(result);
-    generating = full;
+    generating = request.full;
     discard = false;
     error = nullptr;
 }
@@ -122,20 +136,42 @@ void UploadPreview(ID3D11Device* device)
     if (!previewTexture) error = "The preview image could not be displayed.";
 }
 
-bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& setup, bool valid)
+void Run(Request request)
+{
+    error = nullptr;
+    if (pending.valid()) {
+        queued = request;
+        discard = true;
+        generating = request.full;
+        return;
+    }
+    try {
+        StartWork(request);
+    } catch (const std::exception&) {
+        error = "Map preparation could not start. Try again.";
+    }
+}
+
+bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& current, bool valid)
 {
     if (!pending.valid() || pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
     generating = false;
+    if (discard) {
+        // Release the completed result. Only the latest request can replace the preview.
+        pending = {};
+        discard = false;
+        const auto next = std::exchange(queued, std::nullopt);
+        if (next && valid && next->settings == current) Run(*next);
+        return false;
+    }
     try {
         auto result = pending.get();
-        if (discard || !valid || result.setup != setup || result.deposits != depositSettings ||
-            result.customs != customsSettings) return false;
+        if (!valid || result.settings != current) return false;
         if (preview != result.layout || !previewTexture) {
             preview = std::move(result.layout);
-            previewSetup = result.setup;
             UploadPreview(device);
         }
-        previewDepositSetup = result.deposits;
+        previewSettings = result.settings;
         previewDeposits = std::move(result.plan);
         previewCustoms = std::move(result.customsPlan);
         if (result.full) {
@@ -145,10 +181,10 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
                 return false;
             }
             host.log("advanced-map-generator seed %llu, water %.1f%%, coast %.1f%%, hills %d.",
-                     static_cast<unsigned long long>(setup.seed), preview->waterPercent,
+                     static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
                      preview->coastPercent, preview->hillCount);
             for (std::size_t type = 0; type < previewDeposits.size(); ++type) {
-                const auto& resource = result.deposits[type];
+                const auto& resource = result.settings.deposits[type];
                 const auto& patches = previewDeposits[type];
                 host.log("advanced-map-generator %s deposits: %zu patches, target area %.2f km2, spacing %.2f km, richness %d%%, enabled %d.",
                          map_generator::depositNames[type], patches.size(), resource.areaKm2,
@@ -161,33 +197,21 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const TerrainSetup& s
             }
             return true;
         }
+        host.log("advanced-map-generator preview ready: seed %llu, water %.1f%%, coast %.1f%%, hills %d, %zu planned customs houses.",
+                 static_cast<unsigned long long>(current.setup.seed), preview->waterPercent,
+                 preview->coastPercent, preview->hillCount, previewCustoms.sites.size());
     } catch (const std::exception&) {
         error = "Map generation failed. Try again with the same settings.";
     }
     return false;
 }
 
-void Run(TerrainSetup setup, bool full, bool acceptShortage = false)
-{
-    try {
-        StartWork(setup, depositSettings, customsSettings, full, acceptShortage);
-    } catch (const std::exception&) {
-        error = "Terrain generation could not start. Try again.";
-    }
-}
-
-bool CurrentCustomsPreview(const TerrainSetup& setup, bool valid)
-{
-    return valid && preview && setup == previewSetup && customsSettings.enabled && previewCustoms.setup == customsSettings;
-}
-
 void DrawCustomsCounts()
 {
-    ImGui::TextUnformatted("Planned customs houses");
     for (std::size_t faction = 0; faction < map_generator::customsFactions.size(); ++faction) {
         ImGui::TextUnformatted(map_generator::customsFactions[faction]);
         const auto& planned = previewCustoms.planned[faction];
-        const auto& requested = customsSettings.counts[faction];
+        const auto& requested = previewSettings.customs.counts[faction];
         for (std::size_t type = 0; type < planned.size(); ++type) {
             ImGui::BulletText("%s  %d of %d", map_generator::customsTypes[type], planned[type], requested[type]);
         }
@@ -197,52 +221,170 @@ void DrawCustomsCounts()
     }
 }
 
-void DrawPreview(const TerrainSetup& setup, bool valid)
+constexpr ImU32 borderColor = IM_COL32(245, 232, 180, 255);
+constexpr ImU32 markerOutline = IM_COL32(17, 22, 30, 255);
+constexpr std::array factionColors{IM_COL32(83, 175, 255, 255), IM_COL32(251, 107, 108, 255)};
+constexpr auto depositLayers = [] {
+    std::array<const char*, map_generator::depositNames.size() + 1> labels{"None"};
+    std::copy(map_generator::depositNames.begin(), map_generator::depositNames.end(), labels.begin() + 1);
+    return labels;
+}();
+
+ImU32 DepositColor(unsigned richness)
+{
+    const auto alpha = 30 + static_cast<int>(richness * 225 / 255);
+    return IM_COL32(255, 209, 70, alpha);
+}
+
+void DrawCustomsMarker(ImDrawList& draw, ImVec2 center, std::size_t type, ImU32 color)
+{
+    for (const float radius : {5.0f, 3.5f}) {
+        const auto fill = radius == 5.0f ? markerOutline : color;
+        switch (type) {
+        case 0:
+            draw.AddCircleFilled(center, radius, fill);
+            break;
+        case 1:
+            draw.AddRectFilled({center.x - radius, center.y - radius}, {center.x + radius, center.y + radius}, fill);
+            break;
+        default:
+            draw.AddQuadFilled({center.x, center.y - radius}, {center.x + radius, center.y},
+                               {center.x, center.y + radius}, {center.x - radius, center.y}, fill);
+            break;
+        }
+    }
+}
+
+void DrawLayers(ImVec2 corner, float size, bool hovered)
+{
+    auto& draw = *ImGui::GetWindowDrawList();
+    const auto pixel = [corner, size](map_generator::PreviewPoint point) {
+        return ImVec2{corner.x + point.x * size, corner.y + point.y * size};
+    };
+    constexpr float edge = TerrainLayout::playableBorderMetres;
+    draw.AddRect(pixel(map_generator::WorldToPreview(-edge, edge)),
+                 pixel(map_generator::WorldToPreview(edge, -edge)), borderColor);
+    const auto mouse = ImGui::GetMousePos();
+    const map_generator::DepositPatch* hoveredPatch = nullptr;
+    const map_generator::CustomsSite* hoveredSite = nullptr;
+    draw.PushClipRect(corner, {corner.x + size, corner.y + size}, true);
+    if (depositLayer > 0) {
+        for (const auto& patch : previewDeposits[static_cast<std::size_t>(depositLayer - 1)]) {
+            const auto center = pixel(map_generator::DepositToPreview(patch));
+            const auto radius = map_generator::DepositRadiusInPreview(patch) * size;
+            const auto outerRichness = map_generator::DepositRichnessAt(patch.richness, 0.94f);
+            draw.AddCircleFilled(center, radius, DepositColor(outerRichness));
+            draw.AddCircleFilled(center, radius * 0.75f, DepositColor(patch.richness));
+            if (hovered && std::hypot(mouse.x - center.x, mouse.y - center.y) <= radius) hoveredPatch = &patch;
+        }
+    }
+    if (showCustoms) {
+        float nearest = 7.0f;
+        for (const auto& site : previewCustoms.sites) {
+            const auto center = pixel(map_generator::WorldToPreview(site.x, site.z));
+            DrawCustomsMarker(draw, center, site.type, factionColors[site.faction]);
+            if (!hovered) continue;
+            const float distance = std::hypot(mouse.x - center.x, mouse.y - center.y);
+            if (distance < nearest) {
+                hoveredSite = &site;
+                nearest = distance;
+            }
+        }
+    }
+    draw.PopClipRect();
+    if (hoveredSite) {
+        ImGui::SetTooltip("%s\n%s\nX %.0f m   Z %.0f m\nPlanned site. The game checks placement.",
+                         map_generator::customsFactions[hoveredSite->faction],
+                         map_generator::customsTypes[hoveredSite->type], hoveredSite->x, hoveredSite->z);
+    } else if (hoveredPatch) {
+        ImGui::SetTooltip("%s\nPeak richness %.0f%%", depositLayers[static_cast<std::size_t>(depositLayer)],
+                         hoveredPatch->richness * (100.0 / 255.0));
+    }
+}
+
+void DrawLayerControls()
+{
+    ImGui::SetNextItemWidth(110.0f);
+    ImGui::Combo("Deposit layer", &depositLayer, depositLayers.data(), static_cast<int>(depositLayers.size()));
+    ImGui::Checkbox("Show customs houses", &showCustoms);
+}
+
+void DrawCustomsLegend()
+{
+    auto& draw = *ImGui::GetWindowDrawList();
+    for (std::size_t faction = 0; faction < factionColors.size(); ++faction) {
+        if (faction > 0) ImGui::SameLine();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(factionColors[faction]), "%s",
+                           map_generator::customsFactions[faction]);
+    }
+    for (std::size_t type = 0; type < map_generator::customsTypes.size(); ++type) {
+        if (type > 0) ImGui::SameLine();
+        const auto origin = ImGui::GetCursorScreenPos();
+        DrawCustomsMarker(draw, {origin.x + 5.0f, origin.y + ImGui::GetTextLineHeight() * 0.5f}, type,
+                          IM_COL32(220, 225, 230, 255));
+        ImGui::Dummy({10.0f, ImGui::GetTextLineHeight()});
+        ImGui::SameLine(0, 4.0f);
+        ImGui::TextUnformatted(map_generator::customsTypes[type]);
+    }
+}
+
+void DrawPreview(bool current)
 {
     constexpr float imageSize = 257.0f;
     ImGui::BeginGroup();
+    DrawLayerControls();
     if (previewTexture) {
         const auto corner = ImGui::GetCursorScreenPos();
         ImGui::Image(reinterpret_cast<ImTextureID>(previewTexture.Get()), {imageSize, imageSize});
-        constexpr float inset = imageSize * TerrainLayout::playableMin / (TerrainLayout::size - 1);
-        ImGui::GetWindowDrawList()->AddRect({corner.x + inset, corner.y + inset},
-            {corner.x + imageSize - inset, corner.y + imageSize - inset}, IM_COL32(245, 232, 180, 255));
+        DrawLayers(corner, imageSize, ImGui::IsItemHovered());
     } else {
         const auto corner = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddRectFilled(corner, {corner.x + imageSize, corner.y + imageSize},
                                                 IM_COL32(22, 31, 38, 255));
         ImGui::Dummy({imageSize, imageSize});
     }
-    if (!preview) {
+    if (!previewTexture) {
         ImGui::TextDisabled("Select Preview to see the terrain.");
     } else {
-        ImGui::Text("Water %.1f%%   Coast %.1f%%", preview->waterPercent, preview->coastPercent);
-        ImGui::Text("Hills %d of %d   Max slope %.1f deg", preview->hillCount,
-                    previewSetup.hillCount, preview->maxHillSlope);
-        if (!valid || setup != previewSetup || depositSettings != previewDepositSetup ||
-            customsSettings != previewCustoms.setup) {
-            ImGui::TextDisabled("Preview is out of date.");
-        } else if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
-                   preview->hillCount != setup.hillCount) {
+        const auto& setup = previewSettings.setup;
+        if (!current) ImGui::Text("Preview is out of date. Seed %llu.", static_cast<unsigned long long>(setup.seed));
+        ImGui::TextDisabled("Estimates. The line marks the playable border.");
+        ImGui::Text("Water %.1f%% of %d%%", preview->waterPercent, setup.waterPercent);
+        ImGui::Text("Coastal border %.1f%% of %d%%", preview->coastPercent, setup.coastPercent);
+        ImGui::Text("Hills %d of %d   Max slope %.1f deg", preview->hillCount, setup.hillCount,
+                    preview->maxHillSlope);
+        if (std::abs(preview->waterPercent - static_cast<float>(setup.waterPercent)) >= 0.5f ||
+            std::abs(preview->coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f ||
+            preview->hillCount != setup.hillCount) {
             ImGui::TextDisabled("Some targets could not fit.");
-        } else {
-            ImGui::TextDisabled("Estimates. The line marks the playable border.");
         }
-        if (CurrentCustomsPreview(setup, valid)) DrawCustomsCounts();
-        if (valid && setup == previewSetup && depositSettings == previewDepositSetup) {
-            const auto type = static_cast<std::size_t>(selectedDeposit);
-            const auto& resource = depositSettings[type];
+        if (depositLayer > 0) {
+            const auto type = static_cast<std::size_t>(depositLayer - 1);
+            const auto& resource = previewSettings.deposits[type];
             const auto count = previewDeposits[type].size();
             const int target = resource.enabled && resource.richness > 0 ? map_generator::depositCounts[type] : 0;
             ImGui::Text("%s %zu of %d patches, %.2f km2 total", map_generator::depositNames[type], count, target,
                         static_cast<double>(count) * resource.areaKm2);
+            if (target > 0) ImGui::TextDisabled("Brighter color shows higher richness.");
+        }
+        if (showCustoms) {
+            if (previewSettings.customs.enabled) {
+                DrawCustomsLegend();
+                if (ImGui::TreeNode("Customs counts")) {
+                    DrawCustomsCounts();
+                    ImGui::TreePop();
+                }
+                ImGui::TextDisabled("The game checks each site during launch.");
+            } else {
+                ImGui::TextDisabled("The game selects stock customs sites at launch.");
+            }
         }
     }
     ImGui::EndGroup();
 }
 }
 
-bool Draw(ID3D11Device* device, const TsmHost& host)
+Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 {
     ImGui::BeginGroup();
     ImGui::TextUnformatted("Default biome");
@@ -292,40 +434,50 @@ bool Draw(ID3D11Device* device, const TsmHost& host)
     auto setup = settings;
     const bool valid = map_generator::ParseSeed(seedText, setup.seed) && map_generator::IsValid(setup) &&
                        map_generator::IsValid(depositSettings);
-    const auto ready = ReadResult(device, host, setup, valid);
-    const bool needsApproval = CurrentCustomsPreview(setup, valid) && previewCustoms.NeedsApproval();
+    const MapSettings current{setup, depositSettings, customsSettings};
+    const bool needsApproval = valid && preview && current == previewSettings && previewCustoms.NeedsApproval();
     const bool shortage = needsApproval && previewCustoms.Shortage();
     const bool needsEmptyMap = customsSettings.enabled && !test_map_handoff::EmptyMapSelected();
     ImGui::Spacing();
     if (test_map_handoff::Armed()) {
         if (ImGui::Button("Cancel launch")) test_map_handoff::Cancel();
     } else {
-        ImGui::BeginDisabled(!valid || pending.valid());
-        if (ImGui::Button("Preview")) Run(setup, false);
+        ImGui::BeginDisabled(!valid || generating);
+        if (ImGui::Button("Preview")) Run({current, false, false});
         ImGui::SameLine();
         ImGui::BeginDisabled(!test_map_handoff::Available() || needsEmptyMap);
         if (needsApproval) {
-            if (ImGui::Button(shortage ? "Use available sites" : "Generate without road access")) Run(setup, true, true);
+            if (ImGui::Button(shortage ? "Use available sites" : "Generate without road access")) Run({current, true, true});
         } else if (ImGui::Button("Generate")) {
-            Run(setup, true);
+            Run({current, true, false});
         }
         ImGui::EndDisabled();
         ImGui::EndDisabled();
     }
     if (!valid) ImGui::TextDisabled("Check the seed and map settings.");
-    else if (pending.valid() && !discard) ImGui::TextDisabled(generating ? "Generating map..." : "Preparing preview...");
+    else if (queued || (pending.valid() && !discard)) {
+        ImGui::TextDisabled(generating ? "Generating map..." : "Preparing preview...");
+    }
     else if (error) ImGui::TextWrapped("%s", error);
     else if (!test_map_handoff::Available()) ImGui::TextDisabled("Map launch is unavailable on this build.");
     else if (needsEmptyMap) ImGui::TextWrapped("Select Don't build anything in Random Map Settings.");
     else if (shortage) ImGui::TextWrapped("Some houses do not fit. Edit the settings or use the available sites.");
+    if (needsApproval && (!previewCustoms.HasRoadAccess(0) || !previewCustoms.HasRoadAccess(1))) {
+        ImGui::TextWrapped("A faction has no road access.");
+    }
+    ImGui::Spacing();
+    const bool backPressed = ImGui::Button("Back", {110, 28});
     ImGui::EndGroup();
+    if (escapePressed || backPressed) return escapePressed ? Action::Escape : Action::Back;
+    const bool ready = ReadResult(device, host, current, valid);
     ImGui::SameLine(0, 22.0f);
-    DrawPreview(setup, valid);
-    return ready;
+    DrawPreview(valid && current == previewSettings);
+    return ready ? Action::Launch : Action::KeepOpen;
 }
 
 void Close()
 {
+    queued.reset();
     discard = pending.valid();
     generating = false;
     error = nullptr;
