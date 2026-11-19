@@ -727,3 +727,13 @@ Setup codes use the area and spacing they contain. The new defaults apply to a f
 | Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-current/plugins` matches the build. SHA-256 `78be1e4d242d63936345159788f85a0e7a59b8ba4fdad77225b5a4e67b063a02`. |
 | Deposit defaults and generation | Pass in local checks | `build/check_deposits.cmd` checked the six default rows and all 25 default patches on seed 1. Deposit controls, preview, setup sharing, and shape checks passed. The legacy shapes check used the former explicit settings and gave the same ore and gravel checksums. |
 | In-game defaults | Pending | Start a fresh setup, select **Deposits**, and enable **Advanced**. Compare the area and spacing values with the table above. |
+
+### Customs preview legend in 0.10.6
+
+The preview legend shows the customs markers, planned and requested counts by type and faction, and any missing road access. It also shows when the game selects stock sites. The checkbox controls map markers. The counts remain visible when the checkbox is clear.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and staged DLL | Pass | `build.cmd` passed. The DLL in `build/tesmio-current/plugins` matches the build. SHA-256 `9f6c72c34d9333abc37cfd53985ddd8dd291289d02030108b716c828222b16d0`. |
+| Legend position and customs layout | Pass in local checks | `build/check_preview.cmd` located the faction counts to the right of the map at 1920 × 1080 and 1280 × 720. It located the counts below the map at 900 × 1080 after scrolling. Clearing the marker checkbox kept the counts visible. `build/check_customs.cmd` passed. |
+| In-game legend | Pending | Enable custom counts and select **Preview**. Check the markers and counts in the legend beside the map. |

@@ -388,21 +388,6 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
     return false;
 }
 
-void DrawCustomsCounts()
-{
-    for (std::size_t faction = 0; faction < map_generator::customsFactions.size(); ++faction) {
-        ImGui::TextUnformatted(map_generator::customsFactions[faction]);
-        const auto& planned = previewCustoms.planned[faction];
-        const auto& requested = previewSettings.customs.counts[faction];
-        for (std::size_t type = 0; type < planned.size(); ++type) {
-            ImGui::BulletText("%s  %d of %d", map_generator::customsTypes[type], planned[type], requested[type]);
-        }
-        if (!previewCustoms.HasRoadAccess(faction)) {
-            ImGui::TextUnformatted("No road access for this faction.");
-        }
-    }
-}
-
 constexpr ImU32 borderColor = IM_COL32(245, 232, 180, 255);
 constexpr ImU32 markerOutline = IM_COL32(17, 22, 30, 255);
 constexpr std::array factionColors{IM_COL32(83, 175, 255, 255), IM_COL32(251, 107, 108, 255)};
@@ -547,21 +532,43 @@ void DrawDepositLegend()
 
 void DrawCustomsLegend()
 {
-    auto& draw = *ImGui::GetWindowDrawList();
-    for (std::size_t faction = 0; faction < factionColors.size(); ++faction) {
-        if (faction > 0) ImGui::SameLine();
-        constexpr std::array factionInk{ImVec4{0.15f, 0.34f, 0.62f, 1.0f}, ImVec4{0.64f, 0.16f, 0.19f, 1.0f}};
-        ImGui::TextColored(factionInk[faction], "%s", map_generator::customsFactions[faction]);
+    ImGui::Checkbox("Customs houses", &showCustoms);
+    if (!previewTexture) return;
+
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 160.0f);
+    if (!previewSettings.customs.enabled) {
+        ImGui::TextDisabled("The game selects stock sites at launch.");
+        ImGui::PopTextWrapPos();
+        return;
     }
+
+    auto& draw = *ImGui::GetWindowDrawList();
+    constexpr std::array factionInk{ImVec4{0.15f, 0.34f, 0.62f, 1.0f}, ImVec4{0.64f, 0.16f, 0.19f, 1.0f}};
+    constexpr std::array factionNames{"West", "Soviet"};
     for (std::size_t type = 0; type < map_generator::customsTypes.size(); ++type) {
-        if (type > 0) ImGui::SameLine();
         const auto origin = ImGui::GetCursorScreenPos();
         DrawCustomsMarker(draw, {origin.x + 5.0f, origin.y + ImGui::GetTextLineHeight() * 0.5f}, type,
                           IM_COL32(220, 225, 230, 255));
         ImGui::Dummy({10.0f, ImGui::GetTextLineHeight()});
         ImGui::SameLine(0, 4.0f);
         ImGui::TextUnformatted(map_generator::customsTypes[type]);
+        for (std::size_t faction = 0; faction < factionNames.size(); ++faction) {
+            if (faction > 0) ImGui::SameLine();
+            const int planned = previewCustoms.planned[faction][type];
+            const int requested = previewSettings.customs.counts[faction][type];
+            ImGui::TextColored(factionInk[faction], "%s %d/%d", factionNames[faction], planned, requested);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s\n%d of %d sites planned", map_generator::customsFactions[faction], planned, requested);
+            }
+        }
     }
+    for (std::size_t faction = 0; faction < factionNames.size(); ++faction) {
+        if (!previewCustoms.HasRoadAccess(faction)) {
+            ImGui::TextColored(factionInk[faction], "%s has no road access.", factionNames[faction]);
+        }
+    }
+    ImGui::TextDisabled("The game checks each site at launch.");
+    ImGui::PopTextWrapPos();
 }
 
 void DrawPreview(bool current, float imageSize, bool legendBeside)
@@ -581,7 +588,7 @@ void DrawPreview(bool current, float imageSize, bool legendBeside)
     if (legendBeside) ImGui::SameLine(0.0f, 14.0f);
     ImGui::BeginGroup();
     DrawDepositLegend();
-    ImGui::Checkbox("Customs houses", &showCustoms);
+    DrawCustomsLegend();
     ImGui::EndGroup();
     if (previewTexture) DrawLayers(corner, imageSize, imageHovered);
     ImGui::EndGroup();
@@ -603,14 +610,6 @@ void DrawPreview(bool current, float imageSize, bool legendBeside)
         }
         if (setup.generatorVersion > 1) {
             ImGui::Text("Peak rise %.0f m of %d m", preview->maxHillRise, setup.hillHeight);
-        }
-        if (showCustoms) {
-            if (previewSettings.customs.enabled) {
-                DrawCustomsLegend();
-                ImGui::TextDisabled("The game checks each site during launch.");
-            } else {
-                ImGui::TextDisabled("The game selects stock customs sites at launch.");
-            }
         }
     }
     ImGui::EndGroup();
@@ -769,11 +768,6 @@ void DrawCustomsSettings()
     ImGui::EndDisabled();
     ImGui::EndDisabled();
     if (!available) ImGui::TextDisabled("Customs controls are unavailable on this build.");
-    if (preview && previewSettings.customs.enabled && customsSettings.enabled) {
-        ImGui::Spacing();
-        ImGui::TextUnformatted("Customs counts from the last preview");
-        DrawCustomsCounts();
-    }
 }
 
 bool DrawSettingsTabs(bool validSeed)
