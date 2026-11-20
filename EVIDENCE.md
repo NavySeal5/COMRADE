@@ -1638,6 +1638,7 @@ The Workshop installer package contains both installer files, installation instr
 | --- | --- | --- |
 | Project license and third-party notices | Pass | CMake staged the GPL version 3 text, project license statement, and both third-party licenses. All four files matched their source hashes. The Windows x64 Release DLL is 0.28.23 with SHA-256 98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb. |
 | Workshop release | Pending | Include the license files with the DLL and provide the source for the exact build. The AI disclosure is in description.txt. |
+| Workshop work-in-progress license files | Pass | All four license files in `media_soviet/workshop_wip/3843110144` matched the SHA-256 hashes of their repository copies. The DLL in that folder had SHA-256 `1a53c1d44a0b7e1a69c1e4ba39f74e1b14bbebe6cd1941ec2885f05b6237f50c`. |
 
 ### Stock menu launch with Earthworks in 0.28.24
 
