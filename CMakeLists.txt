@@ -32,6 +32,8 @@ add_library(map_generator STATIC src/generator/terrain.cpp src/generator/heightm
 target_include_directories(map_generator PUBLIC src/generator)
 
 add_library(AdvancedMapGenerator MODULE src/plugin.cpp src/map_menu.cpp src/terrain_panel.cpp src/test_map_handoff.cpp src/setup_file.cpp)
+# TesmioLoader, the Workshop installer, and the launch script use this file name.
+set_target_properties(AdvancedMapGenerator PROPERTIES OUTPUT_NAME "AdvancedMapGenerator")
 target_include_directories(AdvancedMapGenerator PRIVATE third_party/tesmio)
 target_compile_definitions(AdvancedMapGenerator PRIVATE AMG_VERSION="${PROJECT_VERSION}")
 target_link_libraries(AdvancedMapGenerator PRIVATE map_generator map_overlay_imgui d3d11 dxgi d3dcompiler comctl32 ole32 windowscodecs)

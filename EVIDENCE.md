@@ -1613,3 +1613,11 @@ The Workshop installer package contains both installer files, installation instr
 | Install and update | Pass | A local Steam Workshop folder fixture used a copy of the TesmioLoader b0.3.7 DLL and INI. The CMD file found the game folder and created the plugins folder. The PowerShell script updated an existing DLL with an explicit loader path. The installed DLL matched the package hash. The INI and a second plugin kept their contents. |
 | Failure handling | Pass | An invalid loader folder and a package with a missing DLL each returned exit code 1. The invalid loader folder received no files. |
 | Workshop download and in-game load | Pending | Download the published item, run the CMD file, and start the game through TesmioLoader. Open Random Map Settings and select Advanced Map Generator. |
+
+### COMRADE Workshop item 3843110144
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| DLL name | Pass | CMake specifies AdvancedMapGenerator.dll as the Windows plugin output. The Windows x64 Release build, installer, and launch script use that name. |
+| Local Workshop files | Pass | The CMD file, PowerShell script, and installation instructions match the staged package. The DLL in the item's plugins folder matches the latest build (0.28.23), SHA-256 98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb. The configuration and preview hashes did not change. |
+| Workshop upload and in-game load | Pending | Upload the item, then check the download and in-game load. |
