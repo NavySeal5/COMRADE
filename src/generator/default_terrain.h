@@ -24,7 +24,8 @@ inline constexpr int mountainRangesVersion = 23;
 inline constexpr int mountainRangeSizeVersion = 24;
 inline constexpr int windingMountainRangesVersion = 25;
 inline constexpr int groundVariationVersion = 26;
-inline constexpr int latestGeneratorVersion = groundVariationVersion;
+inline constexpr int valleyWidthVersion = 27;
+inline constexpr int latestGeneratorVersion = valleyWidthVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -131,6 +132,9 @@ struct ReliefSettings {
     static constexpr float defaultRangeLengthKm = 5.0f;
     static constexpr int minValleySlope = 5;
     static constexpr int maxValleySlope = 45;
+    static constexpr float minValleyWidthKm = 1.0f;
+    static constexpr float maxValleyWidthKm = 8.0f;
+    static constexpr float defaultValleyWidthKm = 2.87f;
     static constexpr float minSpineWidth = 2.0f;
     static constexpr float maxSpineWidth = 10.0f;
     static constexpr float minBasinWidth = 0.8f;
@@ -146,6 +150,7 @@ struct ReliefSettings {
     int rangeHeight = defaultRangeHeight;
     float rangeWidthKm = defaultRangeWidthKm;
     float rangeLengthKm = defaultRangeLengthKm;
+    float valleyWidthKm = defaultValleyWidthKm;
 
     bool operator==(const ReliefSettings&) const = default;
 };

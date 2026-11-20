@@ -2164,6 +2164,8 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
     const float halfWidth = ridge.widthKm * 500.0f / (half * metresPerCell);
     const float valleyWall = adjustable ? 1.5f * setup.relief.valleyHeight /
         (std::tan(setup.relief.valleySlope / degrees) * half * metresPerCell) : 0.25f;
+    const float valleyHalfWidth = 0.18f * (setup.relief.valleyWidthKm / ReliefSettings::defaultValleyWidthKm);
+    const float valleyWidthVariation = std::min(1.0f, valleyHalfWidth / 0.18f);
     for (int y = 0; y < size; ++y) {
         for (int x = 0; x < size; ++x) {
             const float px = (x - centre) / half;
@@ -2217,8 +2219,9 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
                 const float centreline = offset + 0.10f * std::sin(2.7f * length + phase) +
                                          0.055f * std::sin(5.5f * length - phase);
                 const float distance = v / half - 1.0f - centreline;
-                const float floorEdge = 0.18f + 0.055f * std::sin(3.3f * length + (distance < 0.0f ? phase : -phase));
-                const float wall = Smooth((std::abs(distance) - floorEdge + 0.07f * broad) / valleyWall);
+                const float floorEdge = valleyHalfWidth +
+                    0.055f * std::sin(3.3f * length + (distance < 0.0f ? phase : -phase)) * valleyWidthVariation;
+                const float wall = Smooth((std::abs(distance) - floorEdge + 0.07f * broad * valleyWidthVariation) / valleyWall);
                 const float blockRise = distance < 0.0f ? 220.0f : 260.0f;
                 if (adjustable) {
                     const float height = (distance < 0.0f ? 0.80f : 0.88f) +
@@ -2303,6 +2306,8 @@ bool IsValid(const TerrainSetup& setup)
            relief.plateaus >= 1 && relief.plateaus <= ReliefSettings::maxPlateaus &&
            relief.mesaRivers >= 0 && relief.mesaRivers <= ReliefSettings::maxMesaRivers &&
            relief.valleySlope >= ReliefSettings::minValleySlope && relief.valleySlope <= ReliefSettings::maxValleySlope &&
+           relief.valleyWidthKm >= ReliefSettings::minValleyWidthKm && relief.valleyWidthKm <= ReliefSettings::maxValleyWidthKm &&
+           (setup.generatorVersion >= valleyWidthVersion || relief.valleyWidthKm == ReliefSettings::defaultValleyWidthKm) &&
            beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&
            beach.maxAngle <= BeachSettings::maxAllowedAngle &&

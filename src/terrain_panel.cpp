@@ -987,6 +987,11 @@ void DrawLandscapeShapeSettings()
         break;
     case Landscape::RiftValley:
         ImGui::Checkbox("River on valley floor", &shape.riftRiver);
+        if (settings.generatorVersion >= map_generator::valleyWidthVersion) {
+            ImGui::SliderFloat("Valley floor width (km)", &relief.valleyWidthKm, ReliefSettings::minValleyWidthKm,
+                               ReliefSettings::maxValleyWidthKm, "%.2f", clamp);
+            ImGui::SetItemTooltip("Sets the width between the bases of the valley walls. The width varies along the valley.");
+        }
         if (adjustable) {
             ImGui::SliderInt("Valley wall slope (deg)", &relief.valleySlope, ReliefSettings::minValleySlope,
                              ReliefSettings::maxValleySlope, "%d", clamp);

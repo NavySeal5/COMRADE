@@ -1240,3 +1240,14 @@ Generator 26 adds **Ground height variation (m)** to the Terrain tab for every l
 | Terrain and placement | Pass in local checks | Tested 128 layouts across all 16 landscapes. Variation changed only baseline plain cells. Water coverage, coast coverage, and the border approaches stayed the same. The two raised-only deposit plans matched before and after adding variation. |
 | Flat ground, preview, and sharing | Pass in local checks | Zero matched generator 25. A dry test map with zero hills was flat. The 15 m setting gave half the change of 30 m for the same seed. Changes refreshed the preview. Setup sharing restored the value and the same terrain. A format 15 setup decoded with zero variation. |
 | In-game generation | Pending | Use **Lake** with seed `59`, set **Hill regions** to 0, and compare **Ground height variation** at 0 and 30 m. Generate the 30 m map and inspect the plains and banks. |
+
+### Rift valley floor width in 0.24.1
+
+Generator 27 adds **Valley floor width (km)**. The target accepts 1 to 8 km and starts at 2.87 km. It sets the distance between the bases of the valley walls. Setup format 17 stores the target.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `a05c89b8d38c67d844fea8274f4e1860f86df464d96e0c452a6e43c7fafcce55` matches the DLL in `build/tesmio-valley-width/plugins`. |
+| Floor width and river | Pass in local checks | Tested 1,536 layouts across 64 seeds, both width limits, three slopes, two wall heights, and both river states. The floor widened as requested. The river route and bed elevations matched at both width limits. |
+| Preview and sharing | Pass in local checks | The width control refreshed the preview and full map data passed the test handoff. Format 17 restored the selected width. Format 16 decoded with the default width. |
+| In-game generation | Pending | Select **Rift valley**, keep the seed fixed, and compare widths of 1 and 8 km with the river on. |
