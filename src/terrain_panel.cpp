@@ -949,6 +949,13 @@ void DrawLandscapeShapeSettings()
     auto& relief = settings.relief;
     const bool adjustable = settings.generatorVersion >= map_generator::reliefControlsVersion;
     switch (settings.landscape) {
+    case Landscape::Peninsula:
+        if (settings.generatorVersion >= map_generator::peninsulaIslandsVersion) {
+            ImGui::SliderInt("Offshore islands", &shape.peninsulaIslands, 0,
+                             LandscapeShapeSettings::maxPeninsulaIslands, "%d", clamp);
+            ImGui::SetItemTooltip("Set 0 for no islands. The seed sets their size, shape, and position.");
+        }
+        break;
     case Landscape::Atoll:
         ImGui::SliderInt("Atoll land bridges", &shape.atollBridges, 0, LandscapeShapeSettings::maxAtollBridges, "%d", clamp);
         break;

@@ -37,7 +37,8 @@ inline constexpr int fjordShoreHillsVersion = 36;
 inline constexpr int broadFjordHillsVersion = 37;
 inline constexpr int isthmusIslandsVersion = 38;
 inline constexpr int windingMainlandShoreVersion = 39;
-inline constexpr int latestGeneratorVersion = windingMainlandShoreVersion;
+inline constexpr int peninsulaIslandsVersion = 40;
+inline constexpr int latestGeneratorVersion = peninsulaIslandsVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -104,6 +105,8 @@ struct IslandSettings {
 };
 
 struct LandscapeShapeSettings {
+    static constexpr int maxPeninsulaIslands = 4;
+    int peninsulaIslands = 0;
     static constexpr int maxAtollBridges = 4;
     static constexpr int maxDeltaArms = 6;
     static constexpr int maxRivers = 8;

@@ -21,6 +21,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | --- | --- |
 | Landscape | General shape of the playable land. Start with **Rivers**. **Lake** uses the original layout. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. |
 | Island count | Target of 1 to 32 islands in **Archipelago**. **Auto** uses the seed to select the count. The warning icon shows the requested and actual count when they differ. |
+| Offshore islands | Add 1 to 4 small islands in **Peninsula**. Set 0 for no islands. The seed sets their size, shape, and position. Their area counts toward the water coverage target. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. Each landscape has its own limits. In **Rivers** and **Mountain ranges**, this sets the percentage of the playable area covered by inland lakes. The map seed and river count control the rivers. |
 | Coastal border (%) | Percentage of the playable perimeter that touches ocean water. **Lake** and earlier generator versions use a slider. The current generator uses the border shape of the selected preset. The water coverage tooltip shows both measurements. |

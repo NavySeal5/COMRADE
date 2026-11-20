@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 19;
+constexpr int formatVersion = 20;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -258,10 +258,11 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version, int ge
          (version < 10 || Field(islands, "borderConnections", terrain.islands.borderConnections)))) return false;
     Members shape;
     return (version < 13 || ReadRelief(fields, terrain.relief, version)) && (version < 11 ||
-        (Field(fields, "shape", shape) && shape.size() == (version >= 12 ? 4U : 3U) &&
+        (Field(fields, "shape", shape) && shape.size() == (version >= 20 ? 5U : version >= 12 ? 4U : 3U) &&
          Field(shape, "atollBridges", terrain.shape.atollBridges) && Field(shape, "deltaArms", terrain.shape.deltaArms) &&
          Field(shape, "rivers", terrain.shape.rivers) &&
-         (version < 12 || Field(shape, "riftRiver", terrain.shape.riftRiver))));
+         (version < 12 || Field(shape, "riftRiver", terrain.shape.riftRiver)) &&
+         (version < 20 || Field(shape, "peninsulaIslands", terrain.shape.peninsulaIslands))));
 }
 
 bool ReadDeposits(const Members& root, DepositSetup& deposits, int version)
@@ -397,7 +398,8 @@ std::string EncodeTerrain(const TerrainSetup& terrain)
         {"borderConnections", NumberText(terrain.islands.borderConnections)}}));
     AppendField(result, "shape", Object({{"atollBridges", NumberText(terrain.shape.atollBridges)},
         {"deltaArms", NumberText(terrain.shape.deltaArms)}, {"rivers", NumberText(terrain.shape.rivers)},
-        {"riftRiver", terrain.shape.riftRiver ? "true" : "false"}}));
+        {"riftRiver", terrain.shape.riftRiver ? "true" : "false"},
+        {"peninsulaIslands", NumberText(terrain.shape.peninsulaIslands)}}));
     const auto& relief = terrain.relief;
     const auto encodeRidge = [](const RidgeSettings& ridge) {
         return Object({{"height", NumberText(ridge.height)}, {"widthKm", NumberText(ridge.widthKm)},

@@ -1481,6 +1481,56 @@ void PickLegacyBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, std:
     if (setup.generatorVersion >= 6 && coast > 0 && coast < perimeter) RankCoastalConnections(cells, dry, setup);
 }
 
+int PlacePeninsulaIslands(std::vector<bool>& wet, const TerrainSetup& setup)
+{
+    auto seed = Mix(setup.seed ^ 0xf94c1aa759e05db3ULL);
+    int land = 0;
+    for (int island = 0; island < setup.shape.peninsulaIslands; ++island) {
+        seed = Mix(seed);
+        const auto clearance = DistanceTo(wet, false);
+        const float targetRadius = 9.0f + 7.0f * Noise(seed, 13, 21, 16);
+        float radius = 0.0f;
+        Point centre{};
+        float best = -1.0f;
+        for (int y = first + 9; y <= last - 9; ++y) {
+            for (int x = first + 9; x <= last - 9; ++x) {
+                const int borderGap = std::min({x - first, last - x, y - first, last - y});
+                const float space = std::min(clearance[Index(x, y)], static_cast<float>(borderGap));
+                const float fit = std::min(targetRadius, space - 4.0f);
+                if (fit < 6.0f) continue;
+                const float score = Noise(seed, x, y, 34) + 2.0f * fit / targetRadius +
+                    0.008f * std::min(space, targetRadius + 20.0f);
+                if (score <= best) continue;
+                centre = {x, y};
+                radius = fit;
+                best = score;
+            }
+        }
+        if (best < 0.0f) break;
+
+        const float angle = 2.0f * std::numbers::pi_v<float> * Noise(seed, 43, 11, 16);
+        const float cosine = std::cos(angle);
+        const float sine = std::sin(angle);
+        const float length = radius * 0.86f;
+        const float width = length * (0.56f + 0.37f * Noise(seed, 27, 48, 16));
+        const float phase = 2.0f * std::numbers::pi_v<float> * Noise(seed, 59, 17, 16);
+        const int reach = static_cast<int>(std::ceil(radius));
+        for (int dy = -reach; dy <= reach; ++dy) {
+            for (int dx = -reach; dx <= reach; ++dx) {
+                const float u = (dx * cosine + dy * sine) / length;
+                const float v = (dy * cosine - dx * sine) / width;
+                const float direction = std::atan2(v, u);
+                const float shore = 1.0f + 0.10f * std::cos(3.0f * direction + phase) +
+                    0.05f * std::sin(5.0f * direction - phase);
+                if (u * u + v * v > shore * shore) continue;
+                wet[Index(centre.x + dx, centre.y + dy)] = false;
+                ++land;
+            }
+        }
+    }
+    return land;
+}
+
 std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& layout)
 {
     if (UsesLakeCoverage(setup)) return PlaceRiversAndLakes(setup, layout, setup.shape.rivers);
@@ -1512,6 +1562,9 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
     }
     std::vector<bool> wet(size * size, true);
     auto claimed = dry;
+    const bool addPeninsulaIslands = variedPeninsula && setup.generatorVersion >= peninsulaIslandsVersion &&
+        setup.shape.peninsulaIslands > 0;
+    std::vector<int> growth;
     const auto later = [&](int a, int b) {
         return cells[a].rank == cells[b].rank ? a > b : cells[a].rank > cells[b].rank;
     };
@@ -1557,6 +1610,7 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
         const int next = frontier.top();
         frontier.pop();
         addLand(next);
+        if (addPeninsulaIslands) growth.push_back(next);
     };
     const float minimumLandArea = detailed && setup.landscape == Landscape::Archipelago ? 1'000'000.0f : 5'000'000.0f;
     int reservedWater = 0;
@@ -1591,6 +1645,11 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
         }
         if (next < 0) break;
         grow(next);
+    }
+    if (addPeninsulaIslands) {
+        // Remove the last cells in growth order to keep the main peninsula connected.
+        const int islandLand = PlacePeninsulaIslands(wet, setup);
+        for (int i = 0; i < islandLand; ++i) wet[growth[growth.size() - 1 - i]] = true;
     }
     if (setup.landscape == Landscape::Archipelago && setup.generatorVersion >= islandControlsVersion) {
         MeasureIslands(wet, requiredIslandCells, layout);
@@ -2764,6 +2823,8 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= landscapeShapeControlsVersion || shape == LandscapeShapeSettings{}) &&
            shape.atollBridges >= 0 && shape.atollBridges <= LandscapeShapeSettings::maxAtollBridges &&
            shape.deltaArms >= 1 && shape.deltaArms <= LandscapeShapeSettings::maxDeltaArms &&
+           shape.peninsulaIslands >= 0 && shape.peninsulaIslands <= LandscapeShapeSettings::maxPeninsulaIslands &&
+           (setup.generatorVersion >= peninsulaIslandsVersion || shape.peninsulaIslands == 0) &&
            shape.rivers >= 1 && shape.rivers <= LandscapeShapeSettings::maxRivers &&
            islands.count >= 0 && islands.count <= IslandSettings::maxCount &&
            islands.borderConnections >= 0 && islands.borderConnections <= IslandSettings::maxCount &&

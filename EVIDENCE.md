@@ -1399,3 +1399,14 @@ The landscape selector omits **Mainland**. Existing Mainland setup codes can sti
 | Windows x64 build and test DLL | Pass | SHA-256 `15770bd6eeadab4b3e8c68198e3c2c1effa98c9bf44bb48eb21229da40b57c2f` in `build/tesmio-mainland-removed/plugins`. This DLL also includes the local deposit spacing edit. |
 | Setup compatibility | Pass in local checks | Shared setup codes for Mainland, Split mainland, and Peninsula preserved the settings and terrain for generator versions 35, 38, and 39. |
 | In-game selector | Pending | Open the landscape selector. Confirm **Mainland** is absent. Select **Split mainland** and **Peninsula** and check their previews. |
+
+### Peninsula offshore islands in 0.28.8
+
+Generator 40 adds the **Offshore islands** control for Peninsula. Select 0 to 4 islands. The seed varies their size, shape, and position. The generator reduces the area of the main peninsula by the area of the new islands to keep the water coverage target. Setup format 20 stores the count.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The local test DLL has SHA-256 `0f1ec4c5db43f104dd7c2c4458e2bbdac233226b31b301ca6b7fdf319f8e7587` in `build/tesmio-peninsula-islands/plugins`. The DLL also includes the local deposit spacing edit. |
+| Terrain | Pass in local checks | Tested 2,064 layouts with seeds 1 to 128 and 15526984166873197850 at 30%, 38%, 55%, and 72% water. Each layout had the requested number of detached islands and one landmass that touched one playable edge. The maximum water error was 0.00119 percentage points. |
+| Setup sharing | Pass in local checks | A setup with four islands preserved its settings and terrain after encoding and decoding. The decoder accepted a format 19 setup with generator 39 and a count of zero. Its terrain matched generator 40 with zero islands. Validation rejected a count of five. |
+| In-game terrain | Pending | Select **Peninsula**, set water coverage to 38%, and compare **Offshore islands** at 0 and 4. Change the seed to check the variation. Select **Generate** and check the islands and the land connection. |
