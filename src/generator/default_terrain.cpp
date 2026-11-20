@@ -451,6 +451,50 @@ void ShapeIsthmusCoast(std::array<float, playSide>& width, std::uint64_t seed)
     }
 }
 
+int PlaceIsthmusIslands(std::vector<bool>& wet, std::uint64_t seed, float mainlandLimit,
+                        const std::array<float, playSide>& centres,
+                        const std::array<float, playSide>& lowShore,
+                        const std::array<float, playSide>& highShore)
+{
+    const auto inverseRotation = (4 - (seed & 3U)) & 3U;
+    int cells = 0;
+    for (const int side : {-1, 1}) {
+        const auto& shore = side < 0 ? lowShore : highShore;
+        const float outerEdge = side < 0 ? 0.0f : static_cast<float>(edgeSpan);
+        auto islandSeed = Mix(seed ^ (side < 0 ? 0xad35ULL : 0xc463ULL));
+        const auto draw = [&] { return static_cast<float>(Next(islandSeed) >> 40) / 16777216.0f; };
+        const int count = 1 + static_cast<int>(Next(islandSeed) % 3);
+        constexpr float endMargin = 8.0f;
+        const float spacing = (edgeSpan - 2.0f * endMargin) / count;
+        for (int i = 0; i < count; ++i) {
+            const float middle = endMargin + (i + std::lerp(0.40f, 0.60f, draw())) * spacing;
+            const float length = std::lerp(15.0f, 23.0f, draw());
+            const float width = std::lerp(4.5f, 8.0f, draw());
+            const float offset = std::lerp(0.30f, 0.64f, draw());
+            const float taper = std::lerp(-0.24f, 0.24f, draw());
+            const float bend = std::lerp(-4.0f, 4.0f, draw());
+            for (int u = static_cast<int>(std::ceil(middle - length)); u <= middle + length; ++u) {
+                const float along = (u - middle) / length;
+                const float shorePosition = centres[u] + side * mainlandLimit * shore[u];
+                const float channel = side * (outerEdge - shorePosition);
+                const float radius = width * std::sqrt(1.0f - along * along) * (1.0f + taper * along);
+                const float clearance = std::min(5.0f, 0.24f * channel);
+                const float availableRadius = std::min(channel * 0.5f - clearance, radius);
+                if (availableRadius < 1.25f) continue;
+                const float distance = std::clamp(channel * offset + bend * along,
+                    clearance + availableRadius, channel - clearance - availableRadius);
+                const float centre = shorePosition + side * distance;
+                for (int v = static_cast<int>(std::ceil(centre - availableRadius)); v <= centre + availableRadius; ++v) {
+                    const auto [x, y] = LandscapeCoordinates({first + u, first + v}, inverseRotation, true);
+                    wet[Index(first + x, first + y)] = false;
+                    ++cells;
+                }
+            }
+        }
+    }
+    return cells;
+}
+
 std::vector<bool> PlaceEvenIsthmus(const TerrainSetup& setup)
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
@@ -482,7 +526,11 @@ std::vector<bool> PlaceEvenIsthmus(const TerrainSetup& setup)
     });
     std::vector<bool> wet(size * size, true);
     const int target = (playSide * playSide * (100 - setup.waterPercent) + 50) / 100;
-    const int land = std::max(4 * playSide, target);
+    int land = std::max(4 * playSide, target);
+    if (setup.generatorVersion >= isthmusIslandsVersion) {
+        // Use the original coast as the inner limit. Making room for islands narrows the strip.
+        land -= PlaceIsthmusIslands(wet, seed, candidates[land - 1].distance, centres, lowShore, highShore);
+    }
     for (int i = 0; i < land; ++i) wet[candidates[i].index] = false;
     ExtendBorder(wet);
     return wet;

@@ -52,7 +52,7 @@ Use the stock playable area and its border for map settings. Measure water cover
 
 ## Landscape connections
 
-- **Mainland** and **Split mainland** use the same shoreline profile at the border and in the interior. **Split mainland** keeps the strait open. **Isthmus** uses a continuous strip with coves and headlands on both shores.
+- **Mainland** and **Split mainland** use the same shoreline profile at the border and in the interior. **Split mainland** keeps the strait open. **Isthmus** uses a continuous strip with coves and headlands on both shores. The seed places one to three small or medium islands along each shore. The islands follow the direction of the strip, with water between them and the shore.
 - **Peninsula** has one land connection. The seed changes the position and width of the connection, the curve of the main body, and the length and width of the tip. The same profile shapes the connection and the interior coast.
 - **Archipelago** uses the requested number of island connections where they fit. Set the width of each connection from the available island area. Round the island shores near the map corners. Keep the other islands offshore and report a shortage in the warning tooltip.
 - **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** uses inlets with different widths, depths, curves, and branches. The side shores follow the landmass across the playable border. The seed sets the height and inland reach of the hills along the water. Some parts of the shore have steep faces. Other parts have low hills or open banks. **Hill coverage (%)** controls hills on ordinary land.

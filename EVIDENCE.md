@@ -1367,3 +1367,14 @@ Generator 37 extends the hills inland with broader slopes and a longer taper. Th
 | Inland reach and shoreline | Pass in local checks | All 96 layouts at seeds 1 to 32 and water targets of 35%, 42%, and 52% gained more land with at least 30 m of added height at least 2 km from water. Total grid samples that met both limits increased from 13 to 221,350. All layouts kept open banks, low hills, and shore slopes steeper than 45 degrees. Water and coast measurements and underwater elevations matched generator 35. Seed 1 repeated exactly. |
 | Other presets | Pass in local checks | At seed 32, the other 15 presets matched generator 35 at their default water settings. |
 | In-game terrain | Pending | Select **Fjord** with seed 1, 42% water, and 0% hill coverage. Generate the map and follow the high slopes from the shore into the interior. |
+
+### Isthmus islands in 0.28.5
+
+Generator 38 places one to three islands along each shore of **Isthmus**. The seed sets their count, size, and position. The islands follow the curve of the main strip. Their area counts toward the water coverage target. Generator 37 and earlier keep their original terrain.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `f75c65369650920643cb856186df98fb41ae5c33b4d2f90f8de4c845074366c7` in `build/tesmio-isthmus-islands/plugins`. |
+| Island and strip shape | Pass in local checks | Checked seeds 1 to 512 and seed `18303177144670168010` at 45%, 55%, 62%, and 88% water. All 2,052 layouts had one to three detached islands per shore and one connected main strip. Island areas ranged from 1.20 to 3.50 km². The minimum ratio of length along the strip to maximum width was 1.76. The maximum water error was 0.00119 percentage points. |
+| Repeatability and other presets | Pass in local checks | At seed 59, repeated generation gave the same terrain for all 16 presets. The 15 other presets matched generator 37. Generator 37 still made a single strip for Isthmus. |
+| In-game terrain | Pending | Select **Isthmus** at 62% water and paste seed `18303177144670168010`. Check both shores in the preview. Select **Generate** and check that water separates the islands from the main strip. |
