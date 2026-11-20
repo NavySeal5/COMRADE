@@ -2294,7 +2294,10 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
         }
         const float factor = ridge.height / peak;
         for (auto& height : relief) height = std::min(height * factor, static_cast<float>(ridge.height));
-        if (ridge.raisedDepositsOnly) layout.minimumDepositElevation = flatLandHeight + 0.20f * ridge.height;
+        if (ridge.raisedDepositsOnly) {
+            layout.minimumDepositElevation = flatLandHeight + 0.20f * ridge.height;
+            layout.gravelOutsideRaisedGround = spine && setup.generatorVersion >= spineGravelVersion;
+        }
     }
     return relief;
 }

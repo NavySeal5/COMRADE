@@ -94,11 +94,12 @@ float BoundingRadius(const DepositPatch& patch)
     return patch.radius * (patch.outline.front() == 0.0f ? 1.0f : std::ranges::max(patch.outline));
 }
 
-auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope)
+auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope, bool restrictToRaisedGround = true)
 {
     constexpr int size = TerrainLayout::size;
     std::vector<int> sums(size * size);
     const auto& raisedGround = terrain.raisedDepositGround;
+    const float minElevation = restrictToRaisedGround ? terrain.minimumDepositElevation : TerrainLayout::dryDepositElevation;
     for (int row = 0; row < terrainCells; ++row) {
         for (int column = 0; column < terrainCells; ++column) {
             const auto i = row * size + column;
@@ -106,8 +107,8 @@ auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope)
             const float b = terrain.elevation[i + 1];
             const float c = terrain.elevation[i + size];
             const float d = terrain.elevation[i + size + 1];
-            bool unsuitable = std::min({a, b, c, d}) < terrain.minimumDepositElevation;
-            if (!raisedGround.empty()) {
+            bool unsuitable = std::min({a, b, c, d}) < minElevation;
+            if (restrictToRaisedGround && !raisedGround.empty()) {
                 unsuitable = unsuitable || !raisedGround[i] || !raisedGround[i + 1] ||
                     !raisedGround[i + size] || !raisedGround[i + size + 1];
             }
@@ -323,6 +324,8 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
         throw std::invalid_argument("The deposit settings or terrain grid are invalid.");
     }
     const auto unsuitable = UnsuitableCells(terrain, generatorVersion < 4);
+    const auto gravelGround = terrain.gravelOutsideRaisedGround && setup.resources[gravelIndex].RequestedCount() > 0
+        ? UnsuitableCells(terrain, generatorVersion < 4, false) : std::vector<int>{};
     // Keep placement areas independent of the resource seeds so each type can reroll independently.
     const auto steelBits = Mix(seed ^ 0x8c504cafca81d80fULL);
     const float angle = static_cast<float>(steelBits >> 40) / 16777216.0f * 2.0f * std::numbers::pi_v<float>;
@@ -359,6 +362,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
             return patch;
         };
         auto& patches = plan[type];
+        const auto& unsuitableGround = type == gravelIndex && !gravelGround.empty() ? gravelGround : unsuitable;
         auto patch = nextPatch();
         for (int attempt = 0; attempt < 4096 && static_cast<int>(patches.size()) < count; ++attempt) {
             const float bound = BoundingRadius(patch);
@@ -369,7 +373,7 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
             if (first > last) break;
             const int column = first + static_cast<int>(Next(state) % (last - first + 1));
             const int row = first + static_cast<int>(Next(state) % (last - first + 1));
-            if (!SuitableGround(unsuitable, column, row, margin)) continue;
+            if (!SuitableGround(unsuitableGround, column, row, margin)) continue;
 
             const int x = static_cast<int>(column * texelsPerCell);
             const int y = static_cast<int>(row * texelsPerCell);

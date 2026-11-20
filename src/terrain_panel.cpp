@@ -963,6 +963,9 @@ void DrawLandscapeShapeSettings()
                          RidgeSettings::autoAngle, RidgeSettings::maxAngle, ridge.angle == RidgeSettings::autoAngle ? "Auto" : "%d", clamp);
         ImGui::SetItemTooltip("Direction of the long axis. At 0 degrees, the axis runs from west to east.");
         ImGui::Checkbox(spine ? "Deposits on the spine only" : "Deposits on the rim only", &ridge.raisedDepositsOnly);
+        if (spine && settings.generatorVersion >= map_generator::spineGravelVersion) {
+            ImGui::SetItemTooltip("Gravel can also appear on the plains.");
+        }
         break;
     }
     case Landscape::MesaCountry:

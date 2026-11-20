@@ -27,7 +27,8 @@ inline constexpr int groundVariationVersion = 26;
 inline constexpr int valleyWidthVersion = 27;
 inline constexpr int mountainRiversVersion = 28;
 inline constexpr int mesaProfilesVersion = 29;
-inline constexpr int latestGeneratorVersion = mesaProfilesVersion;
+inline constexpr int spineGravelVersion = 30;
+inline constexpr int latestGeneratorVersion = spineGravelVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -216,6 +217,7 @@ struct TerrainLayout {
     static constexpr float playableBorderMetres = 8000.0f;
     static constexpr float gameHeightScale = 600.0f;
     static constexpr float gameHeightOffset = -120.0f;
+    static constexpr float dryDepositElevation = 2.0f;
     std::vector<float> elevation;
     float waterPercent = 0;
     float coastPercent = 0;
@@ -227,8 +229,9 @@ struct TerrainLayout {
     float maxHillSlope = 0;
     float maxHillRise = 0;
     bool smoothShore = false;
-    float minimumDepositElevation = 2.0f;
+    float minimumDepositElevation = dryDepositElevation;
     std::vector<bool> raisedDepositGround;
+    bool gravelOutsideRaisedGround = false;
     int plateauCount = 0;
     int rangeCount = 0;
     float longestRangeKm = 0.0f;

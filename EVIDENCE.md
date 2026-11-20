@@ -1272,3 +1272,13 @@ Generator 29 varies plateau size, height, direction, outline, and wall slope. So
 | Mesa terrain | Pass in local checks | All 576 Mesa layouts met their plateau count, peak height, and river mouth checks. The flat tops varied in height. The new shapes changed the terrain at fixed seeds and settings. |
 | Combined preview and terrain | Pass in local checks | All 96 Mountain ranges river cases passed again. The terrain panel refreshed the preview when river and lake settings changed. Full map data passed the test handoff. |
 | In-game generation | Pending | Preview **Mesa country** at seed `59` with six plateaus. Check their outlines and side profiles. Use **Mountain ranges** with three rivers and 10% lake coverage for the waterways check. |
+
+### Mountain spine gravel in 0.25.2
+
+Generator 30 lets gravel use ordinary dry ground in **Mountain spine** when **Deposits on the spine only** is on.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `47c307ecc3d34a33a791b648b20dddf21588580626ca92b2d10f8debaafd35b6` matches the DLL in `build/tesmio-spine-gravel/plugins`. |
+| Deposit plans | Pass in local checks | Tested 128 restricted plans across 32 seeds, Mountain spine and High basin, and ground variation at 0 and 30 m. The spine gravel matched the unrestricted gravel plan. 238 patch centres were below the spine elevation limit. The other resource plans and the High basin plans matched generator 29. |
+| In-game generation | Pending | Select **Mountain spine** at seed `1`. Turn on **Deposits on the spine only** and check the gravel overlay on the plains. |
