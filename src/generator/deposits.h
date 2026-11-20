@@ -83,4 +83,6 @@ unsigned DepositRichnessAt(unsigned peak, float radiusFraction);
 unsigned DepositRichnessAt(const DepositPatch& patch, float dx, float dy);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan);
+GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain, std::uint64_t seed,
+                          int generatorVersion = latestGeneratorVersion);
 }

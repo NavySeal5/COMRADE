@@ -1294,3 +1294,13 @@ Generator 31 adds hills to ordinary land on every landscape. Hill coverage targe
 | Setup sharing | Pass in local checks | Format 19 round-tripped a Mountain spine setup with hill coverage set to 47%. |
 | Preview and in-game UI | Pending | Check the control and preview. Generate maps to inspect the hills. |
 | In-game terrain | Pending | Load **Lake** and **Mountain spine** with hill coverage at 30%. Compare each with coverage 0. Check ridges, peak shapes, ravines, the main spine, and placement on ordinary land. Also inspect one water-heavy preset such as **Archipelago**. |
+
+### Gravel texture on rocky slopes in 0.27.0
+
+Generator 32 applies the gravel terrain texture to dry slopes of 32 degrees or more on every landscape. The map seed selects a coverage target from 80% to 95% and creates broad, lightly varied gaps across the steep ground. Existing gravel deposits stay in the mask. Earlier generator versions keep the deposit-only gravel texture.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | Built version 0.27.0. Plugin SHA-256: `c618e92b7cbdcfba8c46ece44935cf265d841576ec0cf086265c506dd43c8d43`. |
+| Gravel coverage and repeatability | Pass in local checks | Checked all 16 landscapes at seed 59. Gravel covered about 89.3% of dry ground at or above 32 degrees. Repeated seeds matched; a changed seed changed the mask. Flat ground received no rocky texture. |
+| In-game terrain | Pending | Check **Lake**, **Mountain spine**, and **Mountain ranges**. Confirm steep sides use gravel texture, small gaps remain, and flat ground stays unchanged. |

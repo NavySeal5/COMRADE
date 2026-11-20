@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -430,6 +431,96 @@ GravelMask MakeGravelMask(const DepositPlan& plan)
         RasterizePatch(patch, gravelMaskSize, [&mask](int index, unsigned richness) {
             mask[index] = static_cast<std::uint8_t>(richness);
         });
+    }
+    return mask;
+}
+
+GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain, std::uint64_t seed,
+                          int generatorVersion)
+{
+    auto mask = MakeGravelMask(plan);
+    if (generatorVersion < rockySlopesVersion) return mask;
+    constexpr int sourceSize = TerrainLayout::size;
+    constexpr int outputSize = gravelMaskSize;
+    constexpr float textureCellMetres = worldMetres / (sourceSize - 1);
+    constexpr float maximumSlope = 32.0f;
+    if (terrain.elevation.size() != sourceSize * sourceSize) {
+        throw std::invalid_argument("The gravel texture requires a complete terrain grid.");
+    }
+
+    std::vector<float> gradientX(sourceSize * sourceSize);
+    std::vector<float> gradientY(sourceSize * sourceSize);
+    for (int y = 0; y < sourceSize; ++y) {
+        const int y0 = std::max(y - 1, 0), y1 = std::min(y + 1, sourceSize - 1);
+        for (int x = 0; x < sourceSize; ++x) {
+            const int x0 = std::max(x - 1, 0), x1 = std::min(x + 1, sourceSize - 1);
+            const int index = y * sourceSize + x;
+            gradientX[index] = (terrain.elevation[y * sourceSize + x1] - terrain.elevation[y * sourceSize + x0]) /
+                               ((x1 - x0) * textureCellMetres);
+            gradientY[index] = (terrain.elevation[y1 * sourceSize + x] - terrain.elevation[y0 * sourceSize + x]) /
+                               ((y1 - y0) * textureCellMetres);
+        }
+    }
+
+    constexpr std::uint16_t noSlope = std::numeric_limits<std::uint16_t>::max();
+    std::vector<std::uint16_t> roughness(outputSize * outputSize, noSlope);
+    std::array<std::uint32_t, noSlope> distribution{};
+    std::uint32_t steepCells = 0;
+    const auto coarseSeed = Mix(seed ^ 0xe53c762a90f14b87ULL);
+    const auto detailSeed = Mix(seed ^ 0x3bc52057ae816946ULL);
+    for (int row = 0; row < outputSize; ++row) {
+        const float gridY = static_cast<float>(row) * (sourceSize - 1) / (outputSize - 1);
+        const int y0 = static_cast<int>(gridY), y1 = std::min(y0 + 1, sourceSize - 1);
+        const float fy = gridY - y0;
+        for (int column = 0; column < outputSize; ++column) {
+            const float gridX = static_cast<float>(column) * (sourceSize - 1) / (outputSize - 1);
+            const int x0 = static_cast<int>(gridX), x1 = std::min(x0 + 1, sourceSize - 1);
+            const float fx = gridX - x0;
+            const int a = y0 * sourceSize + x0, b = y0 * sourceSize + x1;
+            const int c = y1 * sourceSize + x0, d = y1 * sourceSize + x1;
+            const auto sample = [fx, fy](const std::vector<float>& values, int a, int b, int c, int d) {
+                return std::lerp(std::lerp(values[a], values[b], fx), std::lerp(values[c], values[d], fx), fy);
+            };
+            const float elevation = sample(terrain.elevation, a, b, c, d);
+            if (elevation < TerrainLayout::dryDepositElevation) continue;
+            const float gx = sample(gradientX, a, b, c, d);
+            const float gy = sample(gradientY, a, b, c, d);
+            if (std::atan(std::hypot(gx, gy)) * 180.0f / std::numbers::pi_v<float> < maximumSlope) continue;
+
+            const float coarse = DepositNoise(coarseSeed, column / 17.0f, row / 17.0f);
+            const float detail = DepositNoise(detailSeed, column / 5.0f, row / 5.0f);
+            const auto value = static_cast<std::uint16_t>(std::clamp(
+                static_cast<int>((0.72f * coarse + 0.28f * detail) * (noSlope - 1)), 0,
+                static_cast<int>(noSlope) - 1));
+            roughness[row * outputSize + column] = value;
+            ++distribution[value];
+            ++steepCells;
+        }
+    }
+
+    if (steepCells == 0) return mask;
+    const float roll = static_cast<float>(Mix(seed ^ 0xe3358398f59e117bULL) >> 40) / 16777216.0f;
+    const auto target = static_cast<std::uint32_t>(std::lround(steepCells * std::lerp(0.80f, 0.95f, roll)));
+    std::uint32_t aboveCut = 0;
+    std::uint16_t cut = 0;
+    for (int bin = static_cast<int>(noSlope) - 2; bin >= 0; --bin) {
+        if (aboveCut + distribution[bin] >= target) {
+            cut = static_cast<std::uint16_t>(bin);
+            break;
+        }
+        aboveCut += distribution[bin];
+    }
+    const auto cutCount = distribution[cut];
+    const auto cutNeeded = target - aboveCut;
+    for (int row = 0; row < outputSize; ++row) {
+        for (int column = 0; column < outputSize; ++column) {
+            const int index = row * outputSize + column;
+            const auto value = roughness[index];
+            if (value == noSlope || value < cut) continue;
+            if (value == cut && Mix(seed ^ (static_cast<std::uint64_t>(row) << 32) ^
+                                    static_cast<std::uint32_t>(column)) % cutCount >= cutNeeded) continue;
+            mask[index] = 255;
+        }
     }
     return mask;
 }
