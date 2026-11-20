@@ -1304,3 +1304,13 @@ Generator 32 applies the gravel terrain texture to dry slopes of 32 degrees or m
 | Windows x64 build | Pass | Built version 0.27.0. Plugin SHA-256: `c618e92b7cbdcfba8c46ece44935cf265d841576ec0cf086265c506dd43c8d43`. |
 | Gravel coverage and repeatability | Pass in local checks | Checked all 16 landscapes at seed 59. Gravel covered about 89.3% of dry ground at or above 32 degrees. Repeated seeds matched; a changed seed changed the mask. Flat ground received no rocky texture. |
 | In-game terrain | Pending | Check **Lake**, **Mountain spine**, and **Mountain ranges**. Confirm steep sides use gravel texture, small gaps remain, and flat ground stays unchanged. |
+
+### Varied relief landforms in 0.28.0
+
+Generator 33 adds hill-like surface relief to four special landscapes. **Mountain spine** keeps one main ridge and adds irregular branches, peaks, and lower saddles. **Mountain ranges** varies ridge width and height along each route. **Mesa country** keeps flat tops and gives the outer slopes uneven profiles. **Rift valley** keeps its valley floor and adds more height changes to its raised walls. The map seed controls the detail. Generator 32 and earlier keep their original landforms.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | Built version 0.28.0. Plugin SHA-256: `e84649851adb65e636e40298087530327e7f077d7c32160a71ebcef6894a45ef`. |
+| Terrain shape and repeatability | Pass in local checks | Seed 59 changed 33,857 cells on **Mountain spine**, 22,369 on **Mountain ranges**, 18,166 on **Mesa country**, and 56,874 on **Rift valley** compared with generator 32. Generator 33 repeated exactly for all four. Observed peaks were at the configured height limits. |
+| In-game terrain | Pending | Check **Mountain spine**, **Mountain ranges**, **Mesa country**, and **Rift valley**. Confirm each main shape remains clear while peaks, slopes, and ravines show more variation. |

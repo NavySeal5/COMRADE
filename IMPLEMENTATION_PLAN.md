@@ -36,6 +36,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill coverage (%) | Approximate share of ordinary land covered by irregular hill formations. The seed controls clusters of connected ridges, ravines, broad peaks, and sharp peaks. Set 0 for no added hills. Hills stay clear of the main landscape shape, water, and shores. |
 | Rocky slope texture | At slopes of 32 degrees or more, apply the gravel terrain texture across dry ground. Seeded gaps leave 5 to 20% of these steep surfaces without gravel. This applies to every landscape. |
+| Relief landform surfaces | **Mountain spine** keeps one main ridge with seed-based branches, peaks, saddles, and ravines. **Mountain ranges**, **Mesa country**, and **Rift valley** keep their main shapes and add the same seed-based surface relief. |
 | Ground height variation (m) | Vary the elevation of ordinary dry ground by up to 30 m above or below the base height. Set 0 for flat plains. Blend the variation into the existing landforms, shores, and border approaches. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
 | Deposit count | Target number of patches for each resource, from 1 to 20. Use the resource checkbox to turn off its deposits. |
@@ -57,9 +58,10 @@ Use the stock playable area and its border for map settings. Measure water cover
 - **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** uses inlets with different widths, depths, curves, and branches. The side shores follow the landmass across the playable border.
 - **River delta** has an open sea side and an opposite land side with the river inlet. The seed varies the position of the forks and the curves of the arms.
 - **Rivers** has land along the border between river mouths. Place inland lakes to meet the lake coverage target. A lake can join a river.
-- **Mountain spine** has a high ridge across the map. **High basin** has a broad plain inside a raised rim. **Mesa country** has several flat-topped mesas above a plain. **Volcanic caldera** has a steep inner wall and a gentler outer slope. **Rift valley** has a low corridor between two raised blocks. Set hill coverage to add varied hills to ordinary land outside each main feature.
-- **Mountain ranges** has ridges with different curves, widths, peaks, and tapered ends. Ranges can cross. Each range stays inside the playable border. Select 0 to 3 rivers. Rivers can cross one another, cut through ridges, and join lakes.
+- **Mountain spine** has one high, continuous ridge with seed-based branches, peaks, saddles, and ravines. **High basin** has a broad plain inside a raised rim. **Mesa country** has several flat-topped mesas with uneven rocky slopes. **Volcanic caldera** has a steep inner wall and a gentler outer slope. **Rift valley** has a low corridor between two raised blocks with varied peaks and ravines on the walls. Set hill coverage to add varied hills to ordinary land outside each main feature.
+- **Mountain ranges** has ridges with different curves, widths, heights, peaks, and saddles. Ridges can cross. Each ridge stays inside the playable border. Select 0 to 3 rivers. Rivers can cross one another, cut through ridges, and join lakes.
 - Hill formations work with every landscape. They add branching ridges, carved ravines, and varied peaks to ordinary land. Set **Hill coverage** to zero to keep those areas flat.
+- The current generator adds seeded surface variation to **Mountain spine**, **Mountain ranges**, **Mesa country**, and **Rift valley**. Their main shapes stay recognizable.
 
 ## Generation, preview, and sharing rules
 

@@ -1657,6 +1657,16 @@ float Smooth(float value)
     return t * t * (3.0f - 2.0f * t);
 }
 
+float RuggedLandformProfile(std::uint64_t seed, int x, int y)
+{
+    const float broad = Noise(seed, x, y, 19) - 0.5f;
+    const float peaks = Smooth((Noise(seed ^ 0x2c7454b1ULL, x, y, 8) - 0.54f) / 0.25f);
+    const float ravines = Smooth((0.43f - Noise(seed ^ 0x6f12d839ULL, x, y, 11)) / 0.25f);
+    const float rock = Noise(seed ^ 0x94e7a2cdULL, x, y, 4) - 0.5f;
+    return std::clamp(0.91f + 0.34f * broad + 0.27f * peaks - 0.38f * ravines + 0.20f * rock,
+                      0.34f, 1.24f);
+}
+
 float RidgeFalloff(RidgePoint a, RidgePoint b, float x, float y, float width)
 {
     const float dx = b.x - a.x;
@@ -2026,7 +2036,8 @@ void VaryPlainHeight(const TerrainSetup& setup, TerrainLayout& layout)
     }
 }
 
-void RaiseMesa(Point centre, float radius, float rise, std::uint64_t seed, std::vector<float>& relief)
+void RaiseMesa(Point centre, float radius, float rise, std::uint64_t seed, bool rugged,
+               std::vector<float>& relief)
 {
     const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
     constexpr float turn = 2.0f * std::numbers::pi_v<float>;
@@ -2051,9 +2062,15 @@ void RaiseMesa(Point centre, float radius, float rise, std::uint64_t seed, std::
             const float outline = std::min(1.0f, 0.86f + bend * std::sin(angle + bendPhase) +
                 lobes * std::sin(3.0f * angle + lobePhase) + corners * std::cos(4.0f * angle) +
                 0.045f * (Noise(detailSeed, x, y, 9) - 0.5f));
-            const float edge = std::hypot(along, across) / outline;
-            const float wall = Smooth((1.0f - edge) / wallWidth);
-            const float innerWall = Smooth((1.0f - 0.45f * wallWidth - edge) / (0.55f * wallWidth));
+            float edge = std::hypot(along, across) / outline;
+            float effectiveWallWidth = wallWidth;
+            if (rugged) {
+                const float profile = RuggedLandformProfile(detailSeed, x, y);
+                edge += 0.13f * (profile - 0.82f) * Smooth((edge - 0.38f) / 0.50f);
+                effectiveWallWidth *= std::lerp(0.70f, 1.34f, Smooth((profile - 0.34f) / 0.90f));
+            }
+            const float wall = Smooth((1.0f - edge) / effectiveWallWidth);
+            const float innerWall = Smooth((1.0f - 0.45f * effectiveWallWidth - edge) / (0.55f * effectiveWallWidth));
             const float height = rise * std::lerp(wall, innerWall, shelf);
             auto& elevation = relief[Index(x, y)];
             elevation = std::max(elevation, height);
@@ -2098,7 +2115,7 @@ std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>
         const float rise = setup.relief.plateauHeight * (i == 0 ? 1.0f :
             std::lerp(varied ? 0.48f : 0.65f, varied ? 0.97f : 0.95f, draw()));
         if (varied) {
-            RaiseMesa({cx, cy}, radius, rise, Next(seed), relief);
+            RaiseMesa({cx, cy}, radius, rise, Next(seed), setup.generatorVersion >= ruggedLandformsVersion, relief);
         } else {
             const int extent = static_cast<int>(std::ceil(radius));
             for (int y = cy - extent; y <= cy + extent; ++y) {
@@ -2203,7 +2220,8 @@ bool PlaceRangeRoute(const std::vector<RangePoint>& route, const std::vector<flo
     return false;
 }
 
-void RaiseRange(const std::vector<RangePoint>& route, Point origin, float prominence, std::vector<float>& relief)
+void RaiseRange(const std::vector<RangePoint>& route, Point origin, float prominence, std::uint64_t seed,
+                bool rugged, std::vector<float>& relief)
 {
     for (const auto& point : route) {
         const float cx = origin.x + point.x, cy = origin.y + point.y;
@@ -2212,11 +2230,19 @@ void RaiseRange(const std::vector<RangePoint>& route, Point origin, float promin
                 const float dx = x - cx, dy = y - cy;
                 const float side = dy * point.tangentX - dx * point.tangentY;
                 const float narrowSide = side * point.asymmetry > 0.0f ? 1.0f - std::abs(point.asymmetry) : 1.0f;
-                const float distance = std::hypot(dx, dy) / (point.radius * narrowSide);
+                float widthScale = 1.0f;
+                float heightScale = 1.0f;
+                if (rugged) {
+                    const float profile = RuggedLandformProfile(seed, x, y);
+                    widthScale = 0.80f + 0.35f * profile;
+                    heightScale = 0.58f + 0.55f * profile;
+                }
+                const float distance = std::hypot(dx, dy) / (point.radius * narrowSide * widthScale);
                 const float foothills = Smooth(1.0f - distance);
                 const float crest = Smooth(1.0f - distance / 0.62f);
                 auto& height = relief[Index(x, y)];
-                height = std::max(height, prominence * point.rise * (0.48f * foothills + 0.52f * crest));
+                height = std::max(height, prominence * point.rise * heightScale *
+                                              (0.48f * foothills + 0.52f * crest));
             }
         }
     }
@@ -2254,7 +2280,9 @@ std::vector<float> ShapeWindingRanges(const TerrainSetup& setup, TerrainLayout& 
                 }
             }
             if (!route.empty()) {
-                RaiseRange(route, origin, prominence, relief);
+                const bool rugged = setup.generatorVersion >= ruggedLandformsVersion;
+                const auto surfaceSeed = rugged ? Mix(setup.seed ^ 0x2e948ccdULL ^ static_cast<unsigned>(i)) : 0;
+                RaiseRange(route, origin, prominence, surfaceSeed, rugged, relief);
                 for (std::size_t cell = 0; cell < relief.size(); ++cell) occupied[cell] = relief[cell] > 0.0f;
                 ++layout.rangeCount;
                 layout.longestRangeKm = std::max(layout.longestRangeKm, lengthKm);
@@ -2384,6 +2412,26 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
     constexpr float half = edgeSpan * 0.5f;
     constexpr float centre = (first + last) * 0.5f;
     const float halfWidth = ridge.widthKm * 500.0f / (half * metresPerCell);
+    struct SpineBranch { std::array<RidgePoint, 3> route; float strength; float width; };
+    std::vector<SpineBranch> spineBranches;
+    if (spine && setup.generatorVersion >= ruggedLandformsVersion) {
+        auto branchSeed = Mix(setup.seed ^ 0xd49be23f712a68c5ULL);
+        const auto branchDraw = [&] { return static_cast<float>(Next(branchSeed) >> 40) / 16777216.0f; };
+        const int branchCount = 3 + static_cast<int>(Next(branchSeed) % 3);
+        spineBranches.reserve(branchCount);
+        for (int i = 0; i < branchCount; ++i) {
+            const float start = std::lerp(-0.72f, 0.72f, branchDraw());
+            const float wiggle = std::min(1.0f, halfWidth / 0.36f);
+            const float spineCentre = offset +
+                (0.16f * std::sin(2.8f * start + phase) + 0.05f * std::sin(7.0f * start)) * wiggle;
+            const float side = branchDraw() < 0.5f ? -1.0f : 1.0f;
+            const float reach = std::lerp(0.24f, 0.46f, branchDraw());
+            const float drift = std::lerp(-0.24f, 0.24f, branchDraw());
+            spineBranches.push_back({{{{start, spineCentre}, {start + 0.42f * drift, spineCentre + 0.52f * side * reach},
+                                       {start + drift, spineCentre + side * reach}}},
+                                     std::lerp(0.52f, 0.82f, branchDraw()), halfWidth * std::lerp(0.30f, 0.44f, branchDraw())});
+        }
+    }
     const float valleyWall = adjustable ? 1.5f * setup.relief.valleyHeight /
         (std::tan(setup.relief.valleySlope / degrees) * half * metresPerCell) : 0.25f;
     const float valleyHalfWidth = 0.18f * (setup.relief.valleyWidthKm / ReliefSettings::defaultValleyWidthKm);
@@ -2396,16 +2444,37 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
             const float across = py * cosine - px * sine;
             const float broad = Noise(detailSeed, x, y, 31) - 0.5f;
             const float fine = Noise(detailSeed ^ 0x531bULL, x, y, 10) - 0.5f;
+            const float rugged = setup.generatorVersion >= ruggedLandformsVersion
+                ? RuggedLandformProfile(detailSeed ^ 0x41f8ULL, x, y) : 1.0f;
             float rise = 0.0f;
             switch (setup.landscape) {
             case Landscape::MountainSpine: {
                 const float wiggle = spine ? std::min(1.0f, halfWidth / 0.36f) : 1.0f;
-                const float axis = offset + 0.16f * std::sin(2.8f * along + phase) * wiggle +
-                                   0.05f * std::sin(7.0f * along) * wiggle;
-                const float distance = std::abs(across - axis + 0.09f * broad * wiggle);
+                float axis = offset + 0.16f * std::sin(2.8f * along + phase) * wiggle +
+                             0.05f * std::sin(7.0f * along) * wiggle;
+                float crossSection = 0.09f * broad;
+                if (setup.generatorVersion >= ruggedLandformsVersion) {
+                    axis += 0.075f * (Noise(detailSeed ^ 0x5c9174ULL, x, y, 21) - 0.5f) * wiggle;
+                    crossSection += 0.11f * (Noise(detailSeed ^ 0x86731aULL, x, y, 8) - 0.5f);
+                }
+                const float distance = std::abs(across - axis + crossSection * wiggle);
                 const float base = Smooth(1.0f - distance / (spine ? halfWidth * (1.0f + 0.25f * broad) : 0.36f + 0.12f * broad));
                 const float crest = Smooth(1.0f - distance / (spine ? halfWidth * 0.47f : 0.17f));
-                rise = 155.0f * base + crest * (150.0f + 52.0f * std::sin(12.0f * along + phase) + 35.0f * fine);
+                if (setup.generatorVersion >= ruggedLandformsVersion) {
+                    const float ridgePeaks = 0.56f + 0.53f * rugged;
+                    const float foothillProfile = 0.78f + 0.28f * rugged;
+                    rise = 155.0f * base * foothillProfile + crest * ridgePeaks *
+                           (150.0f + 52.0f * std::sin(12.0f * along + phase) + 35.0f * fine);
+                    float branchRelief = 0.0f;
+                    for (const auto& branch : spineBranches) {
+                        branchRelief = std::max(branchRelief,
+                            branch.strength * std::max(RidgeFalloff(branch.route[0], branch.route[1], along, across, branch.width),
+                                                       RidgeFalloff(branch.route[1], branch.route[2], along, across, branch.width)));
+                    }
+                    rise = std::max(rise, 240.0f * branchRelief * (0.78f + 0.24f * rugged));
+                } else {
+                    rise = 155.0f * base + crest * (150.0f + 52.0f * std::sin(12.0f * along + phase) + 35.0f * fine);
+                }
                 break;
             }
             case Landscape::HighBasin:
@@ -2448,7 +2517,9 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
                 if (adjustable) {
                     const float height = (distance < 0.0f ? 0.80f : 0.88f) +
                         0.15f * std::sin(4.7f * length + phase) + 0.12f * broad + 0.04f * fine;
-                    rise = wall * setup.relief.valleyHeight * std::min(height, 1.0f);
+                    const float blockProfile = setup.generatorVersion >= ruggedLandformsVersion
+                        ? std::clamp(height * (0.52f + 0.52f * rugged), 0.42f, 1.0f) : std::min(height, 1.0f);
+                    rise = wall * setup.relief.valleyHeight * blockProfile;
                 } else {
                     rise = wall * (blockRise + 75.0f * broad + 20.0f * fine);
                 }
