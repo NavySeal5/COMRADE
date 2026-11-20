@@ -1481,3 +1481,13 @@ The installed Earthworks source in src/core/user_settings.cpp stores global sett
 | Windows x64 build | Pass | The DLL in build/tesmio-named-setups/plugins has SHA-256 085baf84c4fd52fc0356df75b4e33da181e14f15fd643e538d4f761c650326a8. It includes the local deposit spacing edit. |
 | Local storage | Pass | build/named-setup-check/check.cmd used a workspace copy of Local AppData. It checked folder selection, invalid names, two setup round trips, and protection against an overwrite, including names that differ only in case. |
 | In-game setup controls | Pending | Open Seed and setup. Save two different setups by name. Select Load setup and load each entry. Confirm the settings and preview return. Restart and check that both entries remain available. |
+
+### Save and load panel in 0.28.16
+
+The Save and load setups button opens a small panel with a list of saved setups, a name field, and Save setup, Load setup, and Close buttons. Load setup becomes available when the player selects a name. The panel stays open after a save or load.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-setup-panel/plugins has SHA-256 e0f5f32fcae99564b5047f4375729f718b011e37e22de7caa7fcf910e6e87121. It includes the local deposit spacing edit. |
+| Local panel | Pass | build/setup-panel-check/check.cmd opened the panel at 640 x 480, entered a name, saved a setup, selected it from the refreshed list, and loaded it. It confirmed that Escape closes the setup panel and that the setup panel can open again. |
+| In-game panel | Pending | Open Seed and setup and select Save and load setups. Save two named setups. Select each entry and use Load setup. Confirm that the settings and preview return. Use Escape to close the small panel and confirm the generator stays open. |

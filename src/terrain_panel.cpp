@@ -92,6 +92,7 @@ bool generating = false;
 const char* error = nullptr;
 const char* sharingMessage = nullptr;
 bool sharingError = false;
+bool setupPanelOpen = false;
 
 void StartWork(Request request)
 {
@@ -346,41 +347,42 @@ void LoadSharedSettings(std::string_view text, const char* success)
     }
 }
 
-void SaveNamedSetup(std::string_view name)
+bool SaveNamedSetup(std::string_view name)
 {
     if (!setup_file::ValidName(name)) {
         SetSharingMessage("Use 1 to 48 letters, numbers, spaces, hyphens, or underscores. Start and end without a space.", true);
-        return;
+        return false;
     }
     MapSettings value{settings, depositSettings, customsSettings, biomeSettings};
     if (!map_generator::ParseSeed(seedText, value.setup.seed)) {
         SetSharingMessage("Enter a valid seed first.", true);
-        return;
+        return false;
     }
     if (!map_generator::IsValid(value)) {
         SetSharingMessage("Check the map settings.", true);
-        return;
+        return false;
     }
 
     const auto directory = setup_file::Directory();
     if (directory.empty()) {
         SetSharingMessage("Cannot find the setup folder.", true);
-        return;
+        return false;
     }
     std::error_code errorCode;
     std::filesystem::create_directories(directory, errorCode);
     if (errorCode) {
         SetSharingMessage("Cannot create the setup folder.", true);
-        return;
+        return false;
     }
 
     const auto path = directory / (std::string(name) + ".json");
     if (std::filesystem::exists(path, errorCode)) {
         SetSharingMessage("A setup with this name already exists. Enter a different name.", true);
-        return;
+        return false;
     }
     const bool written = setup_file::Write(path, map_generator::EncodeSetup(value));
     SetSharingMessage(written ? "Setup saved." : "Cannot save the setup. Check the name and folder permissions.", !written);
+    return written;
 }
 
 struct SavedSetup {
@@ -405,39 +407,83 @@ std::vector<SavedSetup> FindSavedSetups()
     return setups;
 }
 
-void DrawSetupFiles()
+void DrawSharingMessage()
+{
+    if (!sharingMessage) return;
+    ImGui::PushTextWrapPos(0.0f);
+    if (sharingError) ImGui::TextColored({0.55f, 0.18f, 0.13f, 1.0f}, "%s", sharingMessage);
+    else ImGui::TextUnformatted(sharingMessage);
+    ImGui::PopTextWrapPos();
+}
+
+void DrawSetupPanel(bool openRequested, bool& escapePressed)
 {
     static char name[49]{};
     static std::vector<SavedSetup> savedSetups;
-
-    ImGui::SetNextItemWidth(-FLT_MIN);
-    ImGui::InputTextWithHint("##SetupName", "Setup name", name, sizeof(name));
-    if (ImGui::Button("Save setup")) SaveNamedSetup(name);
-    ImGui::SameLine();
-    if (ImGui::Button("Load setup")) {
+    static std::optional<std::size_t> selected;
+    const auto refresh = [&] {
+        selected.reset();
+        savedSetups.clear();
         try {
             savedSetups = FindSavedSetups();
-            ImGui::OpenPopup("Saved setups");
         } catch (const std::exception&) {
             SetSharingMessage("Cannot read the setup folder.", true);
         }
+    };
+    if (openRequested) {
+        setupPanelOpen = true;
+        name[0] = '\0';
+        SetSharingMessage(nullptr);
+        refresh();
+        ImGui::OpenPopup("Save and load setups");
     }
 
-    std::optional<std::size_t> selected;
-    if (ImGui::BeginPopup("Saved setups")) {
+    const auto screen = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowSize({std::min(390.0f, screen.x - 24.0f), 0.0f}, ImGuiCond_Always);
+    if (!ImGui::BeginPopupModal("Save and load setups", &setupPanelOpen,
+                               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
+
+    ImGui::TextUnformatted("Saved setups");
+    const float listHeight = ImGui::GetTextLineHeightWithSpacing() * 5.0f;
+    if (ImGui::BeginListBox("##SavedSetups", {-FLT_MIN, listHeight})) {
         if (savedSetups.empty()) ImGui::TextUnformatted("No saved setups.");
         for (std::size_t i = 0; i < savedSetups.size(); ++i) {
             ImGui::PushID(static_cast<int>(i));
-            if (ImGui::Selectable(savedSetups[i].name.c_str())) selected = i;
+            if (ImGui::Selectable(savedSetups[i].name.c_str(), selected == i,
+                                  ImGuiSelectableFlags_NoAutoClosePopups)) selected = i;
             ImGui::PopID();
         }
-        ImGui::EndPopup();
+        ImGui::EndListBox();
     }
-    if (selected) {
-        std::string text;
-        if (setup_file::Read(savedSetups[*selected].path, text)) LoadSharedSettings(text, "Setup loaded.");
-        else SetSharingMessage("Cannot read the setup file, or it exceeds 8 KiB.", true);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputTextWithHint("##SetupName", "Name for new setup", name, sizeof(name));
+    const bool save = ImGui::Button("Save setup");
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!selected);
+    const bool load = ImGui::Button("Load setup");
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Close") || escapePressed) {
+        escapePressed = false;
+        setupPanelOpen = false;
+        ImGui::CloseCurrentPopup();
+    } else {
+        try {
+            if (save && SaveNamedSetup(name)) {
+                name[0] = '\0';
+                refresh();
+            }
+            if (load && selected) {
+                std::string text;
+                if (setup_file::Read(savedSetups[*selected].path, text)) LoadSharedSettings(text, "Setup loaded.");
+                else SetSharingMessage("Cannot read the setup file, or it exceeds 8 KiB.", true);
+            }
+        } catch (const std::exception&) {
+            SetSharingMessage("The operation failed. Try again.", true);
+        }
     }
+    DrawSharingMessage();
+    ImGui::EndPopup();
 }
 
 enum class SharingAction { NewSeed, CopySeed, PasteSeed, CopySetup, PasteSetup };
@@ -510,7 +556,7 @@ void EditSeed()
     }
 }
 
-void DrawSharingControls()
+bool DrawSharingControls()
 {
     try {
         if (ImGui::Button("New seed")) Share(SharingAction::NewSeed);
@@ -521,17 +567,12 @@ void DrawSharingControls()
         if (ImGui::Button("Copy setup")) Share(SharingAction::CopySetup);
         ImGui::SameLine();
         if (ImGui::Button("Paste setup")) Share(SharingAction::PasteSetup);
-        DrawSetupFiles();
     } catch (const std::exception&) {
         SetSharingMessage("The operation failed. Try again.", true);
     }
-    if (sharingMessage) {
-        const auto wrap = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
-        ImGui::PushTextWrapPos(wrap);
-        if (sharingError) ImGui::TextColored({0.55f, 0.18f, 0.13f, 1.0f}, "%s", sharingMessage);
-        else ImGui::TextUnformatted(sharingMessage);
-        ImGui::PopTextWrapPos();
-    }
+    const bool openRequested = ImGui::Button("Save and load setups");
+    if (!setupPanelOpen && !openRequested) DrawSharingMessage();
+    return openRequested;
 }
 
 bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& current, bool valid)
@@ -1503,6 +1544,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool drawSettings = ImGui::BeginChild("Settings", {settingsWidth, bodyHeight});
     std::uint64_t seed = 0;
     bool editing = false;
+    bool openSetupPanel = false;
     if (drawSettings) {
         ImGui::BeginDisabled(generating || test_map_handoff::Armed());
         const float labelWidth = ImGui::CalcTextSize("Ground height variation (m)").x + style.ItemInnerSpacing.x;
@@ -1511,7 +1553,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         DrawSettingsTabs(map_generator::ParseSeed(seedText, seed));
         if (ImGui::CollapsingHeader("Seed and setup")) {
             EditSeed();
-            DrawSharingControls();
+            openSetupPanel = DrawSharingControls();
         }
         ImGui::EndGroup();
         editing = ImGui::IsItemActive();
@@ -1534,6 +1576,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         ImGui::EndChild();
     }
 
+    DrawSetupPanel(openSetupPanel, escapePressed);
     const bool validSeed = map_generator::ParseSeed(seedText, seed);
     auto setup = settings;
     if (validSeed) setup.seed = seed;
@@ -1612,5 +1655,6 @@ void Close()
     requestedSettings.reset();
     error = nullptr;
     sharingMessage = nullptr;
+    setupPanelOpen = false;
 }
 }
