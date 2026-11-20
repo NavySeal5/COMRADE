@@ -474,9 +474,10 @@ bool IsStockCustomsAsset(std::string_view asset)
 
 bool IsLandCustomsAsset(std::string_view asset)
 {
+    constexpr std::array earlyStartAssets{"DLC3_customs_small", "DLC3_customs_medium", "DLC3_customs_big"};
     asset = AssetName(asset);
-    return std::find(map_generator::customsAssets.begin(), map_generator::customsAssets.end(), asset) !=
-        map_generator::customsAssets.end();
+    return std::ranges::find(map_generator::customsAssets, asset) != map_generator::customsAssets.end() ||
+        std::ranges::find(earlyStartAssets, asset) != earlyStartAssets.end();
 }
 
 template <typename T>

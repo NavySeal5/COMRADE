@@ -1668,3 +1668,11 @@ TesmioLoader b0.3.7 replaces the virtual texel getter when `probe_texel=1`. COMR
 | Windows x64 Release build and launcher | Pass | `build.cmd`, `build/check_deposits.cmd`, and `build/check_launch_flow.cmd` passed. The DLL in `build/tesmio-deposit-probe/plugins` has SHA-256 `cd46317419f57a12d7ca11a9ba6c8e5a162ed233955100929d3a0a429048da49`. The launcher found WRSR 1.1.1.13. The test runtime keeps `probe_texel=1` and uses copies of the installed loader, configuration, and other DLL plugins. |
 | Workshop work-in-progress DLL | Pass | `media_soviet/workshop_wip/3843110144/plugins/AdvancedMapGenerator.dll` matches the 0.28.25 Release build, SHA-256 `cd46317419f57a12d7ca11a9ba6c8e5a162ed233955100929d3a0a429048da49`. |
 | In-game deposits and reload | Pending | Generate a disposable Jungle map with the test runtime. Compare the iron layer with the preview. Turn off coal and check that its layer is empty. Save to a new slot and reload. Check the ore and gravel write results in the test runtime log and compare the saved texture checksums with the logged values. |
+
+### Early Start customs replacement in 0.28.26
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Extra customs houses in 0.28.25 | Fail | On WRSR 1.1.1.13, Steam build 24922914, `build/customs-report-installed-0.28.25.log` shows the three Early Start assets at the four stock land placement calls. The plugin skipped zero calls and reported zero extra land houses. The building list includes 18 Early Start land houses and the power check reports 14 extra connections. |
+| Land asset match | Pass in a local check | `build/check_customs_dlc.cmd` checked all three base game land assets, all three Early Start land assets, and the mirror prefix. Both stock air assets, the power asset, and an unknown name failed the land match. The same check controls stock land placement and checks for extra houses. |
+| In-game Early Start replacement | Pending | Generate with custom counts in an Early Start game. Check the preview layout and the log for zero extra land houses and power connections. Repeat with custom counts off to check stock placement. |
