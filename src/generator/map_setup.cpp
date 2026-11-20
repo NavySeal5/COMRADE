@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 21;
+constexpr int formatVersion = 22;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -225,7 +225,7 @@ bool ReadRelief(const Members& terrain, ReliefSettings& relief, int version)
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version, int generatorVersion)
 {
     Members fields;
-    const std::size_t fieldCount = version >= 16 ? 11U : version >= 13 ? 10U : version >= 11 ? 9U : version >= 8 ? 8U :
+    const std::size_t fieldCount = version >= 22 ? 12U : version >= 16 ? 11U : version >= 13 ? 10U : version >= 11 ? 9U : version >= 8 ? 8U :
                                    version >= 6 ? 7U : version >= 5 ? 6U : 5U;
     if (!Field(root, "terrain", fields) || fields.size() != fieldCount ||
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
@@ -234,7 +234,8 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version, int ge
              : !Field(fields, "hillCount", terrain.hillCount)) ||
         !Field(fields, "hillHeight", terrain.hillHeight) ||
         !Field(fields, "hillSlope", terrain.hillSlope) ||
-        (version >= 16 && !Field(fields, "groundVariation", terrain.groundVariation))) return false;
+        (version >= 16 && !Field(fields, "groundVariation", terrain.groundVariation)) ||
+        (version >= 22 && !Field(fields, "groundBaseHeight", terrain.groundBaseHeight))) return false;
     if (version < 6) terrain.beach.fixedAngle = 5.0f;
     if (version < 5) return true;
 
@@ -389,6 +390,7 @@ std::string EncodeTerrain(const TerrainSetup& terrain)
     AppendField(result, "hillHeight", NumberText(terrain.hillHeight));
     AppendField(result, "hillSlope", NumberText(terrain.hillSlope));
     AppendField(result, "groundVariation", NumberText(terrain.groundVariation));
+    AppendField(result, "groundBaseHeight", NumberText(terrain.groundBaseHeight));
     AppendField(result, "landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id));
     AppendField(result, "beach", Object({{"varied", terrain.beach.varied ? "true" : "false"},
         {"fixedAngle", NumberText(terrain.beach.fixedAngle)}, {"minAngle", NumberText(terrain.beach.minAngle)},

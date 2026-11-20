@@ -1431,3 +1431,14 @@ Generator 41 adds **Deposits on the ranges only**. Setup format 21 stores this s
 | Placement and terrain | Pass in local checks | Compared the checkbox on and off at 0% and 18% water and with ground height variation of 0 and 30 m. In all four cases, terrain elevations matched and deposit placement changed. All 42 restricted patch centers were on raised range terrain. With the checkbox off, terrain and deposits matched generator 40. |
 | Setup sharing | Pass in local checks | Format 21 preserved the enabled option. Format 20 loaded with the checkbox off. |
 | In-game control | Pending | Select **Mountain ranges** with seed 1. Open the deposit preview and compare placement with the checkbox off and on. Generate a disposable map with the checkbox on and inspect the deposits. |
+
+### Base ground height in 0.28.11
+
+**Base ground height (m)** accepts whole metres from 0 to 100. The default selection is 32 m. The generator adds 0.25 m and uses the result for flat ground. Setup format 22 stores the whole-metre value. Older setup codes use 32 m.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The test DLL in `build/tesmio-ground-base-height/plugins` has SHA-256 `3ff83fdacf58505eef6b6981744373988d1ff9ada5ee878ab2e58eab22397285`. It also includes the local deposit spacing edit. |
+| Terrain | Pass | Checked flat ground at 0.25, 32.25, 57.25, and 100.25 m. Also checked Mountain spine, water coverage and underwater heights, and ground variation at the minimum base height. |
+| Setup sharing | Pass | The selected height survived a copy and paste. Format 20 kept the original 32.25 m terrain. The decoder rejected a fractional height and values outside the allowed range. |
+| In-game terrain | Pending | Open the advanced Terrain panel. Set hills and ground variation to 0. Set **Base ground height (m)** to 57, then generate a map and check the elevation of flat ground. |

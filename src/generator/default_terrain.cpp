@@ -26,7 +26,12 @@ constexpr float diagonal = 1.41421356f;
 constexpr float degrees = 180.0f / std::numbers::pi_v<float>;
 // The stock Topography shader draws contours at half-metre intervals.
 // Put the flat land halfway between two contours.
-constexpr float flatLandHeight = 32.25f;
+constexpr float groundHeightOffset = 0.25f;
+
+float FlatLandHeight(const TerrainSetup& setup)
+{
+    return setup.groundBaseHeight + groundHeightOffset;
+}
 constexpr float seaFloorHeight = -42.0f;
 
 struct Point { int x; int y; };
@@ -2214,6 +2219,7 @@ float MonotoneCubic(float a, float b, float c, float d, float t)
 void VaryPlainHeight(const TerrainSetup& setup, TerrainLayout& layout)
 {
     if (setup.groundVariation == 0) return;
+    const float flatLandHeight = FlatLandHeight(setup);
 
     if (layout.minimumDepositElevation > flatLandHeight) {
         layout.raisedDepositGround.resize(layout.elevation.size());
@@ -2238,7 +2244,8 @@ void VaryPlainHeight(const TerrainSetup& setup, TerrainLayout& layout)
             const float local = Noise(seed ^ 0x68f7ULL, x, y, 17) - 0.5f;
             const float detail = Noise(seed ^ 0x570aULL, x, y, 8) - 0.5f;
             const float variation = std::clamp(1.8f * (0.73f * broad + 0.21f * local + 0.06f * detail), -1.0f, 1.0f);
-            layout.elevation[index] += setup.groundVariation * blend * variation;
+            layout.elevation[index] = std::max(groundHeightOffset,
+                flatLandHeight + setup.groundVariation * blend * variation);
         }
     }
 }
@@ -2749,7 +2756,7 @@ std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& r
         const float factor = ridge.height / peak;
         for (auto& height : relief) height = std::min(height * factor, static_cast<float>(ridge.height));
         if (ridge.raisedDepositsOnly) {
-            layout.minimumDepositElevation = flatLandHeight + 0.20f * ridge.height;
+            layout.minimumDepositElevation = FlatLandHeight(setup) + 0.20f * ridge.height;
             layout.gravelOutsideRaisedGround = spine && setup.generatorVersion >= spineGravelVersion;
         }
     }
@@ -2781,6 +2788,7 @@ bool IsValid(const TerrainSetup& setup)
     const auto waterRange = WaterLimits(setup);
     return setup.waterPercent >= waterRange.minimum && setup.waterPercent <= waterRange.maximum &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
+           setup.groundBaseHeight >= 0 && setup.groundBaseHeight <= TerrainSetup::maxGroundBaseHeight &&
            setup.groundVariation >= 0 && setup.groundVariation <= TerrainSetup::maxGroundVariation &&
            (setup.generatorVersion >= groundVariationVersion || setup.groundVariation == 0) &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
@@ -2842,6 +2850,7 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     if (!IsValid(setup)) throw std::invalid_argument("Terrain settings are out of range.");
     TerrainLayout layout;
     std::vector<bool> wet;
+    const float flatLandHeight = FlatLandHeight(setup);
     const bool reliefLandform = UsesLandformRelief(setup.landscape);
     const auto markRangeDepositGround = [&] {
         if (setup.landscape != Landscape::MountainRanges || !setup.relief.rangeDepositsOnly) return;

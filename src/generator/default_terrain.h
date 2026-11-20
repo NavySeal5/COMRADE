@@ -177,6 +177,7 @@ struct ReliefSettings {
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
     static constexpr int maxGroundVariation = 30;
+    static constexpr int maxGroundBaseHeight = 100;
     std::uint64_t seed = 1;
     int waterPercent = 18;
     int coastPercent = 0;
@@ -191,6 +192,7 @@ struct TerrainSetup {
     LandscapeShapeSettings shape{};
     ReliefSettings relief{};
     int groundVariation = 0;
+    int groundBaseHeight = 32;
 
     bool operator==(const TerrainSetup&) const = default;
 };
