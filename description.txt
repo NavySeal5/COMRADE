@@ -1,7 +1,7 @@
 [i]Comrades, the State Planning Committee has received your request for a better random map generator. After only three meetings and a careful review of the paperwork, we are pleased to report that you have found it here.[/i]
 
 [h1]COMRADE: Advanced Map Generator[/h1]
-COMRADE adds an advanced random map generator to Workers & Resources: Soviet Republic. It generates empty maps at the standard random map size. You choose the landscape, resources, and border access. The game uses your selected gameplay settings.
+COMRADE stands for [b]Central Office of Map Randomization, Administration, Districts, and Environment[/b]. The mod adds an advanced random map generator to Workers & Resources: Soviet Republic. It generates empty maps at the standard random map size. You choose the landscape, resources, and border access. The game uses your selected gameplay settings.
 
 [b]Shape the landscape[/b]
 Choose from lakes, rivers, fjords, river deltas, archipelagos, mountain ranges, and more. Adjust water coverage, shore slopes, hill coverage, and ground height. Each landscape has its own controls. For example, you can set the number of islands in an archipelago or the width of a rift valley.
