@@ -1491,3 +1491,13 @@ The Save and load setups button opens a small panel with a list of saved setups,
 | Windows x64 build | Pass | The DLL in build/tesmio-setup-panel/plugins has SHA-256 e0f5f32fcae99564b5047f4375729f718b011e37e22de7caa7fcf910e6e87121. It includes the local deposit spacing edit. |
 | Local panel | Pass | build/setup-panel-check/check.cmd opened the panel at 640 x 480, entered a name, saved a setup, selected it from the refreshed list, and loaded it. It confirmed that Escape closes the setup panel and that the setup panel can open again. |
 | In-game panel | Pending | Open Seed and setup and select Save and load setups. Save two named setups. Select each entry and use Load setup. Confirm that the settings and preview return. Use Escape to close the small panel and confirm the generator stays open. |
+
+### Setup button in the footer in 0.28.17
+
+Save and load setups is in the generator footer, between Back and Generate. The button is visible when Seed and setup is closed.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-setup-footer/plugins has SHA-256 a4d8f2e2af41a26be8fe3c0dd7d8e8487f7ec1e4e0475f50ca5668d9c7944eed. It includes the local deposit spacing edit. |
+| Local panel | Pass | build/setup-footer-check/check.cmd clicked the footer button in the full generator at 640 x 480 with Seed and setup closed. Escape closed the setup panel and kept the generator open. The existing save and load panel test also passed. |
+| In-game panel | Pending | Open the advanced generator and leave Seed and setup closed. Check the footer button on each tab and after scrolling. Select it and confirm that the setup panel opens. |

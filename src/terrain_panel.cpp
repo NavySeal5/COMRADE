@@ -556,7 +556,7 @@ void EditSeed()
     }
 }
 
-bool DrawSharingControls()
+void DrawSharingControls()
 {
     try {
         if (ImGui::Button("New seed")) Share(SharingAction::NewSeed);
@@ -570,9 +570,7 @@ bool DrawSharingControls()
     } catch (const std::exception&) {
         SetSharingMessage("The operation failed. Try again.", true);
     }
-    const bool openRequested = ImGui::Button("Save and load setups");
-    if (!setupPanelOpen && !openRequested) DrawSharingMessage();
-    return openRequested;
+    if (!setupPanelOpen) DrawSharingMessage();
 }
 
 bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& current, bool valid)
@@ -1544,7 +1542,6 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool drawSettings = ImGui::BeginChild("Settings", {settingsWidth, bodyHeight});
     std::uint64_t seed = 0;
     bool editing = false;
-    bool openSetupPanel = false;
     if (drawSettings) {
         ImGui::BeginDisabled(generating || test_map_handoff::Armed());
         const float labelWidth = ImGui::CalcTextSize("Ground height variation (m)").x + style.ItemInnerSpacing.x;
@@ -1553,7 +1550,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         DrawSettingsTabs(map_generator::ParseSeed(seedText, seed));
         if (ImGui::CollapsingHeader("Seed and setup")) {
             EditSeed();
-            openSetupPanel = DrawSharingControls();
+            DrawSharingControls();
         }
         ImGui::EndGroup();
         editing = ImGui::IsItemActive();
@@ -1576,7 +1573,15 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         ImGui::EndChild();
     }
 
+    ImGui::Separator();
+    const bool backPressed = ImGui::Button("Back", {110.0f, 28.0f});
+    ImGui::SameLine();
+    ImGui::BeginDisabled(generating || test_map_handoff::Armed());
+    const bool openSetupPanel = ImGui::Button("Save and load setups", {0.0f, 28.0f});
+    ImGui::EndDisabled();
     DrawSetupPanel(openSetupPanel, escapePressed);
+    if (escapePressed || backPressed) return escapePressed ? Action::Escape : Action::Back;
+
     const bool validSeed = map_generator::ParseSeed(seedText, seed);
     auto setup = settings;
     if (validSeed) setup.seed = seed;
@@ -1586,9 +1591,6 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool shortage = needsApproval && previewCustoms.Shortage();
     const bool canLaunchBiome = test_map_handoff::BiomeAvailable(biomeSettings);
     const bool needsEmptyMap = canLaunchBiome && !test_map_handoff::EmptyMapSelected();
-    ImGui::Separator();
-    const bool backPressed = ImGui::Button("Back", {110.0f, 28.0f});
-    if (escapePressed || backPressed) return escapePressed ? Action::Escape : Action::Back;
     ImGui::SameLine();
     if (test_map_handoff::Armed()) {
         if (ImGui::Button("Cancel launch")) {
