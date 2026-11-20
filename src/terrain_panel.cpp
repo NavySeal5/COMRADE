@@ -94,6 +94,12 @@ const char* sharingMessage = nullptr;
 bool sharingError = false;
 bool setupPanelOpen = false;
 
+struct BiomeFallback {
+    MapSettings settings;
+    bool limitsAdjusted;
+};
+std::optional<BiomeFallback> biomeFallback;
+
 void StartWork(Request request)
 {
     const auto cached = request.settings.setup == previewSettings.setup ? preview : nullptr;
@@ -332,19 +338,55 @@ void ApplySharedSettings(const MapSettings& value)
 
 void LoadSharedSettings(std::string_view text, const char* success)
 {
+    biomeFallback.reset();
     MapSettings value;
     bool limitsAdjusted = false;
     const auto status = map_generator::DecodeSetup(text, value, &limitsAdjusted);
     if (status != SetupError::None) {
         SetSharingMessage(SetupErrorText(status), true);
-    } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
-        SetSharingMessage("This biome is not available in the game.", true);
     } else if (value.customs.enabled && !test_map_handoff::CustomsAvailable()) {
         SetSharingMessage("Customs controls are unavailable on this build.", true);
+    } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
+        biomeFallback = BiomeFallback{value, limitsAdjusted};
+        SetSharingMessage(nullptr);
     } else {
         ApplySharedSettings(value);
         SetSharingMessage(limitsAdjusted ? "Setup applied with current limits." : success);
     }
+}
+
+void DrawBiomeFallback(bool& escapePressed)
+{
+    if (!biomeFallback) return;
+    constexpr auto title = "Biome unavailable";
+    if (!ImGui::IsPopupOpen(title)) ImGui::OpenPopup(title);
+    ImGui::SetNextWindowSize({std::min(350.0f, ImGui::GetIO().DisplaySize.x - 24.0f), 0.0f}, ImGuiCond_Always);
+    if (!ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) {
+        return;
+    }
+
+    ImGui::TextWrapped("The %s biome is unavailable. Load this setup with the Default biome?",
+                       biomes[BiomeIndex(biomeFallback->settings.biome)].name);
+    const bool load = ImGui::Button("Load with Default");
+    ImGui::SameLine();
+    const bool cancel = ImGui::Button("Cancel") || escapePressed;
+    if (load || cancel) {
+        auto fallback = *biomeFallback;
+        biomeFallback.reset();
+        escapePressed = false;
+        ImGui::CloseCurrentPopup();
+        if (!cancel) {
+            fallback.settings.biome = Biome::Default;
+            try {
+                ApplySharedSettings(fallback.settings);
+                SetSharingMessage(fallback.limitsAdjusted ? "Setup loaded with the Default biome and current limits." :
+                                                            "Setup loaded with the Default biome.");
+            } catch (const std::exception&) {
+                SetSharingMessage("The operation failed. Try again.", true);
+            }
+        }
+    }
+    ImGui::EndPopup();
 }
 
 struct SetupConfirmation {
@@ -458,7 +500,7 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
 
     const bool confirming = confirmation.has_value();
-    ImGui::BeginDisabled(confirming);
+    ImGui::BeginDisabled(confirming || biomeFallback.has_value());
     ImGui::TextUnformatted("Saved setups");
     const float listHeight = ImGui::GetTextLineHeightWithSpacing() * 5.0f;
     if (ImGui::BeginListBox("##SavedSetups", {-FLT_MIN, listHeight})) {
@@ -513,11 +555,11 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
                 refresh();
             }
         }
-    } else if (close || escapePressed) {
+    } else if (!biomeFallback && (close || escapePressed)) {
         escapePressed = false;
         setupPanelOpen = false;
         ImGui::CloseCurrentPopup();
-    } else {
+    } else if (!biomeFallback) {
         try {
             if (save && SaveNamedSetup(name, confirmation)) {
                 name[0] = '\0';
@@ -537,6 +579,7 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
             SetSharingMessage("The operation failed. Try again.", true);
         }
     }
+    DrawBiomeFallback(escapePressed);
     DrawSharingMessage();
     ImGui::EndPopup();
 }
@@ -1640,6 +1683,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool openSetupPanel = ImGui::Button("Save and load setups", {0.0f, 28.0f});
     ImGui::EndDisabled();
     DrawSetupPanel(openSetupPanel, escapePressed);
+    if (!setupPanelOpen) DrawBiomeFallback(escapePressed);
     if (escapePressed || backPressed) return escapePressed ? Action::Escape : Action::Back;
 
     const bool validSeed = map_generator::ParseSeed(seedText, seed);
@@ -1714,5 +1758,6 @@ void Close()
     error = nullptr;
     sharingMessage = nullptr;
     setupPanelOpen = false;
+    biomeFallback.reset();
 }
 }

@@ -1583,3 +1583,12 @@ The Terrain tab shows only the biomes that the game can open. When Default is th
 | Entry button | Pass by source review | Random Map Settings shows only the Advanced Map Generator button when it is available. Launch errors appear in the generator panel. |
 | Windows x64 build and launch checks | Pass | The test DLL in `build/tesmio-entry-button/plugins` has SHA-256 `79637d44f5d84ae168b3989047ece1cf02ce81651a98c47f7e579cf2e0c56d6a`. It includes the local deposit spacing edit. `build/check_launch_flow.cmd` passed. |
 | In-game entry button | Pending | Open Random Map Settings. Check that the button has no text beside or below it. If a customs placement warning occurs, return to Random Map Settings and check the button again. |
+
+### Load with Default in 0.28.23
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in `build/tesmio-biome-fallback/plugins` has SHA-256 `f354230e4087be49b4c1e1054d2b211d61f5534f33ecd3f22efd5b8ed056eaae`. It includes the local deposit spacing edit. |
+| Setup fallback | Pass in local checks | `build/check_biome_fallback.cmd` used a pasted Jungle setup and a saved Jungle setup with DLC access off. It checked **Cancel**, Escape, and **Load with Default**. The settings and preview request matched the setup after the biome change. The saved file kept its original contents. With DLC access on, the same code loaded Jungle. Invalid setup text still gave an error. |
+| Saved setup controls | Pass in local checks | `build/setup-edit-check/check.cmd` checked save, load, overwrite, delete, and Escape. |
+| In-game fallback | Pending | With the DLC enabled, save and copy a DLC setup with known settings. Restart with the DLC disabled. Paste the code and select **Cancel**. Paste it again and select **Load with Default**. Repeat from **Save and load setups**. Check the seed, settings, preview, and generated Default map. |
