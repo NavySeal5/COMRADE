@@ -1598,7 +1598,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     std::uint64_t seed = 0;
     bool editing = false;
     if (drawSettings) {
-        ImGui::BeginDisabled(generating || test_map_handoff::Armed());
+        ImGui::BeginDisabled(generating);
         const float labelWidth = ImGui::CalcTextSize("Ground height variation (m)").x + style.ItemInnerSpacing.x;
         ImGui::PushItemWidth(std::clamp(ImGui::GetContentRegionAvail().x - labelWidth, 64.0f, 170.0f));
         ImGui::BeginGroup();
@@ -1631,7 +1631,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     ImGui::Separator();
     const bool backPressed = ImGui::Button("Back", {110.0f, 28.0f});
     ImGui::SameLine();
-    ImGui::BeginDisabled(generating || test_map_handoff::Armed());
+    ImGui::BeginDisabled(generating);
     const bool openSetupPanel = ImGui::Button("Save and load setups", {0.0f, 28.0f});
     ImGui::EndDisabled();
     DrawSetupPanel(openSetupPanel, escapePressed);
@@ -1646,12 +1646,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool canLaunchBiome = test_map_handoff::BiomeAvailable(biomeSettings);
     const bool needsEmptyMap = canLaunchBiome && !test_map_handoff::EmptyMapSelected();
     ImGui::SameLine();
-    if (test_map_handoff::Armed()) {
-        if (ImGui::Button("Cancel launch")) {
-            test_map_handoff::Cancel();
-            error = "Launch canceled.";
-        }
-    } else if (generating) {
+    if (generating) {
         if (ImGui::Button("Cancel generation")) {
             DiscardWork();
             error = "Generation canceled.";
@@ -1678,7 +1673,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         ImGui::TextWrapped("%s", launchError);
         ImGui::PopTextWrapPos();
     }
-    if (valid && !editing && !generating && !test_map_handoff::Armed()) RefreshPreview(current);
+    if (valid && !editing && !generating) RefreshPreview(current);
     // While a control is active, only values from the last request can update the preview.
     const bool ready = editing && requestedSettings
         ? ReadResult(device, host, *requestedSettings, true)

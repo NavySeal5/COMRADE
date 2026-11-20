@@ -369,22 +369,21 @@ void DrawMenu()
         ImGui::SetNextWindowPos({display.x * 0.50f, display.y * 0.77f}, ImGuiCond_Always, {0.5f, 0.0f});
         ImGui::Begin("##MapGeneratorButton", nullptr, flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::PushFont(nullptr, 18.0f);
-        ImGui::BeginDisabled(test_map_handoff::Armed());
-        if (ImGui::Button("Advanced Map Generator", {245, 38})) {
+        const bool starting = test_map_handoff::Armed();
+        if (starting) {
+            ImGui::TextUnformatted("Starting game...");
+        } else if (ImGui::Button("Advanced Map Generator", {245, 38})) {
             terrain_panel::Open();
             panelOpen = true;
             openedThisFrame = true;
             host->log("advanced-map-generator panel opened.");
         }
-        ImGui::EndDisabled();
-        if (test_map_handoff::Armed()) {
-            ImGui::TextUnformatted("Starting game...");
-        } else if (const auto* error = test_map_handoff::LaunchError()) {
+        if (const auto* error = test_map_handoff::LaunchError(); !starting && error) {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 310.0f);
             ImGui::TextWrapped("%s", error);
             ImGui::PopTextWrapPos();
         }
-        launcherHovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+        launcherHovered = !starting && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
         ImGui::PopFont();
         ImGui::End();
     }

@@ -1529,3 +1529,11 @@ When generation completes, the plugin activates the selected biome in the stock 
 | Stock menu paths | Pass by executable inspection | WRSR 1.1.1.13, Steam build 24922914. The loop checks Default, Desert, Jungle, and Siberia in that order. The plugin checks the icon hit test, click call, and start flag instruction before it installs the hooks. |
 | Handoff checks | Pass | `build/check_launch_flow.cmd` checked the biome gate, terrain, stock path match, cancellation, and retry with test data. |
 | In-game start | Pending | Select Generate once and wait for the Default map. Check the minimap and start year. Return to the menu and repeat with an available DLC biome. Check that Cancel generation keeps the game on the setup screen. |
+
+### Launch controls in 0.28.20
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | `build.cmd` built the DLL in `build/tesmio-launch-controls/plugins`. SHA-256 `5c6fff5f6064486eabdbd3e6e00dbd397851f182179e4221952d5a3ff20d347e`. The DLL also contains the local deposit spacing edit. |
+| Launch controls and handoff | Pass in local checks | The source has no Cancel launch button or Map ready prompt. Cancel generation remains available while the map is in progress. `build/check_launch_flow.cmd` passed. |
+| In-game controls | Pending | Select Generate. Check that only the start message appears during the handoff. Repeat and select Cancel generation while the map is in progress. Check that the setup panel stays open. |
