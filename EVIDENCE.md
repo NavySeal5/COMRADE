@@ -1592,3 +1592,13 @@ The Terrain tab shows only the biomes that the game can open. When Default is th
 | Setup fallback | Pass in local checks | `build/check_biome_fallback.cmd` used a pasted Jungle setup and a saved Jungle setup with DLC access off. It checked **Cancel**, Escape, and **Load with Default**. The settings and preview request matched the setup after the biome change. The saved file kept its original contents. With DLC access on, the same code loaded Jungle. Invalid setup text still gave an error. |
 | Saved setup controls | Pass in local checks | `build/setup-edit-check/check.cmd` checked save, load, overwrite, delete, and Escape. |
 | In-game fallback | Pending | With the DLC enabled, save and copy a DLC setup with known settings. Restart with the DLC disabled. Paste the code and select **Cancel**. Paste it again and select **Load with Default**. Repeat from **Save and load setups**. Check the seed, settings, preview, and generated Default map. |
+
+### Randomize customs house counts
+
+On the **Customs houses** tab, select **Set customs house counts** to enable **Randomize**. Each roll changes the mix of house types for West and Soviet. The roll requests 0 to 2 houses per type and at least one house per faction. It keeps the map seed and minimum spacing.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | `build.cmd` built the DLL in `build/tesmio-customs-randomize/plugins`. SHA-256 `98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb`. This DLL includes the local deposit spacing edit. |
+| Customs planner | Pass | `build/check_customs.cmd` passed. |
+| In-game controls | Pending | Set a minimum spacing and select **Randomize** several times. Check that the counts and preview update and that the spacing and map seed keep their values. Clear **Set customs house counts** and check that the button is disabled. |

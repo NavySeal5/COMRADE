@@ -1556,6 +1556,17 @@ void DrawCustomsSettings()
     ImGui::BeginDisabled(!available);
     ImGui::Checkbox("Set customs house counts", &customsSettings.enabled);
     ImGui::BeginDisabled(!customsSettings.enabled);
+    if (ImGui::Button("Randomize")) {
+        try {
+            auto counts = RandomCustomsCounts(RandomSeed(0));
+            while (counts == customsSettings.counts) {
+                counts = RandomCustomsCounts(RandomSeed(0));
+            }
+            customsSettings.counts = counts;
+        } catch (const std::exception&) {
+            error = "Cannot randomize customs house counts. Try again.";
+        }
+    }
     if (ImGui::BeginTable("Customs settings", 3, tableStyle)) {
         ImGui::TableSetupColumn("Type", ImGuiTableColumnFlags_WidthStretch, 1.7f);
         ImGui::TableSetupColumn("West", ImGuiTableColumnFlags_WidthStretch);
