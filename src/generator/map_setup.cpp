@@ -235,6 +235,7 @@ bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version, int ge
         !Field(fields, "hillSlope", terrain.hillSlope) ||
         (version >= 16 && !Field(fields, "groundVariation", terrain.groundVariation)) ||
         (version >= 22 && !Field(fields, "groundBaseHeight", terrain.groundBaseHeight))) return false;
+    if (version < 22) terrain.groundBaseHeight = 32;
     if (version < 6) terrain.beach.fixedAngle = 5.0f;
     if (version < 5) return true;
 

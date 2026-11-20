@@ -193,7 +193,7 @@ struct TerrainSetup {
     LandscapeShapeSettings shape{};
     ReliefSettings relief{};
     int groundVariation = 0;
-    int groundBaseHeight = 32;
+    int groundBaseHeight = 10;
 
     bool operator==(const TerrainSetup&) const = default;
 };

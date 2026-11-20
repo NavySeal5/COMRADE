@@ -1556,3 +1556,11 @@ The plugin places the planned land customs houses and power connections after th
 | Windows x64 build | Pass | The test DLL in `build/tesmio-customs-border-links/plugins` has SHA-256 `c3d371e17793610195b11e620e07cc69c82b87b8a8de777facaa1460cd2a322d`. This DLL includes the local deposit spacing edit. |
 | Local regression checks | Pass | `build/check_customs.cmd` checked customs planning, including the power offsets and all four sides. `build/check_launch_flow.cmd` checked the map handoff and retry. |
 | In-game links and reload | Pending | Generate an empty map with one of each land house type per faction. Check the road, rail, and power links from the outward connectors to the map edge. Save to a new slot, reload, and check the links again. |
+
+### Default base ground height in 0.28.21
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The test DLL in build/tesmio-default-base-height/plugins has SHA-256 7350616d6c7a615dbd3b9ec14d2aea708c9ac658776023c456f2274b7c6829a2. It includes other local changes. |
+| Default and setup sharing | Pass | The default selection of 10 m produced flat ground at 10.25 m and survived setup sharing. A setup from before format 22 kept the original base height of 32 m. |
+| In-game default | Pending | Open Ground on the Terrain tab in a fresh game session and check that Base ground height shows 10 m. |
