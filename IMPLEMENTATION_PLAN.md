@@ -22,7 +22,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Landscape | General shape of the playable land. Start with **Rivers**. **Lake** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. |
 | Island count | Target of 1 to 32 islands in **Archipelago**. **Auto** uses the seed to select the count. The warning icon shows the requested and actual count when they differ. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
-| Water coverage (%) | Percentage of the surface inside the playable border below the water level. Each landscape has its own limits. In **Rivers**, this sets the percentage of the playable area covered by inland lakes. The map seed and river count control the rivers. |
+| Water coverage (%) | Percentage of the surface inside the playable border below the water level. Each landscape has its own limits. In **Rivers** and **Mountain ranges**, this sets the percentage of the playable area covered by inland lakes. The map seed and river count control the rivers. |
 | Coastal border (%) | Percentage of the playable perimeter that touches ocean water. **Lake** and earlier generator versions use a slider. The current generator uses the border shape of the selected preset. The water coverage tooltip shows both measurements. |
 | Islands with land access | Target number of Archipelago islands with a land approach to the playable border. Each selected island gets one approach. The other islands stay offshore. Select zero for an offshore map. |
 | Atoll land bridges | Number of land bridges from the ring to the playable border, from 0 to 4. |
@@ -59,8 +59,8 @@ Use the stock playable area and its border for map settings. Measure water cover
 - **River delta** has an open sea side and an opposite land side with the river inlet. The seed varies the position of the forks and the curves of the arms.
 - **Rivers** has land along the border between river mouths. Place inland lakes to meet the lake coverage target. A lake can join a river.
 - **Mountain spine** has a high ridge across the map. **High basin** has a broad plain inside a raised rim. **Mesa country** has several flat-topped mesas above a plain. **Volcanic caldera** has a steep inner wall and a gentler outer slope. **Rift valley** has a low corridor between two raised blocks.
-- **Mountain ranges** has ridges with different curves, widths, peaks, and tapered ends. Ranges can cross. Each range stays inside the playable border.
-- These elevation presets use their own profiles. The water coverage and hill controls are unavailable for these presets.
+- **Mountain ranges** has ridges with different curves, widths, peaks, and tapered ends. Ranges can cross. Each range stays inside the playable border. Select 0 to 3 rivers. Rivers can cross one another, cut through ridges, and join lakes.
+- These elevation presets use their own profiles. The hill controls are unavailable for these presets.
 
 ## Generation, preview, and sharing rules
 

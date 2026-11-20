@@ -360,10 +360,10 @@ std::vector<bool> PlaceRiverChannels(std::uint64_t seed, int count, bool opposit
     return wet;
 }
 
-std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& layout)
+std::vector<bool> PlaceRiversAndLakes(const TerrainSetup& setup, TerrainLayout& layout, int riverCount)
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
-    auto wet = PlaceRiverChannels(seed, setup.shape.rivers);
+    auto wet = PlaceRiverChannels(seed, riverCount);
     const bool joinLakes = setup.generatorVersion >= roundedCornersVersion;
     const auto toRiver = joinLakes ? std::vector<float>{} : DistanceTo(wet, true);
     struct LakeCell { float rank; int index; };
@@ -1366,7 +1366,7 @@ void PickLegacyBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, std:
 
 std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& layout)
 {
-    if (UsesLakeCoverage(setup)) return PlaceRiversAndLakes(setup, layout);
+    if (UsesLakeCoverage(setup)) return PlaceRiversAndLakes(setup, layout, setup.shape.rivers);
     const bool roundedCorners = setup.generatorVersion >= roundedCornersVersion;
     if (roundedCorners && setup.landscape == Landscape::Isthmus) return PlaceEvenIsthmus(setup);
     auto cells = RankLandscape(setup);
@@ -2126,7 +2126,12 @@ std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout&
 
 std::vector<float> ShapeLandform(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
 {
-    if (setup.landscape == Landscape::MountainRanges) return ShapeMountainRanges(setup, layout);
+    if (setup.landscape == Landscape::MountainRanges) {
+        if (setup.relief.rangeRivers > 0 || setup.waterPercent > 0) {
+            river = PlaceRiversAndLakes(setup, layout, setup.relief.rangeRivers);
+        }
+        return ShapeMountainRanges(setup, layout);
+    }
     const bool adjustable = setup.generatorVersion >= reliefControlsVersion;
     if (adjustable && setup.landscape == Landscape::MesaCountry) return ShapeMesaCountry(setup, river, layout);
     const bool spine = adjustable && setup.landscape == Landscape::MountainSpine;
@@ -2305,6 +2310,8 @@ bool IsValid(const TerrainSetup& setup)
            relief.ranges >= ReliefSettings::minRanges && relief.ranges <= ReliefSettings::maxRanges &&
            relief.plateaus >= 1 && relief.plateaus <= ReliefSettings::maxPlateaus &&
            relief.mesaRivers >= 0 && relief.mesaRivers <= ReliefSettings::maxMesaRivers &&
+           relief.rangeRivers >= 0 && relief.rangeRivers <= ReliefSettings::maxRangeRivers &&
+           (setup.generatorVersion >= mountainRiversVersion || relief.rangeRivers == 0) &&
            relief.valleySlope >= ReliefSettings::minValleySlope && relief.valleySlope <= ReliefSettings::maxValleySlope &&
            relief.valleyWidthKm >= ReliefSettings::minValleyWidthKm && relief.valleyWidthKm <= ReliefSettings::maxValleyWidthKm &&
            (setup.generatorVersion >= valleyWidthVersion || relief.valleyWidthKm == ReliefSettings::defaultValleyWidthKm) &&
@@ -2367,6 +2374,10 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
             }
         }
         const float riseFromWaterline = std::min(heightLimit, rise * shoreDistance);
+        if (!wet[i] && setup.landscape == Landscape::MountainRanges) {
+            // Leave room for the bank slope before the surrounding ridge rises.
+            layout.elevation[i] *= Smooth((shoreDistance - flatLandHeight / rise) / 7.0f);
+        }
         layout.elevation[i] = wet[i] ? -riseFromWaterline : layout.elevation[i] + riseFromWaterline;
     }
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);

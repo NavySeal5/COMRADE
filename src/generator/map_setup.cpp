@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 17;
+constexpr int formatVersion = 18;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -208,7 +208,7 @@ bool ReadRelief(const Members& terrain, ReliefSettings& relief, int version)
                Field(fields, "angle", ridge.angle) && Field(fields, "raisedDepositsOnly", ridge.raisedDepositsOnly);
     };
     Members fields;
-    const std::size_t fieldCount = version >= 17 ? 12U : version >= 15 ? 11U : version >= 14 ? 9U : 7U;
+    const std::size_t fieldCount = version >= 18 ? 13U : version >= 17 ? 12U : version >= 15 ? 11U : version >= 14 ? 9U : 7U;
     return Field(terrain, "relief", fields) && fields.size() == fieldCount &&
            readRidge(fields, "spine", relief.spine) && readRidge(fields, "basin", relief.basin) &&
            Field(fields, "plateaus", relief.plateaus) && Field(fields, "plateauHeight", relief.plateauHeight) &&
@@ -217,7 +217,8 @@ bool ReadRelief(const Members& terrain, ReliefSettings& relief, int version)
            (version < 14 || (Field(fields, "ranges", relief.ranges) && Field(fields, "rangeHeight", relief.rangeHeight))) &&
            (version < 15 || (Field(fields, "rangeWidthKm", relief.rangeWidthKm) &&
                              Field(fields, "rangeLengthKm", relief.rangeLengthKm))) &&
-           (version < 17 || Field(fields, "valleyWidthKm", relief.valleyWidthKm));
+           (version < 17 || Field(fields, "valleyWidthKm", relief.valleyWidthKm)) &&
+           (version < 18 || Field(fields, "rangeRivers", relief.rangeRivers));
 }
 
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
@@ -427,7 +428,8 @@ std::string EncodeSetup(const MapSettings& settings)
                                 {"rangeHeight", NumberText(relief.rangeHeight)},
                                 {"rangeWidthKm", NumberText(relief.rangeWidthKm)},
                                 {"rangeLengthKm", NumberText(relief.rangeLengthKm)},
-                                {"valleyWidthKm", NumberText(relief.valleyWidthKm)}})}})},
+                                {"valleyWidthKm", NumberText(relief.valleyWidthKm)},
+                                {"rangeRivers", NumberText(relief.rangeRivers)}})}})},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},

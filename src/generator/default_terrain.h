@@ -25,7 +25,8 @@ inline constexpr int mountainRangeSizeVersion = 24;
 inline constexpr int windingMountainRangesVersion = 25;
 inline constexpr int groundVariationVersion = 26;
 inline constexpr int valleyWidthVersion = 27;
-inline constexpr int latestGeneratorVersion = valleyWidthVersion;
+inline constexpr int mountainRiversVersion = 28;
+inline constexpr int latestGeneratorVersion = mountainRiversVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -119,6 +120,7 @@ struct ReliefSettings {
     static constexpr int maxHeight = 440;
     static constexpr int maxPlateaus = 12;
     static constexpr int maxMesaRivers = 3;
+    static constexpr int maxRangeRivers = 3;
     static constexpr int minRanges = 2;
     static constexpr int maxRanges = 8;
     static constexpr int defaultRanges = 4;
@@ -151,6 +153,7 @@ struct ReliefSettings {
     float rangeWidthKm = defaultRangeWidthKm;
     float rangeLengthKm = defaultRangeLengthKm;
     float valleyWidthKm = defaultValleyWidthKm;
+    int rangeRivers = 0;
 
     bool operator==(const ReliefSettings&) const = default;
 };
@@ -188,13 +191,17 @@ inline float RangeLengthLimit(const TerrainSetup& setup)
 
 inline bool UsesLakeCoverage(const TerrainSetup& setup)
 {
-    return setup.landscape == Landscape::Rivers && setup.generatorVersion >= naturalShoreVersion;
+    return (setup.landscape == Landscape::Rivers && setup.generatorVersion >= naturalShoreVersion) ||
+        (setup.landscape == Landscape::MountainRanges && setup.generatorVersion >= mountainRiversVersion);
 }
 
 inline WaterCoverageRange WaterLimits(const TerrainSetup& setup)
 {
     const auto index = static_cast<std::size_t>(setup.landscape);
     if (setup.generatorVersion < landscapeWaterRangeVersion || index >= landscapePresets.size()) return {};
+    if (setup.landscape == Landscape::MountainRanges && UsesLakeCoverage(setup)) {
+        return landscapePresets[static_cast<std::size_t>(Landscape::Rivers)].waterRange;
+    }
     auto range = landscapePresets[index].waterRange;
     if (setup.landscape == Landscape::Fjord && setup.generatorVersion < fjordWaterMinimumVersion) range.minimum = 20;
     return range;

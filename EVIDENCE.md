@@ -1251,3 +1251,13 @@ Generator 27 adds **Valley floor width (km)**. The target accepts 1 to 8 km and 
 | Floor width and river | Pass in local checks | Tested 1,536 layouts across 64 seeds, both width limits, three slopes, two wall heights, and both river states. The floor widened as requested. The river route and bed elevations matched at both width limits. |
 | Preview and sharing | Pass in local checks | The width control refreshed the preview and full map data passed the test handoff. Format 17 restored the selected width. Format 16 decoded with the default width. |
 | In-game generation | Pending | Select **Rift valley**, keep the seed fixed, and compare widths of 1 and 8 km with the river on. |
+
+### Mountain range rivers in 0.25.0
+
+Generator 28 adds a river count of 0 to 3 to **Mountain ranges**. The preset uses the **Rivers** channel and lake rules. The default river count and lake coverage are zero. Setup format 18 stores the river count.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | Built version 0.25.0. SHA-256 `1e068de6570e0a8af77e50de30b88404b74446a97ceb35bd8e70a74a8888f684`. |
+| Rivers, lakes, and sharing | Pass in local checks | Tested 96 layouts across eight seeds, zero to three rivers, and lake targets of 0%, 18%, and 38%. The water layout and bed elevations matched **Rivers** for the same river and lake settings. The dry layout matched generator 27. Setup sharing preserved the settings. |
+| In-game generation | Pending | Select **Mountain ranges**, set three rivers and 10% lake coverage, and inspect the river crossings, banks, and ridge valleys. |
