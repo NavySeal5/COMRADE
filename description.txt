@@ -1,0 +1,21 @@
+[i]Comrades, the State Planning Committee has received your request for a better random map generator. After only three meetings and a careful review of the paperwork, we are pleased to report that you have found it here.[/i]
+
+[h1]COMRADE: Advanced Map Generator[/h1]
+COMRADE adds an advanced random map generator to Workers & Resources: Soviet Republic. It generates empty maps at the standard random map size. You choose the landscape, resources, and border access. The game uses your selected gameplay settings.
+
+[b]Shape the landscape[/b]
+Choose from lakes, rivers, fjords, river deltas, archipelagos, mountain ranges, and more. Adjust water coverage, shore slopes, hill coverage, and ground height. Each landscape has its own controls. For example, you can set the number of islands in an archipelago or the width of a rift valley.
+
+[b]Set the resources[/b]
+Choose which deposits appear. Set the number, richness, density, size, spacing, and distance from the border for coal, iron, oil, uranium, and bauxite. On some landscapes, you can limit deposits to elevated areas.
+
+[b]Plan border access[/b]
+Set or randomize the number of small, medium, and large customs houses for the Soviet and Western borders. Set the minimum spacing between houses. The preview shows the sites that fit and warns you if the map has room for fewer houses than you requested.
+
+[b]Preview, save, and share[/b]
+Check the terrain, deposits, and customs house sites before you generate the map. Enter a seed to repeat a layout with the same settings, or choose a new seed. Save named setups for later use, or share a setup code with another player.
+
+[h1]How to use it[/h1]
+COMRADE requires [url=https://github.com/MaxLegend/TesmioLoader/releases]TesmioLoader[/url]. Open Random Map in the game and choose your gameplay settings. On the Random Map Settings screen, select [b]Advanced Map Generator[/b]. Set up your map, check the preview, and select [b]Generate[/b].
+
+The biome choices depend on the DLC available to your game.
