@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
 #include <cstring>
+#include <limits>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -81,7 +83,7 @@ const TsmHost* host = nullptr;
 TextFunction originalText = nullptr;
 MenuFunction originalMenu = nullptr;
 PanelCollision originalCollision = nullptr;
-MousePress originalMousePress = nullptr;
+MousePress* mousePressImport = nullptr;
 thread_local MapStart* mapStart = nullptr;
 DisplayFunction originalDisplay = nullptr;
 IDXGISwapChain** gameChain = nullptr;
@@ -247,12 +249,47 @@ bool MapIconCollision(void* panel, const void* point, float width, float height)
 
 bool MapIconPress(void* input)
 {
-    if (mapStart && _ReturnAddress() == host->exeBase + iconPressRva + sizeof(iconPressCall)) {
+    if (mapStart) {
         if (mapStart->pressed) return false;
         mapStart->pressed = true;
         return true;
     }
-    return originalMousePress(input);
+    return (*mousePressImport)(input);
+}
+
+bool HookMapIconPress()
+{
+    auto* call = host->exeBase + iconPressRva;
+    auto* next = call + sizeof(iconPressCall);
+    std::int32_t importOffset = 0;
+    std::memcpy(&importOffset, iconPressCall + 2, sizeof(importOffset));
+    auto* slot = host->findIatSlot(host->exeModule, engineName, mousePressSymbol);
+    if (reinterpret_cast<unsigned char*>(slot) != next + importOffset || !*slot) {
+        return false;
+    }
+
+    // Give this stock call its own slot. Other calls keep the shared import.
+    auto* target = host->allocNear(call, sizeof(MousePress));
+    if (!target) return false;
+    const auto distance = reinterpret_cast<std::intptr_t>(target) - reinterpret_cast<std::intptr_t>(next);
+    if (distance < (std::numeric_limits<std::int32_t>::min)() ||
+        distance > (std::numeric_limits<std::int32_t>::max)()) {
+        return false;
+    }
+
+    DWORD protection = 0;
+    if (!VirtualProtect(call, sizeof(iconPressCall), PAGE_EXECUTE_READWRITE, &protection)) {
+        return false;
+    }
+    mousePressImport = reinterpret_cast<MousePress*>(slot);
+    const MousePress detour = MapIconPress;
+    std::memcpy(target, &detour, sizeof(detour));
+    const auto offset = static_cast<std::int32_t>(distance);
+    std::memcpy(call + 2, &offset, sizeof(offset));
+    DWORD ignored = 0;
+    VirtualProtect(call, sizeof(iconPressCall), protection, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), call, sizeof(iconPressCall));
+    return true;
 }
 
 void RunStockMenu(void* menu)
@@ -273,6 +310,7 @@ void RunStockMenu(void* menu)
     const auto* queued = host->exeBase + startQueuedRva;
     if (!host->readablePtr(settingsOpen, 1) || !*settingsOpen || *queued ||
         !test_map_handoff::BiomeAvailable(biome) || !test_map_handoff::EmptyMapSelected()) {
+        host->log("advanced-map-generator stock menu rejected the launch before icon selection.");
         test_map_handoff::StartFailed();
         originalMenu(menu);
         return;
@@ -287,6 +325,8 @@ void RunStockMenu(void* menu)
         host->log("advanced-map-generator queued the %s map.",
                   map_generator::biomes[start.selectedIcon].name);
     } else if (test_map_handoff::Armed()) {
+        host->log("advanced-map-generator stock menu checked %zu icons, press %d, queue flag %u.",
+                  start.nextIcon, static_cast<int>(start.pressed), static_cast<unsigned>(*queued));
         test_map_handoff::StartFailed();
     }
 }
@@ -524,7 +564,7 @@ void Install(const TsmHost& services)
 {
     constexpr auto patchFieldEnd = offsetof(TsmHost, readablePtr) + sizeof(TsmHost::readablePtr);
     if (services.structSize < patchFieldEnd || !services.findIatSlot || !services.patchIat ||
-        !services.readablePtr || !services.installInlineHook) {
+        !services.readablePtr || !services.installInlineHook || !services.allocNear) {
         services.log("advanced-map-generator cannot check the menu imports.");
         return;
     }
@@ -541,7 +581,6 @@ void Install(const TsmHost& services)
         std::memcmp(host->exeBase + queueStartRva, queueStart, sizeof(queueStart)) != 0 ||
         !host->readablePtr(host->exeBase + startQueuedRva, 1) ||
         !MatchesImport(host->exeModule, engineName, iconCollisionSymbol) ||
-        !MatchesImport(host->exeModule, engineName, mousePressSymbol) ||
         !MatchesImport(host->exeModule, engineName, textSymbol)) {
         host->log("advanced-map-generator menu target check failed. Stock settings are available.");
         return;
@@ -564,8 +603,7 @@ void Install(const TsmHost& services)
                             reinterpret_cast<void**>(&originalText), "Advanced Map Generator menu") &&
               host->patchIat(host->exeModule, engineName, iconCollisionSymbol, reinterpret_cast<void*>(MapIconCollision),
                             reinterpret_cast<void**>(&originalCollision), "Advanced Map Generator icon selection") &&
-              host->patchIat(host->exeModule, engineName, mousePressSymbol, reinterpret_cast<void*>(MapIconPress),
-                            reinterpret_cast<void**>(&originalMousePress), "Advanced Map Generator icon press") &&
+              HookMapIconPress() &&
               host->installInlineHook(menu, reinterpret_cast<void*>(RunStockMenu),
                                       reinterpret_cast<void**>(&originalMenu), settingsMenuPrologue,
                                       sizeof(settingsMenuPrologue), "Advanced Map Generator map settings") &&

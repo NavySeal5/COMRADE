@@ -1628,3 +1628,13 @@ The Workshop installer package contains both installer files, installation instr
 | --- | --- | --- |
 | Project license and third-party notices | Pass | CMake staged the GPL version 3 text, project license statement, and both third-party licenses. All four files matched their source hashes. The Windows x64 Release DLL is 0.28.23 with SHA-256 98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb. |
 | Workshop release | Pending | Include the license files with the DLL and provide the source for the exact build. The AI disclosure is in description.txt. |
+
+### Stock menu launch with Earthworks in 0.28.24
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Installed 0.28.23 | Fail | WRSR 1.1.1.13 and TesmioLoader b0.3.7 loaded COMRADE and Earthworks Planning. The loader log records two Default attempts and three Desert attempts. COMRADE prepared each map. The stock menu failed to queue each map. |
+| Cause by source review | Pass | Earthworks wraps the shared mouse press import. Its wrapper calls the previous hook and changes the return address that COMRADE used to identify the stock icon call. COMRADE now uses a separate slot for that stock call. Normal input still goes through the current shared import. |
+| Windows x64 Release build | Pass | Version 0.28.24 in `build/tesmio-menu-compat/plugins`, SHA-256 `b8b7d1c7ed0e66277c50d010effec3992c2918873096df948dddc18e6d0cda3d`. The runtime uses copies of the user's loader, configuration, and other plugins. The DLL includes the local deposit spacing edit. |
+| Local handoff checks | Pass | `build/check_launch_flow.cmd` passed for biome access, terrain, stock path selection, cancellation, and retry. |
+| In-game launch | Pending | Use the project test runtime with Earthworks enabled. Select **Don't build anything** and generate Default, then Desert. Check that each map opens. Check the test loader log for the queue and terrain handoff. |
