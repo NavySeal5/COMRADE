@@ -1356,3 +1356,14 @@ Generator 36 adds steep faces and low hills along fjord shores. They taper inlan
 | Fjord terrain | Pass in local checks | Checked seeds 1 to 32 at 35%, 42%, and 52% water, with hill coverage at 0%. All 96 layouts had open banks, low hills, and shore slopes steeper than 45 degrees. Peak added height ranged from 179 to 302 m. Water and coast measurements and underwater elevations matched generator 35. Seed 1 repeated exactly. |
 | Other presets | Pass in local checks | At seed 32, the other 15 presets matched generator 35 at their default water settings. |
 | In-game terrain | Pending | Select **Fjord** with seed 1, 42% water, and 0% hill coverage. Generate the map and inspect the steep faces, lower hills, and open banks along the inlets. |
+
+### Broader fjord hills in 0.28.4
+
+Generator 37 extends the hills inland with broader slopes and a longer taper. The taper limit varies from about 3.1 to 5.6 km from the first bank sample. Generator 36 keeps the shorter slopes.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `c68aab672c943347e5c3ce536ff940d4cb488945627edd71b3429d78470030bb` in `build/tesmio-broad-fjord/plugins`. |
+| Inland reach and shoreline | Pass in local checks | All 96 layouts at seeds 1 to 32 and water targets of 35%, 42%, and 52% gained more land with at least 30 m of added height at least 2 km from water. Total grid samples that met both limits increased from 13 to 221,350. All layouts kept open banks, low hills, and shore slopes steeper than 45 degrees. Water and coast measurements and underwater elevations matched generator 35. Seed 1 repeated exactly. |
+| Other presets | Pass in local checks | At seed 32, the other 15 presets matched generator 35 at their default water settings. |
+| In-game terrain | Pending | Select **Fjord** with seed 1, 42% water, and 0% hill coverage. Generate the map and follow the high slopes from the shore into the interior. |
