@@ -1334,3 +1334,14 @@ Run `Launch-Game.ps1` from PowerShell. The script uses the project test runtime 
 | Script and paths | Pass | PowerShell parsed the script. All default launch files exist. The script reported a missing executable before starting the launcher. |
 | Game launch with the original script | Pass with a shell error | The loader log shows COMRADE 0.28.1 initialized and received a DirectX 11 frame. PowerShell reported an empty exit code while the launcher was still running. |
 | Launcher exit handling | Pass in local checks | The script waits for the launcher process and reads its exit code. Simulated exit codes 0 and 42 passed. A game launch with the corrected script is pending. |
+
+### Varied peninsula in 0.28.2
+
+Generator 35 varies the bend, width, and reach of the peninsula. The seed sets the position and width of the land connection. Land grows from this connection, and the coast continues beyond the playable border. Generator 34 and earlier keep their original peninsula shapes.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `face4b1812d65bb14d052b602ae082fd2b44d22c67f98753c9aaafc221d7aa4a` matches the DLL in `build/tesmio-varied-peninsula/plugins`. |
+| Terrain and border | Pass in local checks | Checked 516 layouts at 30%, 38%, 55%, and 72% water, including seed `15526984166873197850`. Each layout had one connected landmass and touched one playable edge. The main body stayed connected after a three-cell shoreline inset. The maximum water error was 0.0012 percentage points. At 38% water, border spans ranged from 89 to 192 terrain cells. |
+| Repeatability and other presets | Pass in local checks | A repeated generator 35 seed gave the same elevation. At seed 128, all 15 other presets matched generator 34 at their default water settings. |
+| In-game terrain | Pending | Select **Peninsula**, set water coverage to 38%, and paste seed `15526984166873197850`. Select **New seed** several times. Check the outline and border connection, then select **Generate** and inspect the coast. |

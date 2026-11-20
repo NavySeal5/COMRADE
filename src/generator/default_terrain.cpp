@@ -265,6 +265,42 @@ float PeninsulaCentre(std::uint64_t seed, float depth)
     return edgeMiddle + 42.0f * std::sin((depth / edgeSpan - 0.40f) * 2.9f + phase * 0.10f);
 }
 
+bool HasVariedPeninsula(const TerrainSetup& setup)
+{
+    return setup.landscape == Landscape::Peninsula && setup.generatorVersion >= variedPeninsulaVersion;
+}
+
+struct PeninsulaSection {
+    float centre;
+    float width;
+    float reach;
+};
+
+std::array<PeninsulaSection, playSide> PeninsulaProfile(std::uint64_t seed)
+{
+    const auto sample = [seed](int slot) { return Noise(seed ^ 0xd5b84aULL, slot, 0, 1); };
+    const float root = edgeMiddle + std::lerp(-27.0f, 27.0f, sample(0));
+    const float tip = edgeMiddle + std::lerp(-52.0f, 52.0f, sample(1));
+    const float bend = std::lerp(-48.0f, 48.0f, sample(2));
+    const float rootWidth = std::lerp(45.0f, 97.0f, sample(3));
+    const float bodyWidth = std::lerp(69.0f, 105.0f, sample(4));
+    const float tipWidth = std::lerp(34.0f, 84.0f, sample(5));
+    const float shoulder = std::lerp(0.32f, 0.69f, sample(6));
+    const float length = std::lerp(0.66f, 0.92f, sample(7));
+    std::array<PeninsulaSection, playSide> profile{};
+    for (int depth = 0; depth < playSide; ++depth) {
+        const float t = depth / static_cast<float>(edgeSpan);
+        const float centre = std::lerp(root, tip, t) + bend * std::sin(std::numbers::pi_v<float> * t) +
+            18.0f * (Noise(seed ^ 0x24deULL, depth, 0, 51) - 0.5f);
+        const float width = t < shoulder
+            ? std::lerp(rootWidth, bodyWidth, Smooth(t / shoulder))
+            : std::lerp(bodyWidth, tipWidth, Smooth((t - shoulder) / (1.0f - shoulder)));
+        const float reach = std::max(0.0f, t - 0.13f) / length;
+        profile[depth] = {centre, width + 23.0f * (Noise(seed ^ 0xab37ULL, depth, 0, 43) - 0.5f), reach};
+    }
+    return profile;
+}
+
 float AtollRadius(float du, float dv, float phase)
 {
     const float angle = std::atan2(dv, du);
@@ -508,6 +544,8 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
     const bool shapedBorder = setup.generatorVersion >= landscapeBorderVersion;
     const bool revisedShape = setup.generatorVersion >= landscapeShapeControlsVersion;
     const bool naturalShore = setup.generatorVersion >= naturalShoreVersion;
+    const bool variedPeninsula = HasVariedPeninsula(setup);
+    const auto peninsula = variedPeninsula ? PeninsulaProfile(seed) : std::array<PeninsulaSection, playSide>{};
     auto state = seed;
     const auto anchors = MakeIslandAnchors(state, detailed && islands, variedIslands, islandSettings.count);
     const int anchorCount = static_cast<int>(anchors.size());
@@ -648,6 +686,15 @@ std::vector<LandCell> RankLandscape(const TerrainSetup& setup)
                         : std::hypot(du, dv) + detail;
                     break;
                 case Landscape::Peninsula: {
+                    if (variedPeninsula) {
+                        const auto& section = peninsula[u];
+                        const float across = (v - section.centre) / section.width;
+                        const float shoreDetail = Smooth(u / 24.0f) * (detail - 16.0f);
+                        rank = 56.0f * std::hypot(across, section.reach) + 0.65f * shoreDetail;
+                        const float offshore = 5.0f + 8.0f * Noise(seed ^ 0x3029ULL, x, y, 37);
+                        if (std::min({edgeSpan - u, v, edgeSpan - v}) < offshore) cell.region = -1;
+                        break;
+                    }
                     if (shapedBorder) {
                         const float t = u / static_cast<float>(edgeSpan);
                         const float centre = edgeMiddle + 42.0f * std::sin((t - 0.40f) * 2.9f + phase * 0.10f);
@@ -898,6 +945,7 @@ bool AtollApproach(const TerrainSetup& setup, std::uint64_t seed, const std::arr
 void ShapePresetBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, const TerrainSetup& setup)
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
+    const bool variedPeninsula = HasVariedPeninsula(setup);
     const auto approaches = LandscapeApproaches(setup, seed);
     const bool revisedShape = setup.generatorVersion >= landscapeShapeControlsVersion;
     const bool followPeninsula = revisedShape && setup.landscape == Landscape::Peninsula;
@@ -909,6 +957,11 @@ void ShapePresetBorder(std::vector<LandCell>& cells, std::vector<bool>& dry, con
             if (cell.region < 0) continue;
             const auto [u, v] = LandscapeCoordinates({x, y}, seed, true);
             const std::array distances{u, edgeSpan - u, v, edgeSpan - v};
+            if (variedPeninsula) {
+                // Let land growth set the shoreline on the border and in the interior.
+                dry[index] = u == 0 && cell.rank <= 8.0f;
+                continue;
+            }
             if (setup.landscape == Landscape::RiverDelta) {
                 const int flank = std::min(distances[0], distances[1]);
                 const float shore = DeltaShore(setup, seed, u);
@@ -1380,6 +1433,7 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
     const bool detailed = setup.generatorVersion >= 6;
     const bool shapedBorder = setup.generatorVersion >= landscapeBorderVersion;
     const bool growFjordFlanks = setup.landscape == Landscape::Fjord && setup.generatorVersion >= fjordFlankVersion;
+    const bool variedPeninsula = HasVariedPeninsula(setup);
     auto coastOrder = border;
     std::vector<bool> dry(size * size);
     if (!shapedBorder) {
@@ -1403,8 +1457,8 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
     std::array<int, regionLimit> cores;
     cores.fill(-1);
     int land = 0;
-    // Fjord flanks take part in the same land growth as the interior.
-    if (!growFjordFlanks) {
+    // Fjord flanks and the peninsula root grow with the interior.
+    if (!growFjordFlanks && !variedPeninsula) {
         for (Point p : border) claimed[Index(p)] = true;
     }
     const auto addLand = [&](int index) {
@@ -1479,7 +1533,7 @@ std::vector<bool> PlaceLandscapeWater(const TerrainSetup& setup, TerrainLayout& 
     }
     if (growFjordFlanks) {
         ExtendFjordFlanks(wet, setup.seed);
-    } else if (HasNaturalMainlandShore(setup) ||
+    } else if (variedPeninsula || HasNaturalMainlandShore(setup) ||
         (setup.generatorVersion >= naturalShoreVersion && setup.landscape == Landscape::Archipelago)) {
         ContinueNaturalShore(wet, roundedCorners);
     } else if (detailed && !shapedBorder) ExtendLandscapeBorder(wet);

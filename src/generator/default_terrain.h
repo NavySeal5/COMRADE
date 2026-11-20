@@ -32,7 +32,8 @@ inline constexpr int hillFormationsVersion = 31;
 inline constexpr int rockySlopesVersion = 32;
 inline constexpr int ruggedLandformsVersion = 33;
 inline constexpr int fullerRockFacesVersion = 34;
-inline constexpr int latestGeneratorVersion = fullerRockFacesVersion;
+inline constexpr int variedPeninsulaVersion = 35;
+inline constexpr int latestGeneratorVersion = variedPeninsulaVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
