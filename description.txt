@@ -25,3 +25,6 @@ Check the terrain, deposits, and customs house sites before you generate the map
 [/olist]
 
 The biome choices depend on the DLC available to your game.
+
+[h1]AI disclosure[/h1]
+AI tools, including ChatGPT and Codex, helped develop the code, investigate bugs, and write documentation. The mod author runs the in-game tests.

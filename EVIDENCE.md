@@ -1621,3 +1621,10 @@ The Workshop installer package contains both installer files, installation instr
 | DLL name | Pass | CMake specifies AdvancedMapGenerator.dll as the Windows plugin output. The Windows x64 Release build, installer, and launch script use that name. |
 | Local Workshop files | Pass | The CMD file, PowerShell script, and installation instructions match the staged package. The DLL in the item's plugins folder matches the latest build (0.28.23), SHA-256 98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb. The configuration and preview hashes did not change. |
 | Workshop upload and in-game load | Pending | Upload the item, then check the download and in-game load. |
+
+### License and AI disclosure
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Project license and third-party notices | Pass | CMake staged the GPL version 3 text, project license statement, and both third-party licenses. All four files matched their source hashes. The Windows x64 Release DLL is 0.28.23 with SHA-256 98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb. |
+| Workshop release | Pending | Include the license files with the DLL and provide the source for the exact build. The AI disclosure is in description.txt. |

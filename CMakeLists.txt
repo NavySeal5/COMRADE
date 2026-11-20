@@ -45,7 +45,13 @@ install(FILES
     workshop/Install-TesmioPlugin.cmd
     workshop/Install-TesmioPlugin.ps1
     workshop/Installation.txt
+    LICENSE
+    LICENSING.md
     DESTINATION . COMPONENT workshop-installer)
+install(FILES third_party/imgui/LICENSE.txt
+    DESTINATION third_party/imgui COMPONENT workshop-installer)
+install(FILES third_party/tesmio/LICENSE
+    DESTINATION third_party/tesmio COMPONENT workshop-installer)
 
 add_executable(make_test_heightmap tools/make_test_heightmap.cpp)
 target_link_libraries(make_test_heightmap PRIVATE map_generator)
