@@ -1537,3 +1537,11 @@ When generation completes, the plugin activates the selected biome in the stock 
 | Windows x64 build | Pass | `build.cmd` built the DLL in `build/tesmio-launch-controls/plugins`. SHA-256 `5c6fff5f6064486eabdbd3e6e00dbd397851f182179e4221952d5a3ff20d347e`. The DLL also contains the local deposit spacing edit. |
 | Launch controls and handoff | Pass in local checks | The source has no Cancel launch button or Map ready prompt. Cancel generation remains available while the map is in progress. `build/check_launch_flow.cmd` passed. |
 | In-game controls | Pending | Select Generate. Check that only the start message appears during the handoff. Repeat and select Cancel generation while the map is in progress. Check that the setup panel stays open. |
+
+### Generate button position
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-generate-position/plugins has SHA-256 69191bf10a4e903ebb4195d0654812c8204b85d0bc22c542e95dd0741e5c7784. It includes the local deposit spacing edit. |
+| Local panel | Pass | The ImGui check at 640 x 480 and 1920 x 1080 confirmed that Generate and Cancel generation align with the right edge of the footer and clear the setup button. |
+| In-game panel | Pending | Open the advanced generator. Check the bottom right of the panel on each tab and while the settings scroll. Select Generate and check the position of Cancel generation. |

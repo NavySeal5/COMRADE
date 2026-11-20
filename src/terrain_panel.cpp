@@ -1645,9 +1645,13 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool needsApproval = valid && preview && current == previewSettings && previewCustoms.NeedsApproval();
     const bool canLaunchBiome = test_map_handoff::BiomeAvailable(biomeSettings);
     const bool needsEmptyMap = canLaunchBiome && !test_map_handoff::EmptyMapSelected();
+    const char* actionLabel = generating ? "Cancel generation" : "Generate";
+    const float actionWidth = std::max(110.0f, ImGui::CalcTextSize(actionLabel).x + style.FramePadding.x * 2.0f);
     ImGui::SameLine();
+    const float actionOffset = ImGui::GetContentRegionAvail().x - actionWidth;
+    if (actionOffset > 0.0f) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + actionOffset);
     if (generating) {
-        if (ImGui::Button("Cancel generation")) {
+        if (ImGui::Button(actionLabel, {actionWidth, 28.0f})) {
             DiscardWork();
             error = "Generation canceled.";
         }
@@ -1658,7 +1662,7 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         ImGui::PushStyleColor(ImGuiCol_Button, accent);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.64f, 0.24f, 0.20f, 1.0f});
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, {0.43f, 0.13f, 0.10f, 1.0f});
-        if (ImGui::Button("Generate", {0.0f, 28.0f})) Run({current, true, needsApproval});
+        if (ImGui::Button(actionLabel, {actionWidth, 28.0f})) Run({current, true, needsApproval});
         ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
     }
