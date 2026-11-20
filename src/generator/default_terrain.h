@@ -23,7 +23,8 @@ inline constexpr int reliefControlsVersion = 22;
 inline constexpr int mountainRangesVersion = 23;
 inline constexpr int mountainRangeSizeVersion = 24;
 inline constexpr int windingMountainRangesVersion = 25;
-inline constexpr int latestGeneratorVersion = windingMountainRangesVersion;
+inline constexpr int groundVariationVersion = 26;
+inline constexpr int latestGeneratorVersion = groundVariationVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -151,6 +152,7 @@ struct ReliefSettings {
 
 struct TerrainSetup {
     static constexpr int maxHillHeight = 440;
+    static constexpr int maxGroundVariation = 30;
     std::uint64_t seed = 1;
     int waterPercent = 18;
     int coastPercent = 0;
@@ -163,6 +165,7 @@ struct TerrainSetup {
     IslandSettings islands{};
     LandscapeShapeSettings shape{};
     ReliefSettings relief{};
+    int groundVariation = 0;
 
     bool operator==(const TerrainSetup&) const = default;
 };
@@ -212,6 +215,7 @@ struct TerrainLayout {
     float maxHillRise = 0;
     bool smoothShore = false;
     float minimumDepositElevation = 2.0f;
+    std::vector<bool> raisedDepositGround;
     int plateauCount = 0;
     int rangeCount = 0;
     float longestRangeKm = 0.0f;

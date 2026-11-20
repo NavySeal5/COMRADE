@@ -35,6 +35,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Rift valley controls | Set the nominal slope of the valley walls and their maximum height above the floor. A lower angle gives a more gradual slope. The wall height varies along the valley. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
+| Ground height variation (m) | Vary the elevation of ordinary dry ground by up to 30 m above or below the base height. Set 0 for flat plains. Blend the variation into the existing landforms, shores, and border approaches. |
 | Hill height (m) | Target peak height above the local base terrain for each hill region. |
 | Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |

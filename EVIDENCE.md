@@ -1229,3 +1229,14 @@ Generator 25 varies the direction, width, and height along each ridge. It permit
 | Range count, length, and crossings | Pass in local checks | All 2,800 layouts met the count, height, and border checks. Of 1,400 layouts with a 25 km target, 1,316 had a range at 25 km. The low contour joined ranges in 1,376 long layouts. The rendered seed `1` layout showed a crossing with 2 ranges and a 2.5 km width target. |
 | Preview and setup sharing | Pass in local checks | A 25 km setting refreshed the preview and produced a route longer than 8 km. Copy and paste preserved the terrain. All 24 test layouts with generator versions 23 or 24 matched the previous build. |
 | In-game generation | Pending | Select **Mountain ranges** with seed `1`, 2 ranges, 2.5 km width, and 25 km length. Check the crossing and hover over the length control. |
+
+### Ground height variation in 0.24.0
+
+Generator 26 adds **Ground height variation (m)** to the Terrain tab for every landscape. The control accepts 0 to 30 m and starts at 0. Variation affects the plains and fades near shores, landforms, and customs approaches. Setup format 16 stores the setting.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `3d2ccd805b9f3dfbec7db081f2ee3b5af5c0cd50bb79d120bd74a7d1325169a2` matches the DLL in `build/tesmio-ground-variation/plugins`. |
+| Terrain and placement | Pass in local checks | Tested 128 layouts across all 16 landscapes. Variation changed only baseline plain cells. Water coverage, coast coverage, and the border approaches stayed the same. The two raised-only deposit plans matched before and after adding variation. |
+| Flat ground, preview, and sharing | Pass in local checks | Zero matched generator 25. A dry test map with zero hills was flat. The 15 m setting gave half the change of 30 m for the same seed. Changes refreshed the preview. Setup sharing restored the value and the same terrain. A format 15 setup decoded with zero variation. |
+| In-game generation | Pending | Use **Lake** with seed `59`, set **Hill regions** to 0, and compare **Ground height variation** at 0 and 30 m. Generate the 30 m map and inspect the plains and banks. |

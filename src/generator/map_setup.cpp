@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 15;
+constexpr int formatVersion = 16;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -222,12 +222,13 @@ bool ReadRelief(const Members& terrain, ReliefSettings& relief, int version)
 bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
 {
     Members fields;
-    const std::size_t fieldCount = version >= 13 ? 10U : version >= 11 ? 9U : version >= 8 ? 8U :
+    const std::size_t fieldCount = version >= 16 ? 11U : version >= 13 ? 10U : version >= 11 ? 9U : version >= 8 ? 8U :
                                    version >= 6 ? 7U : version >= 5 ? 6U : 5U;
     if (!Field(root, "terrain", fields) || fields.size() != fieldCount ||
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
         !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
-        !Field(fields, "hillSlope", terrain.hillSlope)) return false;
+        !Field(fields, "hillSlope", terrain.hillSlope) ||
+        (version >= 16 && !Field(fields, "groundVariation", terrain.groundVariation))) return false;
     if (version < 6) terrain.beach.fixedAngle = 5.0f;
     if (version < 5) return true;
 
@@ -403,7 +404,7 @@ std::string EncodeSetup(const MapSettings& settings)
         {"seed", Quoted(NumberText(terrain.seed))},
         {"terrain", Object({{"waterPercent", NumberText(terrain.waterPercent)}, {"coastPercent", NumberText(terrain.coastPercent)},
             {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
-            {"hillSlope", NumberText(terrain.hillSlope)},
+            {"hillSlope", NumberText(terrain.hillSlope)}, {"groundVariation", NumberText(terrain.groundVariation)},
             {"landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id)},
             {"beach", Object({{"varied", terrain.beach.varied ? "true" : "false"},
                               {"fixedAngle", NumberText(terrain.beach.fixedAngle)},

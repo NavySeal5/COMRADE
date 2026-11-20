@@ -1818,6 +1818,38 @@ float MonotoneCubic(float a, float b, float c, float d, float t)
     return std::clamp(smoothed, std::min(b, c), std::max(b, c));
 }
 
+void VaryPlainHeight(const TerrainSetup& setup, TerrainLayout& layout)
+{
+    if (setup.groundVariation == 0) return;
+
+    if (layout.minimumDepositElevation > flatLandHeight) {
+        layout.raisedDepositGround.resize(layout.elevation.size());
+        for (std::size_t i = 0; i < layout.elevation.size(); ++i) {
+            layout.raisedDepositGround[i] = layout.elevation[i] >= layout.minimumDepositElevation;
+        }
+    }
+    std::vector<bool> features(layout.elevation.size());
+    for (std::size_t i = 0; i < features.size(); ++i) {
+        features[i] = layout.elevation[i] != flatLandHeight;
+    }
+    const auto toFeature = DistanceTo(features, true);
+    const auto seed = Mix(setup.seed ^ 0x8bec44c80251937dULL);
+    for (int y = first + 5; y <= last - 5; ++y) {
+        for (int x = first + 5; x <= last - 5; ++x) {
+            const int index = Index(x, y);
+            if (features[index]) continue;
+            // Leave the customs approach flat and blend into nearby landforms and banks.
+            const int toBorder = std::min({x - first, last - x, y - first, last - y});
+            const float blend = Smooth(std::min((toBorder - 4.0f) / 10.0f, (toFeature[index] - 1.0f) / 10.0f));
+            const float broad = Noise(seed, x, y, 38) - 0.5f;
+            const float local = Noise(seed ^ 0x68f7ULL, x, y, 17) - 0.5f;
+            const float detail = Noise(seed ^ 0x570aULL, x, y, 8) - 0.5f;
+            const float variation = std::clamp(1.8f * (0.73f * broad + 0.21f * local + 0.06f * detail), -1.0f, 1.0f);
+            layout.elevation[index] += setup.groundVariation * blend * variation;
+        }
+    }
+}
+
 std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
 {
     std::vector<float> toRiver;
@@ -2243,6 +2275,8 @@ bool IsValid(const TerrainSetup& setup)
     const auto waterRange = WaterLimits(setup);
     return setup.waterPercent >= waterRange.minimum && setup.waterPercent <= waterRange.maximum &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
+           setup.groundVariation >= 0 && setup.groundVariation <= TerrainSetup::maxGroundVariation &&
+           (setup.generatorVersion >= groundVariationVersion || setup.groundVariation == 0) &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
            setup.hillHeight >= 20 && setup.hillHeight <= TerrainSetup::maxHillHeight &&
            setup.hillSlope >= 2 && setup.hillSlope <= 45 &&
@@ -2299,6 +2333,7 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
         layout.elevation = ShapeLandform(setup, wet, layout);
         if (wet.empty()) {
             for (auto& height : layout.elevation) height += flatLandHeight;
+            VaryPlainHeight(setup, layout);
             return layout;
         }
     } else {
@@ -2331,6 +2366,7 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     }
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
     else if (!reliefLandform) PlaceMountains(setup, toWater, layout);
+    VaryPlainHeight(setup, layout);
     MeasureWater(wet, layout);
     return layout;
 }

@@ -1049,6 +1049,11 @@ void DrawTerrainSettings()
         }
     }
     DrawLandscapeShapeSettings();
+    if (settings.generatorVersion >= map_generator::groundVariationVersion) {
+        ImGui::SliderInt("Ground height variation (m)", &settings.groundVariation,
+                         0, TerrainSetup::maxGroundVariation, "%d", clamp);
+        ImGui::SetItemTooltip("Varies the height of open ground. Set to 0 for flat plains.");
+    }
     const bool hasLandformRiver = (settings.landscape == Landscape::RiftValley && settings.shape.riftRiver) ||
         (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion &&
          settings.relief.mesaRivers > 0);

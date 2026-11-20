@@ -98,6 +98,7 @@ auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope)
 {
     constexpr int size = TerrainLayout::size;
     std::vector<int> sums(size * size);
+    const auto& raisedGround = terrain.raisedDepositGround;
     for (int row = 0; row < terrainCells; ++row) {
         for (int column = 0; column < terrainCells; ++column) {
             const auto i = row * size + column;
@@ -106,6 +107,10 @@ auto UnsuitableCells(const TerrainLayout& terrain, bool checkSlope)
             const float c = terrain.elevation[i + size];
             const float d = terrain.elevation[i + size + 1];
             bool unsuitable = std::min({a, b, c, d}) < terrain.minimumDepositElevation;
+            if (!raisedGround.empty()) {
+                unsuitable = unsuitable || !raisedGround[i] || !raisedGround[i + 1] ||
+                    !raisedGround[i + size] || !raisedGround[i + size + 1];
+            }
             if (checkSlope && !unsuitable) {
                 const float dx = std::max(std::abs(b - a), std::abs(d - c));
                 const float dy = std::max(std::abs(c - a), std::abs(d - b));
@@ -313,7 +318,8 @@ DepositPlan PlanDeposits(std::uint64_t seed, const TerrainLayout& terrain, const
                          int generatorVersion)
 {
     constexpr int size = TerrainLayout::size;
-    if (!IsValid(setup) || terrain.elevation.size() != size * size) {
+    if (!IsValid(setup) || terrain.elevation.size() != size * size ||
+        (!terrain.raisedDepositGround.empty() && terrain.raisedDepositGround.size() != size * size)) {
         throw std::invalid_argument("The deposit settings or terrain grid are invalid.");
     }
     const auto unsuitable = UnsuitableCells(terrain, generatorVersion < 4);
