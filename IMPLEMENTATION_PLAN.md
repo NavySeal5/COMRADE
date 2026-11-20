@@ -74,6 +74,7 @@ Use the stock playable area and its border for map settings. Measure water cover
 - Show planned counts and mark sites that require final game validation. Use one setup snapshot for each request. Discard obsolete results when settings change. Generate from the current setup and report any game placement failure that changes the planned layout.
 - Accept an unsigned 64-bit seed as decimal text. Select a random map seed and random deposit seeds on first open. **New seed**, a different pasted seed, or a valid edit that changes the map seed also selects new deposit seeds. **Copy seed** copies the map seed as plain text. **Paste seed** refreshes the preview.
 - **Copy setup** copies a single-line JSON text code. Include a format identifier, a format version, the generator version, the map data identifier, the seed as a decimal string, and all effective map settings. **Paste setup** validates the entire code before it changes any fields. Refresh the preview after a successful paste. Keep the current setup when validation fails. Give a specific error for an unsupported format, generator version, map data version, or biome.
+- **Save setup** saves the same JSON code to a file. **Load setup** reads a setup file and uses the same checks as **Paste setup**. Refresh the preview when the setup loads. Keep the current setup if the file cannot load.
 
 ## Step 1. Set up the plugin and record the baseline
 

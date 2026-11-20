@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <commdlg.h>
 #include <d3d11.h>
 #include <wrl/client.h>
 
@@ -21,6 +22,7 @@
 #include "imgui.h"
 #include "map_setup.h"
 #include "preview_coordinates.h"
+#include "setup_file.h"
 #include "terrain_panel.h"
 #include "tesmio_api.h"
 #include "test_map_handoff.h"
@@ -325,6 +327,61 @@ void ApplySharedSettings(const MapSettings& value)
     Run({value, false, false});
 }
 
+void LoadSharedSettings(std::string_view text, const char* success)
+{
+    MapSettings value;
+    bool limitsAdjusted = false;
+    const auto status = map_generator::DecodeSetup(text, value, &limitsAdjusted);
+    if (status != SetupError::None) {
+        SetSharingMessage(SetupErrorText(status), true);
+    } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
+        SetSharingMessage("This biome is not available in the game.", true);
+    } else if (value.customs.enabled && !test_map_handoff::CustomsAvailable()) {
+        SetSharingMessage("Customs controls are unavailable on this build.", true);
+    } else {
+        ApplySharedSettings(value);
+        SetSharingMessage(limitsAdjusted ? "Setup applied with current limits." : success);
+    }
+}
+
+void UseSetupFile(bool save)
+{
+    MapSettings value{settings, depositSettings, customsSettings, biomeSettings};
+    if (save && !map_generator::ParseSeed(seedText, value.setup.seed)) {
+        SetSharingMessage("Enter a valid seed first.", true);
+        return;
+    }
+    if (save && !map_generator::IsValid(value)) {
+        SetSharingMessage("Check the map settings.", true);
+        return;
+    }
+
+    wchar_t filename[MAX_PATH]{};
+    OPENFILENAMEW dialog{};
+    dialog.lStructSize = sizeof(dialog);
+    dialog.hwndOwner = static_cast<HWND>(ImGui::GetMainViewport()->PlatformHandleRaw);
+    dialog.lpstrFilter = L"COMRADE setup (*.json)\0*.json\0All files (*.*)\0*.*\0";
+    dialog.lpstrFile = filename;
+    dialog.nMaxFile = MAX_PATH;
+    dialog.lpstrDefExt = L"json";
+    dialog.lpstrTitle = save ? L"Save map setup" : L"Load map setup";
+    dialog.Flags = OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY |
+                   OFN_EXPLORER | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
+    if (!(save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog))) {
+        if (CommDlgExtendedError()) SetSharingMessage("Cannot select a setup file.", true);
+        return;
+    }
+
+    if (save) {
+        const bool written = setup_file::Write(filename, map_generator::EncodeSetup(value));
+        SetSharingMessage(written ? "Setup saved." : "Cannot write the setup file.", !written);
+    } else {
+        std::string text;
+        if (setup_file::Read(filename, text)) LoadSharedSettings(text, "Setup loaded.");
+        else SetSharingMessage("Cannot read the setup file, or it exceeds 8 KiB.", true);
+    }
+}
+
 enum class SharingAction { NewSeed, CopySeed, PasteSeed, CopySetup, PasteSetup };
 
 void Share(SharingAction action)
@@ -372,18 +429,7 @@ void Share(SharingAction action)
             ApplySharedSettings(value);
             SetSharingMessage("Seed applied.");
         } else {
-            bool limitsAdjusted = false;
-            const auto status = map_generator::DecodeSetup(text, value, &limitsAdjusted);
-            if (status != SetupError::None) {
-                SetSharingMessage(SetupErrorText(status), true);
-            } else if (value.biome != Biome::Default && !test_map_handoff::BiomeAvailable(value.biome)) {
-                SetSharingMessage("This biome is not available in the game.", true);
-            } else if (value.customs.enabled && !test_map_handoff::CustomsAvailable()) {
-                SetSharingMessage("Customs controls are unavailable on this build.", true);
-            } else {
-                ApplySharedSettings(value);
-                SetSharingMessage(limitsAdjusted ? "Setup applied with current limits." : "Setup applied.");
-            }
+            LoadSharedSettings(text, "Setup applied.");
         }
         break;
     }
@@ -417,6 +463,9 @@ void DrawSharingControls()
         if (ImGui::Button("Copy setup")) Share(SharingAction::CopySetup);
         ImGui::SameLine();
         if (ImGui::Button("Paste setup")) Share(SharingAction::PasteSetup);
+        if (ImGui::Button("Save setup")) UseSetupFile(true);
+        ImGui::SameLine();
+        if (ImGui::Button("Load setup")) UseSetupFile(false);
     } catch (const std::exception&) {
         SetSharingMessage("The operation failed. Try again.", true);
     }

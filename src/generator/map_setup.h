@@ -6,6 +6,8 @@
 #include "deposits.h"
 
 namespace map_generator {
+inline constexpr std::size_t maxSetupSize = 8192;
+
 struct MapSettings {
     TerrainSetup setup;
     DepositSetup deposits;

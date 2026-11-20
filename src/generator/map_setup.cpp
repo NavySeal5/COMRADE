@@ -10,7 +10,6 @@ namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
 constexpr int formatVersion = 22;
-constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
 constexpr std::array factionKeys{"west", "soviet"};

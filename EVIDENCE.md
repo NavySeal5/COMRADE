@@ -1450,3 +1450,13 @@ Generator 41 adds **Deposits on the ranges only**. Setup format 21 stores this s
 | Windows x64 build | Pass | The test DLL in build/tesmio-min-base-height/plugins has SHA-256 be522f9753423c2793004a0a8966544e142b2513d1660b28981dc8745759e100. It includes the local deposit spacing edit. |
 | Minimum height | Pass | A selection of 2 m produced flat ground at 2.25 m and survived setup sharing. Setup validation rejected 0 and 1 m. The default, upper limit, water, variation, and relief checks also passed. |
 | Game control | Pending | Check that the Terrain slider stops at 2 m and the tooltip describes the base height. Generate a flat map at the minimum and check its elevation. |
+
+### Setup files in 0.28.13
+
+**Save setup** stores the current generator settings in a JSON file. **Load setup** uses the same validation as **Paste setup** and updates the preview after a successful load. The game settings from the previous menu are outside the setup file.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-setup-files/plugins has SHA-256 ed5294ca5cbb5b940120db8066c524ff46e03e21cbfe9be933d4580452df3b82. The DLL includes the local deposit spacing edit. |
+| Local file checks | Pass | build/setup-file-check/check.cmd checked a settings round trip with a Unicode filename. It also checked replacement, invalid content, missing paths, failed replacement, and the 8 KiB size limit. |
+| In-game file dialogs and preview | Pending | Open the advanced panel from Random Map Settings. Set a seed, landscape, and deposit options. Save a setup, change the settings, and load the file. Check that the settings and preview return. Restart the game and load the same file. Cancel the file dialog and try an invalid JSON file. Check that both actions keep the current settings. |
