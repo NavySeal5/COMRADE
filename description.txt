@@ -1,7 +1,7 @@
-[i]Comrades, the [b]Central Office of Map Randomization, Administration, Districts, and Environment[/b] (COMRADE) is pleased to report that the five-year plan calls for a better random map generator. You have found it here, three years ahead of schedule. The rivers have orders to cooperate.[/i]
+[i]Comrades, the [b]Central Office of Map Randomization, Administration, Districts, and Environment[/b] (COMRADE) is pleased to report that we have found a new random location for our 5 year plan. Three years ahead of schedule. The random maps have orders to cooperate.[/i]
 
 [h1]COMRADE: Advanced Map Generator[/h1]
-COMRADE adds an advanced random map generator to Workers & Resources: Soviet Republic. It generates empty maps at the standard random map size. You choose the landscape, resources, and border access. The game uses your selected gameplay settings.
+COMRADE adds an advanced random map generator. It generates empty maps at the standard random map size. You choose the landscape, resources, and border access. The game uses your selected gameplay settings.
 
 [b]Shape the landscape[/b]
 Choose from lakes, rivers, fjords, river deltas, archipelagos, mountain ranges, and more. Adjust water coverage, shore slopes, hill coverage, and ground height. Each landscape has its own controls. For example, you can set the number of islands in an archipelago or the width of a rift valley.
@@ -18,7 +18,7 @@ Check the terrain, deposits, and customs house sites before you generate the map
 [h1]How to use it[/h1]
 [olist]
 [*]Subscribe to this Workshop item and wait for Steam to download the files.
-[*]Install [url=https://github.com/MaxLegend/TesmioLoader/releases]TesmioLoader[/url] if necessary. Close the game.
+[*]Install tesmioloader
 [*]In your Steam library, open [b]steamapps\workshop\content\784150\3843110144[/b] and run [b]Install-TesmioPlugin.cmd[/b]. The installer copies AdvancedMapGenerator.dll to the TesmioLoader plugins folder. If the installer asks for a folder, select the folder that contains tesmioloader.dll and tesmioloader.ini.
 [*]Start the game through TesmioLoader. Open [b]Random Map[/b] and choose your gameplay settings.
 [*]On the [b]Random Map Settings[/b] screen, select [b]Advanced Map Generator[/b]. Set up your map, check the preview, and select [b]Generate[/b].
@@ -27,4 +27,4 @@ Check the terrain, deposits, and customs house sites before you generate the map
 The biome choices depend on the DLC available to your game.
 
 [h1]AI disclosure[/h1]
-AI tools, including ChatGPT and Codex, helped develop the code, investigate bugs, and write documentation. The mod author runs the in-game tests.
+AI tools, including ChatGPT and Codex, helped develop the code, investigate bugs, and write documentation.
