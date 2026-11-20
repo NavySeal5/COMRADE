@@ -318,22 +318,25 @@ bool ReferenceSiteIsFlat(const HeightmapDds& image)
 
 bool CheckColorTexture(void* texture, int size)
 {
+    constexpr std::size_t textureVtableRva = 0x187BF0;
     constexpr std::size_t textureWidthOffset = 0x14;
     constexpr std::size_t textureHeightOffset = 0x18;
     constexpr std::size_t openSlot = 0x80 / sizeof(void*);
     constexpr std::size_t closeSlot = 0x90 / sizeof(void*);
-    constexpr std::size_t getSlot = 0xA0 / sizeof(void*);
     constexpr std::size_t setSlot = 0xB8 / sizeof(void*);
     const auto resource = reinterpret_cast<std::uintptr_t>(texture);
+    const auto* expectedTable = static_cast<const unsigned char*>(host->engineModule) + textureVtableRva;
     void** table = nullptr;
     int width = 0;
     int height = 0;
+    // TesmioLoader's texel probe replaces the virtual getter. Readback calls the verified engine export directly.
     return resource && ReadGameData(resource + textureWidthOffset, width) && width == size &&
         ReadGameData(resource + textureHeightOffset, height) && height == size &&
-        ReadGameData(resource, table) && table && host->readablePtr(table, (setSlot + 1) * sizeof(void*)) &&
+        ReadGameData(resource, table) && table == static_cast<const void*>(expectedTable) &&
+        host->readablePtr(table, (setSlot + 1) * sizeof(void*)) &&
         table[openSlot] == reinterpret_cast<void*>(openTexture) &&
         table[closeSlot] == reinterpret_cast<void*>(closeTexture) &&
-        table[getSlot] == reinterpret_cast<void*>(getColor) && table[setSlot] == reinterpret_cast<void*>(setColor);
+        table[setSlot] == reinterpret_cast<void*>(setColor);
 }
 
 bool OpenColorTexture(void* texture, int size)
