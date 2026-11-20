@@ -1501,3 +1501,13 @@ Save and load setups is in the generator footer, between Back and Generate. The 
 | Windows x64 build | Pass | The DLL in build/tesmio-setup-footer/plugins has SHA-256 a4d8f2e2af41a26be8fe3c0dd7d8e8487f7ec1e4e0475f50ca5668d9c7944eed. It includes the local deposit spacing edit. |
 | Local panel | Pass | build/setup-footer-check/check.cmd clicked the footer button in the full generator at 640 x 480 with Seed and setup closed. Escape closed the setup panel and kept the generator open. The existing save and load panel test also passed. |
 | In-game panel | Pending | Open the advanced generator and leave Seed and setup closed. Check the footer button on each tab and after scrolling. Select it and confirm that the setup panel opens. |
+
+### Overwrite and delete setups in 0.28.18
+
+Select a saved setup to put its name in the name field. Save setup asks for confirmation before it replaces an existing file. Delete asks for confirmation before it removes the selected file. Cancel or Escape closes the prompt and keeps the file.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-setup-edit/plugins has SHA-256 dbda326f5f1fc086f8a979850e0a744e18c23b71d927a8a05f0ae926e6436418. It includes the local deposit spacing edit. |
+| Local panel | Pass | build/setup-edit-check/check.cmd saved and loaded a setup at 640 x 480. It checked that the file kept its contents until overwrite confirmation and that Escape canceled the prompt. It canceled one deletion and confirmed another. The footer test also passed. |
+| In-game controls | Pending | Save a disposable setup, change the landscape, and save with the same name. Cancel once, then confirm and load the updated setup. Select Delete, cancel once, then confirm. Check that the setup disappears from the list. |

@@ -347,7 +347,13 @@ void LoadSharedSettings(std::string_view text, const char* success)
     }
 }
 
-bool SaveNamedSetup(std::string_view name)
+struct SetupConfirmation {
+    std::filesystem::path path;
+    std::string name;
+    std::optional<std::string> replacement;
+};
+
+bool SaveNamedSetup(std::string_view name, std::optional<SetupConfirmation>& confirmation)
 {
     if (!setup_file::ValidName(name)) {
         SetSharingMessage("Use 1 to 48 letters, numbers, spaces, hyphens, or underscores. Start and end without a space.", true);
@@ -376,11 +382,17 @@ bool SaveNamedSetup(std::string_view name)
     }
 
     const auto path = directory / (std::string(name) + ".json");
+    auto code = map_generator::EncodeSetup(value);
     if (std::filesystem::exists(path, errorCode)) {
-        SetSharingMessage("A setup with this name already exists. Enter a different name.", true);
+        if (!std::filesystem::is_regular_file(path, errorCode)) {
+            SetSharingMessage("Cannot save a setup at this path.", true);
+            return false;
+        }
+        confirmation = SetupConfirmation{path, std::string(name), std::move(code)};
+        SetSharingMessage(nullptr);
         return false;
     }
-    const bool written = setup_file::Write(path, map_generator::EncodeSetup(value));
+    const bool written = setup_file::Write(path, code);
     SetSharingMessage(written ? "Setup saved." : "Cannot save the setup. Check the name and folder permissions.", !written);
     return written;
 }
@@ -421,6 +433,7 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
     static char name[49]{};
     static std::vector<SavedSetup> savedSetups;
     static std::optional<std::size_t> selected;
+    static std::optional<SetupConfirmation> confirmation;
     const auto refresh = [&] {
         selected.reset();
         savedSetups.clear();
@@ -433,6 +446,7 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
     if (openRequested) {
         setupPanelOpen = true;
         name[0] = '\0';
+        confirmation.reset();
         SetSharingMessage(nullptr);
         refresh();
         ImGui::OpenPopup("Save and load setups");
@@ -443,33 +457,69 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
     if (!ImGui::BeginPopupModal("Save and load setups", &setupPanelOpen,
                                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings)) return;
 
+    const bool confirming = confirmation.has_value();
+    ImGui::BeginDisabled(confirming);
     ImGui::TextUnformatted("Saved setups");
     const float listHeight = ImGui::GetTextLineHeightWithSpacing() * 5.0f;
     if (ImGui::BeginListBox("##SavedSetups", {-FLT_MIN, listHeight})) {
         if (savedSetups.empty()) ImGui::TextUnformatted("No saved setups.");
         for (std::size_t i = 0; i < savedSetups.size(); ++i) {
             ImGui::PushID(static_cast<int>(i));
-            if (ImGui::Selectable(savedSetups[i].name.c_str(), selected == i,
-                                  ImGuiSelectableFlags_NoAutoClosePopups)) selected = i;
+            const auto& entry = savedSetups[i];
+            if (ImGui::Selectable(entry.name.c_str(), selected == i, ImGuiSelectableFlags_NoAutoClosePopups)) {
+                selected = i;
+                if (setup_file::ValidName(entry.name)) {
+                    *std::copy(entry.name.begin(), entry.name.end(), name) = '\0';
+                } else {
+                    name[0] = '\0';
+                }
+            }
             ImGui::PopID();
         }
         ImGui::EndListBox();
     }
     ImGui::SetNextItemWidth(-FLT_MIN);
-    ImGui::InputTextWithHint("##SetupName", "Name for new setup", name, sizeof(name));
+    ImGui::InputTextWithHint("##SetupName", "Setup name", name, sizeof(name));
     const bool save = ImGui::Button("Save setup");
     ImGui::SameLine();
     ImGui::BeginDisabled(!selected);
     const bool load = ImGui::Button("Load setup");
+    ImGui::SameLine();
+    const bool remove = ImGui::Button("Delete");
     ImGui::EndDisabled();
     ImGui::SameLine();
-    if (ImGui::Button("Close") || escapePressed) {
+    const bool close = ImGui::Button("Close");
+    ImGui::EndDisabled();
+
+    if (confirming) {
+        const auto& action = *confirmation;
+        const bool overwrite = action.replacement.has_value();
+        ImGui::Separator();
+        ImGui::TextWrapped(overwrite ? "Overwrite \"%s\" with the current settings?" :
+                                       "Permanently delete \"%s\"?", action.name.c_str());
+        const bool confirmed = ImGui::Button(overwrite ? "Confirm overwrite" : "Confirm delete");
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel") || escapePressed) {
+            escapePressed = false;
+            confirmation.reset();
+        } else if (confirmed) {
+            const bool done = overwrite ? setup_file::Write(action.path, *action.replacement, true) :
+                                          setup_file::Delete(action.path);
+            SetSharingMessage(overwrite ? (done ? "Setup overwritten." : "Cannot overwrite the setup.") :
+                                           (done ? "Setup deleted." : "Cannot delete the setup."), !done);
+            confirmation.reset();
+            if (done) {
+                name[0] = '\0';
+                refresh();
+            }
+        }
+    } else if (close || escapePressed) {
         escapePressed = false;
         setupPanelOpen = false;
         ImGui::CloseCurrentPopup();
     } else {
         try {
-            if (save && SaveNamedSetup(name)) {
+            if (save && SaveNamedSetup(name, confirmation)) {
                 name[0] = '\0';
                 refresh();
             }
@@ -477,6 +527,11 @@ void DrawSetupPanel(bool openRequested, bool& escapePressed)
                 std::string text;
                 if (setup_file::Read(savedSetups[*selected].path, text)) LoadSharedSettings(text, "Setup loaded.");
                 else SetSharingMessage("Cannot read the setup file, or it exceeds 8 KiB.", true);
+            }
+            if (remove && selected) {
+                const auto& entry = savedSetups[*selected];
+                confirmation = SetupConfirmation{entry.path, entry.name, std::nullopt};
+                SetSharingMessage(nullptr);
             }
         } catch (const std::exception&) {
             SetSharingMessage("The operation failed. Try again.", true);

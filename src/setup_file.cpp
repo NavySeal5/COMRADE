@@ -37,7 +37,7 @@ bool Read(const std::filesystem::path& path, std::string& text)
     return file.eof() && !file.bad() && text.size() <= maxSetupSize;
 }
 
-bool Write(const std::filesystem::path& path, std::string_view text)
+bool Write(const std::filesystem::path& path, std::string_view text, bool replaceExisting)
 {
     if (text.size() > maxSetupSize) return false;
     const auto directory = path.has_parent_path() ? path.parent_path() : std::filesystem::path(L".");
@@ -53,8 +53,13 @@ bool Write(const std::filesystem::path& path, std::string_view text)
                   bytesWritten == text.size() && FlushFileBuffers(file);
         written = CloseHandle(file) && written;
     }
-    if (written && MoveFileExW(temporary, path.c_str(), 0)) return true;
+    if (written && MoveFileExW(temporary, path.c_str(), replaceExisting ? MOVEFILE_REPLACE_EXISTING : 0)) return true;
     DeleteFileW(temporary);
     return false;
+}
+
+bool Delete(const std::filesystem::path& path)
+{
+    return DeleteFileW(path.c_str()) != FALSE;
 }
 }
