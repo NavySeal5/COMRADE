@@ -966,7 +966,7 @@ Biome ArmedBiome()
 const char* LaunchError()
 {
     switch (launchIssue.load()) {
-    case LaunchIssue::Start: return "The game could not start the generated map. Try again.";
+    case LaunchIssue::Start: return "The game could not start the generated map. Disable the other installed DLL mods, then try again.";
     case LaunchIssue::WrongBiome: return "The game opened a different biome. Check the biome and try again.";
     case LaunchIssue::InitialBuildings: return "Select Don't build anything and try again.";
     case LaunchIssue::Terrain: return "The game could not apply the generated terrain. Try again.";

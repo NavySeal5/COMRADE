@@ -1638,3 +1638,10 @@ The Workshop installer package contains both installer files, installation instr
 | Windows x64 Release build | Pass | Version 0.28.24 in `build/tesmio-menu-compat/plugins`, SHA-256 `b8b7d1c7ed0e66277c50d010effec3992c2918873096df948dddc18e6d0cda3d`. The runtime uses copies of the user's loader, configuration, and other plugins. The DLL includes the local deposit spacing edit. |
 | Local handoff checks | Pass | `build/check_launch_flow.cmd` passed for biome access, terrain, stock path selection, cancellation, and retry. |
 | In-game launch | Pending | Use the project test runtime with Earthworks enabled. Select **Don't build anything** and generate Default, then Desert. Check that each map opens. Check the test loader log for the queue and terrain handoff. |
+
+### Launch failure message
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 Release build and message | Pass | Version 0.28.24 in build/tesmio-launch-message/plugins, SHA-256 1a53c1d44a0b7e1a69c1e4ba39f74e1b14bbebe6cd1941ec2885f05b6237f50c. The DLL contains the new launch failure message. |
+| In-game message | Pending | If the stock menu cannot start the map, reopen the generator and check that the error tells the player to disable the other installed DLL mods and try again. |
