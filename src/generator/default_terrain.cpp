@@ -1097,6 +1097,19 @@ void SeedMainlandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, con
 {
     const auto seed = Mix(setup.seed ^ 0xe1af3052e79f90b4ULL);
     const bool split = setup.landscape == Landscape::SplitMainland;
+    const bool winding = !split && setup.generatorVersion >= windingMainlandShoreVersion;
+    std::array<std::array<float, playSide>, 3> shorelineInset{};
+    if (winding) {
+        // Use the same varying inset for the water reserve and the land beyond it.
+        for (int edge = 0; edge < 3; ++edge) {
+            const auto edgeSeed = Mix(seed + edge);
+            const float phase = 2.0f * std::numbers::pi_v<float> * Noise(edgeSeed, 0, 0, 1);
+            for (int i = 0; i < playSide; ++i) {
+                shorelineInset[edge][i] = 7.0f + 4.0f * std::sin(i * 0.14f + phase)
+                    + 3.0f * Noise(edgeSeed, i, 0, 16);
+            }
+        }
+    }
     std::array<std::array<int, playSide>, 2> shoreline;
     for (auto& side : shoreline) side.fill(-1);
     std::vector<float> ranks;
@@ -1108,7 +1121,10 @@ void SeedMainlandShore(std::vector<LandCell>& cells, std::vector<bool>& dry, con
             const auto [u, v] = LandscapeCoordinates({x, y}, seed, true);
             const int depth = cell.region == 1 ? edgeSpan - u : u;
             const int toFlank = std::min(v, edgeSpan - v);
-            const int toWaterEdge = split ? toFlank : std::min(toFlank, edgeSpan - u);
+            const float toWaterEdge = winding
+                ? std::min({v - shorelineInset[0][u], edgeSpan - v - shorelineInset[1][u],
+                            edgeSpan - u - shorelineInset[2][v]})
+                : static_cast<float>(split ? toFlank : std::min(toFlank, edgeSpan - u));
             if (toWaterEdge <= 1) {
                 cell.region = -1;
                 continue;
