@@ -38,7 +38,8 @@ inline constexpr int broadFjordHillsVersion = 37;
 inline constexpr int isthmusIslandsVersion = 38;
 inline constexpr int windingMainlandShoreVersion = 39;
 inline constexpr int peninsulaIslandsVersion = 40;
-inline constexpr int latestGeneratorVersion = peninsulaIslandsVersion;
+inline constexpr int rangeDepositsVersion = 41;
+inline constexpr int latestGeneratorVersion = rangeDepositsVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -168,6 +169,7 @@ struct ReliefSettings {
     float rangeLengthKm = defaultRangeLengthKm;
     float valleyWidthKm = defaultValleyWidthKm;
     int rangeRivers = 0;
+    bool rangeDepositsOnly = false;
 
     bool operator==(const ReliefSettings&) const = default;
 };

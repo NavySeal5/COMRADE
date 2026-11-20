@@ -2795,6 +2795,7 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= reliefLandformsVersion ||
             (!UsesLandformRelief(setup.landscape) && !shape.riftRiver)) &&
            (setup.generatorVersion >= reliefControlsVersion || relief == ReliefSettings{}) &&
+           (setup.generatorVersion >= rangeDepositsVersion || !relief.rangeDepositsOnly) &&
            (setup.generatorVersion >= mountainRangesVersion ||
             (setup.landscape != Landscape::MountainRanges && relief.ranges == ReliefSettings::defaultRanges &&
              relief.rangeHeight == ReliefSettings::defaultRangeHeight)) &&
@@ -2842,6 +2843,14 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     TerrainLayout layout;
     std::vector<bool> wet;
     const bool reliefLandform = UsesLandformRelief(setup.landscape);
+    const auto markRangeDepositGround = [&] {
+        if (setup.landscape != Landscape::MountainRanges || !setup.relief.rangeDepositsOnly) return;
+        // Record the range footprint before hills or plain height variation can change it.
+        layout.raisedDepositGround.resize(layout.elevation.size());
+        for (std::size_t i = 0; i < layout.elevation.size(); ++i) {
+            layout.raisedDepositGround[i] = layout.elevation[i] > flatLandHeight;
+        }
+    };
     std::vector<bool> specialTerrain;
     if (reliefLandform) {
         layout.elevation = ShapeLandform(setup, wet, layout);
@@ -2853,6 +2862,7 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
         }
         if (wet.empty()) {
             for (auto& height : layout.elevation) height += flatLandHeight;
+            markRangeDepositGround();
             if (setup.generatorVersion >= hillFormationsVersion) {
                 PlaceHillFormations(setup, wet, {}, specialTerrain, layout);
             }
@@ -2891,6 +2901,7 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
         }
         layout.elevation[i] = wet[i] ? -riseFromWaterline : layout.elevation[i] + riseFromWaterline;
     }
+    markRangeDepositGround();
     if (setup.landscape == Landscape::Fjord && setup.generatorVersion >= fjordShoreHillsVersion) {
         specialTerrain = RaiseFjordShore(setup, toWater, layout);
     }

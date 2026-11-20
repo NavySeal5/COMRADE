@@ -1420,3 +1420,14 @@ The landscape selector omits **High basin**. Players can still paste and generat
 | Windows x64 build | Pass | The test DLL in `build/tesmio-high-basin-removed/plugins` has SHA-256 `58909ac31e63822ed201018ca47ccf301c4d4e0d99b0683258c5955f42ad6bc1`. It includes the local deposit spacing edit. |
 | Setup sharing | Pass | High basin, Mesa country, and Volcanic caldera kept their settings and terrain after setup encoding and decoding with generator versions 19, 39, and 40. |
 | In-game selector | Pending | Open the landscape selector and check that High basin is absent. Select Mesa country and check its preview. |
+
+### Mountain range deposit restriction in 0.28.10
+
+Generator 41 adds **Deposits on the ranges only**. Setup format 21 stores this setting. The checkbox starts off. When it is on, deposit patches, including gravel patches, must fit on raised range terrain. The rocky slope texture can still add gravel to steep slopes.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The test DLL in `build/tesmio-range-deposits/plugins` has SHA-256 `0d9a331ae7b38637fc3d4e45ed555098790a608b6e6a84c5416d509ce650d701`. The build includes the local deposit spacing edit. |
+| Placement and terrain | Pass in local checks | Compared the checkbox on and off at 0% and 18% water and with ground height variation of 0 and 30 m. In all four cases, terrain elevations matched and deposit placement changed. All 42 restricted patch centers were on raised range terrain. With the checkbox off, terrain and deposits matched generator 40. |
+| Setup sharing | Pass in local checks | Format 21 preserved the enabled option. Format 20 loaded with the checkbox off. |
+| In-game control | Pending | Select **Mountain ranges** with seed 1. Open the deposit preview and compare placement with the checkbox off and on. Generate a disposable map with the checkbox on and inspect the deposits. |

@@ -1011,6 +1011,10 @@ void DrawLandscapeShapeSettings()
                 ImGui::EndTooltip();
             }
         }
+        if (settings.generatorVersion >= map_generator::rangeDepositsVersion) {
+            ImGui::Checkbox("Deposits on the ranges only", &relief.rangeDepositsOnly);
+            ImGui::SetItemTooltip("Keep deposit patches on the mountain ranges. Gravel can still cover steep slopes.");
+        }
         break;
     case Landscape::RiftValley:
         ImGui::Checkbox("River on valley floor", &shape.riftRiver);
