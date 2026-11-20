@@ -1010,6 +1010,16 @@ Generator version 10 adds **Peninsula**, **Atoll**, **Fjord**, **Isthmus**, **Ri
 | Setup sharing | Pending | Copy and paste one setup for each new preset. Confirm that the landscape name and generator version stay the same. |
 | In-game landscape generation | Pending | Use the launch instructions below. Select and generate each new preset, then inspect the map shape, channels, and lagoon. |
 
+### Deposit randomize spacing
+
+**Randomize** keeps each resource's patch spacing and the Hard Steel spacing. It continues to randomize counts, areas, richness, density, seeds, availability, and the Hard Steel switch.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Source change | Pass | `RandomizedDeposits` no longer assigns resource patch spacing or Hard Steel spacing. |
+| Windows x64 Release build | Pass | On 2026-11-20, `build.cmd` configured the project and Ninja reported that the build was up to date. |
+| In-game control | Pending | Set different spacing values for several resources and Hard Steel, select **Randomize**, and confirm all spacing values stay the same. |
+
 ### Minimum island area in 0.15.1
 
 **Min island area** accepts 0.1 to 64 km² and starts at **Auto**. The generator grows islands to the selected minimum where space permits. It removes smaller land areas and reports omitted islands in the warning tooltip. A larger minimum can reduce water coverage. When the minimum and maximum share a grid interval, the result can be up to one terrain cell below the minimum. Setup format 9 stores the minimum. Previous setup formats use Auto.

@@ -299,12 +299,10 @@ DepositSetup RandomizedDeposits(DepositSetup deposits, std::uint64_t seed)
         const float secondArea = area();
         resource.minAreaKm2 = std::min(firstArea, secondArea);
         resource.maxAreaKm2 = std::max(firstArea, secondArea);
-        resource.spacingKm = rounded(DepositSettings::maxSpacingKm * biased());
         const auto resourceSeed = random();
         resource.seed = resourceSeed == resource.seed ? resourceSeed + 1 : resourceSeed;
     }
     deposits.hardSteel = unit(random) < 0.25f;
-    deposits.steelSpacingKm = rounded(DepositSetup::maxSteelSpacingKm * biased());
     return deposits;
 }
 
