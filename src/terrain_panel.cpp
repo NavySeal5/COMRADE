@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cmath>
 #include <future>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <random>
@@ -438,7 +439,7 @@ void Share(SharingAction action)
 
 void EditSeed()
 {
-    ImGui::SetNextItemWidth(220.0f);
+    ImGui::SetNextItemWidth(std::min(220.0f, ImGui::GetContentRegionAvail().x * 0.8f));
     if (!ImGui::InputText("Seed", seedText, sizeof(seedText), ImGuiInputTextFlags_CharsDecimal)) return;
     SetSharingMessage(nullptr);
     std::uint64_t seed = 0;
@@ -470,7 +471,7 @@ void DrawSharingControls()
         SetSharingMessage("The operation failed. Try again.", true);
     }
     if (sharingMessage) {
-        const auto wrap = ImGui::GetCursorPosX() + 340.0f;
+        const auto wrap = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
         ImGui::PushTextWrapPos(wrap);
         if (sharingError) ImGui::TextColored({0.55f, 0.18f, 0.13f, 1.0f}, "%s", sharingMessage);
         else ImGui::TextUnformatted(sharingMessage);
@@ -987,17 +988,36 @@ void DrawIslandSettings()
     }
 }
 
+bool HasLandscapeShape()
+{
+    using map_generator::Landscape;
+    const auto version = settings.generatorVersion;
+    switch (settings.landscape) {
+    case Landscape::Archipelago: return version >= map_generator::islandControlsVersion;
+    case Landscape::Peninsula: return version >= map_generator::peninsulaIslandsVersion;
+    case Landscape::Atoll: return version >= map_generator::landscapeShapeControlsVersion;
+    case Landscape::MountainSpine:
+    case Landscape::HighBasin:
+    case Landscape::MesaCountry:
+    case Landscape::RiftValley: return version >= map_generator::reliefControlsVersion;
+    case Landscape::MountainRanges: return version >= map_generator::mountainRangesVersion;
+    default: return false;
+    }
+}
+
 void DrawLandscapeShapeSettings()
 {
     using map_generator::Landscape;
     using map_generator::LandscapeShapeSettings;
     using map_generator::ReliefSettings;
     using map_generator::RidgeSettings;
-    if (settings.generatorVersion < map_generator::landscapeShapeControlsVersion) return;
+
     auto& shape = settings.shape;
     auto& relief = settings.relief;
-    const bool adjustable = settings.generatorVersion >= map_generator::reliefControlsVersion;
     switch (settings.landscape) {
+    case Landscape::Archipelago:
+        DrawIslandSettings();
+        break;
     case Landscape::Peninsula:
         if (settings.generatorVersion >= map_generator::peninsulaIslandsVersion) {
             ImGui::SliderInt("Offshore islands", &shape.peninsulaIslands, 0,
@@ -1008,15 +1028,8 @@ void DrawLandscapeShapeSettings()
     case Landscape::Atoll:
         ImGui::SliderInt("Atoll land bridges", &shape.atollBridges, 0, LandscapeShapeSettings::maxAtollBridges, "%d", clamp);
         break;
-    case Landscape::RiverDelta:
-        ImGui::SliderInt("Delta arms", &shape.deltaArms, 1, LandscapeShapeSettings::maxDeltaArms, "%d", clamp);
-        break;
-    case Landscape::Rivers:
-        ImGui::SliderInt("River count", &shape.rivers, 1, LandscapeShapeSettings::maxRivers, "%d", clamp);
-        break;
     case Landscape::MountainSpine:
     case Landscape::HighBasin: {
-        if (!adjustable) break;
         const bool spine = settings.landscape == Landscape::MountainSpine;
         auto& ridge = spine ? relief.spine : relief.basin;
         ImGui::SliderInt(spine ? "Spine height (m)" : "Rim height (m)", &ridge.height,
@@ -1034,15 +1047,10 @@ void DrawLandscapeShapeSettings()
         break;
     }
     case Landscape::MesaCountry:
-        if (!adjustable) break;
-        ImGui::SliderInt("River count", &relief.mesaRivers, 0, ReliefSettings::maxMesaRivers, "%d", clamp);
         ImGui::SliderInt("Plateau count", &relief.plateaus, 1, ReliefSettings::maxPlateaus, "%d", clamp);
         ImGui::SliderInt("Max plateau height (m)", &relief.plateauHeight, ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
         break;
     case Landscape::MountainRanges:
-        if (settings.generatorVersion >= map_generator::mountainRiversVersion) {
-            ImGui::SliderInt("River count", &relief.rangeRivers, 0, ReliefSettings::maxRangeRivers, "%d", clamp);
-        }
         ImGui::SliderInt("Range count", &relief.ranges, ReliefSettings::minRanges, ReliefSettings::maxRanges, "%d", clamp);
         ImGui::SliderInt("Max range height (m)", &relief.rangeHeight,
                          ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
@@ -1066,60 +1074,85 @@ void DrawLandscapeShapeSettings()
         }
         break;
     case Landscape::RiftValley:
-        ImGui::Checkbox("River on valley floor", &shape.riftRiver);
         if (settings.generatorVersion >= map_generator::valleyWidthVersion) {
             ImGui::SliderFloat("Valley floor width (km)", &relief.valleyWidthKm, ReliefSettings::minValleyWidthKm,
                                ReliefSettings::maxValleyWidthKm, "%.2f", clamp);
             ImGui::SetItemTooltip("Sets the width between the bases of the valley walls. The width varies along the valley.");
         }
-        if (adjustable) {
-            ImGui::SliderInt("Valley wall slope (deg)", &relief.valleySlope, ReliefSettings::minValleySlope,
-                             ReliefSettings::maxValleySlope, "%d", clamp);
-            ImGui::SliderInt("Max valley wall height (m)", &relief.valleyHeight, ReliefSettings::minHeight,
-                             ReliefSettings::maxHeight, "%d", clamp);
-        }
+        ImGui::SliderInt("Valley wall slope (deg)", &relief.valleySlope, ReliefSettings::minValleySlope,
+                         ReliefSettings::maxValleySlope, "%d", clamp);
+        ImGui::SliderInt("Max valley wall height (m)", &relief.valleyHeight, ReliefSettings::minHeight,
+                         ReliefSettings::maxHeight, "%d", clamp);
         break;
     default: break;
     }
 }
 
-void DrawTerrainSettings()
+void DrawLandscapeSelection()
 {
-    DrawBiomeSelection();
-    if (settings.generatorVersion < map_generator::latestGeneratorVersion && ImGui::Button("Use current generator")) {
-        settings.generatorVersion = map_generator::latestGeneratorVersion;
-        settings.islands.areaKm2 = settings.islands.minimumAreaKm2 = 0.0f;
-        const auto range = map_generator::WaterLimits(settings);
-        settings.waterPercent = std::clamp(settings.waterPercent, range.minimum, range.maximum);
-    }
-    ImGui::Spacing();
     using map_generator::Landscape;
-    const auto selected = static_cast<std::size_t>(settings.landscape);
+    const auto selected = settings.landscape;
     const auto& presets = map_generator::landscapePresets;
-    const auto firstPreset = static_cast<std::size_t>(defaultLandscape);
-    if (ImGui::BeginCombo("Landscape", presets[selected].name)) {
-        for (std::size_t row = 0; row < presets.size(); ++row) {
-            const auto index = row == 0 ? firstPreset : row <= firstPreset ? row - 1 : row;
-            // Keep Mainland available to shared setups that already use it.
-            const auto landscape = static_cast<Landscape>(index);
-            if (landscape == Landscape::Mainland || landscape == Landscape::HighBasin) continue;
-            const auto& preset = presets[index];
-            if (ImGui::Selectable(preset.name, index == selected) && index != selected) {
-                settings.landscape = static_cast<Landscape>(index);
+    ImGui::SetNextItemWidth(170.0f);
+    if (!ImGui::BeginCombo("Landscape", presets[static_cast<std::size_t>(selected)].name)) return;
+
+    const auto drawOptions = [&](const char* label, std::initializer_list<Landscape> landscapes) {
+        ImGui::SeparatorText(label);
+        for (const auto landscape : landscapes) {
+            const auto& preset = presets[static_cast<std::size_t>(landscape)];
+            if (ImGui::Selectable(preset.name, landscape == selected) && landscape != selected) {
+                settings.landscape = landscape;
                 settings.generatorVersion = map_generator::latestGeneratorVersion;
                 settings.islands.areaKm2 = settings.islands.minimumAreaKm2 = 0.0f;
                 settings.waterPercent = preset.waterPercent;
                 settings.coastPercent = preset.coastPercent;
             }
-            if (index == selected) ImGui::SetItemDefaultFocus();
+            if (landscape == selected) ImGui::SetItemDefaultFocus();
         }
-        ImGui::EndCombo();
+    };
+    drawOptions("Inland water", {Landscape::Rivers, Landscape::Classic});
+    drawOptions("Coasts and islands", {Landscape::SplitMainland, Landscape::Archipelago, Landscape::Peninsula,
+                                      Landscape::Atoll, Landscape::Fjord, Landscape::Isthmus, Landscape::RiverDelta});
+    drawOptions("Relief", {Landscape::MountainSpine, Landscape::MountainRanges, Landscape::MesaCountry,
+                           Landscape::VolcanicCaldera, Landscape::RiftValley});
+    ImGui::EndCombo();
+}
+
+bool HasShores(bool reliefLandform)
+{
+    using map_generator::Landscape;
+    return !reliefLandform ||
+        (settings.landscape == Landscape::RiftValley && settings.shape.riftRiver) ||
+        (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion &&
+         settings.relief.mesaRivers > 0) ||
+        (settings.landscape == Landscape::MountainRanges && (settings.relief.rangeRivers > 0 || settings.waterPercent > 0));
+}
+
+void DrawWaterSettings(bool lakesOnly, bool reliefLandform)
+{
+    using map_generator::Landscape;
+    using map_generator::LandscapeShapeSettings;
+    using map_generator::ReliefSettings;
+    if (settings.landscape == Landscape::Rivers &&
+        settings.generatorVersion >= map_generator::landscapeShapeControlsVersion) {
+        ImGui::SliderInt("River count", &settings.shape.rivers, 1, LandscapeShapeSettings::maxRivers, "%d", clamp);
+    } else if (settings.landscape == Landscape::RiverDelta &&
+               settings.generatorVersion >= map_generator::landscapeShapeControlsVersion) {
+        ImGui::SliderInt("Delta arms", &settings.shape.deltaArms, 1, LandscapeShapeSettings::maxDeltaArms, "%d", clamp);
+    } else if (settings.landscape == Landscape::MountainRanges && lakesOnly) {
+        ImGui::SliderInt("River count", &settings.relief.rangeRivers, 0, ReliefSettings::maxRangeRivers, "%d", clamp);
+    } else if (settings.landscape == Landscape::MesaCountry &&
+               settings.generatorVersion >= map_generator::reliefControlsVersion) {
+        ImGui::SliderInt("River count", &settings.relief.mesaRivers, 0, ReliefSettings::maxMesaRivers, "%d", clamp);
+    } else if (settings.landscape == Landscape::RiftValley &&
+               settings.generatorVersion >= map_generator::landscapeShapeControlsVersion) {
+        ImGui::Checkbox("River on valley floor", &settings.shape.riftRiver);
     }
-    const bool reliefLandform = map_generator::UsesLandformRelief(settings.landscape);
-    const bool lakesOnly = map_generator::UsesLakeCoverage(settings);
+
     if (!reliefLandform || lakesOnly) {
         const auto range = map_generator::WaterLimits(settings);
-        ImGui::SliderInt("Water coverage (%)", &settings.waterPercent, range.minimum, range.maximum, "%d", clamp);
+        ImGui::SliderInt(lakesOnly ? "Lake coverage (%)" : "Water coverage (%)", &settings.waterPercent,
+                         range.minimum, range.maximum, "%d", clamp);
         if (previewTexture && ImGui::IsItemHovered()) {
             if (lakesOnly) {
                 ImGui::SetTooltip("Lake coverage range: %d to %d%%\nLakes: %.1f%%\nTotal water: %.1f%%",
@@ -1132,28 +1165,8 @@ void DrawTerrainSettings()
         if (settings.landscape == Landscape::Classic || settings.generatorVersion < map_generator::landscapeBorderVersion) {
             ImGui::SliderInt("Coastal border (%)", &settings.coastPercent, 0, 100, "%d", clamp);
         }
-        if (settings.landscape == Landscape::Archipelago && settings.generatorVersion >= map_generator::islandControlsVersion) {
-            DrawIslandSettings();
-        }
     }
-    DrawLandscapeShapeSettings();
-    ImGui::SliderInt("Base ground height (m)", &settings.groundBaseHeight,
-                     TerrainSetup::minGroundBaseHeight, TerrainSetup::maxGroundBaseHeight, "%d", clamp);
-    ImGui::SetItemTooltip("Sets the height of flat ground above the water level.");
-    if (settings.generatorVersion >= map_generator::groundVariationVersion) {
-        ImGui::SliderInt("Ground height variation (m)", &settings.groundVariation,
-                         0, TerrainSetup::maxGroundVariation, "%d", clamp);
-        ImGui::SetItemTooltip("Varies the height of open ground. Set to 0 for flat plains.");
-    }
-    if (settings.generatorVersion >= map_generator::hillFormationsVersion) {
-        ImGui::SliderInt("Hill coverage (%)", &settings.hillCoverage, 0, 100, "%d", clamp);
-        ImGui::SetItemTooltip("Sets the share of ordinary land covered by irregular hill formations.");
-    }
-    const bool hasLandformRiver = (settings.landscape == Landscape::RiftValley && settings.shape.riftRiver) ||
-        (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion &&
-         settings.relief.mesaRivers > 0) ||
-        (settings.landscape == Landscape::MountainRanges && (settings.relief.rangeRivers > 0 || settings.waterPercent > 0));
-    if (reliefLandform && !hasLandformRiver) return;
+    if (!HasShores(reliefLandform)) return;
     using map_generator::BeachSettings;
     auto& beach = settings.beach;
     int beachMode = beach.varied ? 1 : 0;
@@ -1171,11 +1184,61 @@ void DrawTerrainSettings()
         ImGui::SliderFloat("Beach angle (deg)", &beach.fixedAngle, BeachSettings::minAllowedAngle,
                            BeachSettings::maxAllowedAngle, "%.2f", clamp);
     }
+}
+
+void DrawGroundSettings(bool reliefLandform)
+{
+    ImGui::SliderInt("Base ground height (m)", &settings.groundBaseHeight,
+                     TerrainSetup::minGroundBaseHeight, TerrainSetup::maxGroundBaseHeight, "%d", clamp);
+    ImGui::SetItemTooltip("Sets the height of flat ground above the water level.");
+    if (settings.generatorVersion >= map_generator::groundVariationVersion) {
+        ImGui::SliderInt("Ground height variation (m)", &settings.groundVariation,
+                         0, TerrainSetup::maxGroundVariation, "%d", clamp);
+        ImGui::SetItemTooltip("Varies the height of open ground. Set to 0 for flat plains.");
+    }
+    if (settings.generatorVersion >= map_generator::hillFormationsVersion) {
+        ImGui::SliderInt("Hill coverage (%)", &settings.hillCoverage, 0, 100, "%d", clamp);
+        ImGui::SetItemTooltip("Sets the share of ordinary land covered by irregular hill formations.");
+    }
     if (settings.generatorVersion < map_generator::hillFormationsVersion && !reliefLandform) {
         ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
         ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
         ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
     }
+}
+
+void DrawTerrainSettings()
+{
+    using map_generator::Landscape;
+    DrawLandscapeSelection();
+    DrawBiomeSelection();
+    if (settings.generatorVersion < map_generator::latestGeneratorVersion && ImGui::Button("Use current generator")) {
+        settings.generatorVersion = map_generator::latestGeneratorVersion;
+        settings.islands.areaKm2 = settings.islands.minimumAreaKm2 = 0.0f;
+        const auto range = map_generator::WaterLimits(settings);
+        settings.waterPercent = std::clamp(settings.waterPercent, range.minimum, range.maximum);
+    }
+
+    const bool hasShape = HasLandscapeShape();
+    if (hasShape && ImGui::CollapsingHeader("Landscape shape", ImGuiTreeNodeFlags_DefaultOpen)) {
+        DrawLandscapeShapeSettings();
+    }
+
+    const bool reliefLandform = map_generator::UsesLandformRelief(settings.landscape);
+    const bool lakesOnly = map_generator::UsesLakeCoverage(settings);
+    const bool hasRiverControl =
+        (settings.landscape == Landscape::RiftValley &&
+         settings.generatorVersion >= map_generator::landscapeShapeControlsVersion) ||
+        (settings.landscape == Landscape::MesaCountry &&
+         settings.generatorVersion >= map_generator::reliefControlsVersion);
+    if (lakesOnly || hasRiverControl || HasShores(reliefLandform)) {
+        static std::optional<bool> waterOpen;
+        ImGui::SetNextItemOpen(waterOpen.value_or(!hasShape));
+        const bool open = ImGui::CollapsingHeader("Water and shores");
+        if (ImGui::IsItemToggledOpen()) waterOpen = open;
+        if (open) DrawWaterSettings(lakesOnly, reliefLandform);
+    }
+    if (ImGui::CollapsingHeader("Ground")) DrawGroundSettings(reliefLandform);
 }
 
 void DrawAdvancedDeposits()
@@ -1377,28 +1440,46 @@ PanelSize WindowSize()
 
 Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
 {
-    const auto [stacked, legendBeside, settingsWidth, imageSize, width] = GetWorkspaceLayout();
-    if (!ImGui::BeginTable("Map workspace", stacked ? 1 : 2, ImGuiTableFlags_SizingFixedFit, {width, 0})) {
-        return escapePressed ? Action::Escape : Action::KeepOpen;
-    }
-    ImGui::TableSetupColumn("Settings", ImGuiTableColumnFlags_WidthFixed, settingsWidth);
-    if (!stacked) ImGui::TableSetupColumn("Preview", ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableNextRow();
-    ImGui::TableSetColumnIndex(0);
-    ImGui::BeginDisabled(generating || test_map_handoff::Armed());
-    ImGui::PushItemWidth(170.0f);
-    ImGui::BeginGroup();
-    EditSeed();
-    DrawSharingControls();
+    const auto layout = GetWorkspaceLayout();
+    const auto& style = ImGui::GetStyle();
+    const float footerHeight = 28.0f + ImGui::GetTextLineHeightWithSpacing() * 3.0f + style.ItemSpacing.y * 3.0f;
+    const float bodyHeight = std::max(ImGui::GetFrameHeight(), ImGui::GetContentRegionAvail().y - footerHeight);
+    const float settingsWidth = layout.stacked ? 0.0f : layout.settingsWidth;
+    const bool drawSettings = ImGui::BeginChild("Settings", {settingsWidth, bodyHeight});
     std::uint64_t seed = 0;
-    const bool validSeed = map_generator::ParseSeed(seedText, seed);
-    ImGui::Spacing();
-    DrawSettingsTabs(validSeed);
-    ImGui::EndGroup();
-    const bool editing = ImGui::IsItemActive();
-    ImGui::PopItemWidth();
-    ImGui::EndDisabled();
+    bool editing = false;
+    if (drawSettings) {
+        ImGui::BeginDisabled(generating || test_map_handoff::Armed());
+        const float labelWidth = ImGui::CalcTextSize("Ground height variation (m)").x + style.ItemInnerSpacing.x;
+        ImGui::PushItemWidth(std::clamp(ImGui::GetContentRegionAvail().x - labelWidth, 64.0f, 170.0f));
+        ImGui::BeginGroup();
+        DrawSettingsTabs(map_generator::ParseSeed(seedText, seed));
+        if (ImGui::CollapsingHeader("Seed and setup")) {
+            EditSeed();
+            DrawSharingControls();
+        }
+        ImGui::EndGroup();
+        editing = ImGui::IsItemActive();
+        ImGui::PopItemWidth();
+        ImGui::EndDisabled();
 
+        if (layout.stacked) {
+            ImGui::Spacing();
+            DrawPreview(std::min(layout.imageSize, ImGui::GetContentRegionAvail().x), false);
+        }
+    }
+    ImGui::EndChild();
+    if (!layout.stacked) {
+        ImGui::SameLine();
+        if (ImGui::BeginChild("Map preview", {0.0f, bodyHeight})) {
+            const float legendWidth = layout.legendBeside ? 180.0f : 0.0f;
+            const float imageSize = std::min(layout.imageSize, ImGui::GetContentRegionAvail().x - legendWidth);
+            DrawPreview(imageSize, layout.legendBeside);
+        }
+        ImGui::EndChild();
+    }
+
+    const bool validSeed = map_generator::ParseSeed(seedText, seed);
     auto setup = settings;
     if (validSeed) setup.seed = seed;
     const MapSettings current{setup, depositSettings, customsSettings, biomeSettings};
@@ -1407,7 +1488,10 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
     const bool shortage = needsApproval && previewCustoms.Shortage();
     const bool canLaunchBiome = test_map_handoff::BiomeAvailable(biomeSettings);
     const bool needsEmptyMap = canLaunchBiome && !test_map_handoff::EmptyMapSelected();
-    ImGui::Spacing();
+    ImGui::Separator();
+    const bool backPressed = ImGui::Button("Back", {110.0f, 28.0f});
+    if (escapePressed || backPressed) return escapePressed ? Action::Escape : Action::Back;
+    ImGui::SameLine();
     if (test_map_handoff::Armed()) {
         if (ImGui::Button("Cancel launch")) {
             test_map_handoff::Cancel();
@@ -1420,11 +1504,15 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         }
     } else {
         ImGui::BeginDisabled(!valid || !canLaunchBiome || needsEmptyMap);
-        if (needsApproval) {
-            if (ImGui::Button(shortage ? "Use available sites" : "Generate without road access")) Run({current, true, true});
-        } else if (ImGui::Button("Generate")) {
-            Run({current, true, false});
-        }
+        const ImVec4 accent = ImGui::GetStyleColorVec4(ImGuiCol_CheckMark);
+        ImGui::PushStyleColor(ImGuiCol_Text, {1.0f, 0.96f, 0.90f, 1.0f});
+        ImGui::PushStyleColor(ImGuiCol_Button, accent);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, {0.64f, 0.24f, 0.20f, 1.0f});
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, {0.43f, 0.13f, 0.10f, 1.0f});
+        const char* label = !needsApproval ? "Generate" :
+            shortage ? "Use available sites" : "Generate without road access";
+        if (ImGui::Button(label, {0.0f, 28.0f})) Run({current, true, needsApproval});
+        ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
     }
     if (!valid) ImGui::TextDisabled("Check the seed and map settings.");
@@ -1438,21 +1526,11 @@ Action Draw(ID3D11Device* device, const TsmHost& host, bool escapePressed)
         ImGui::TextWrapped("%s", launchError);
         ImGui::PopTextWrapPos();
     }
-    ImGui::Spacing();
-    const bool backPressed = ImGui::Button("Back", {110, 28});
-    if (escapePressed || backPressed) {
-        ImGui::EndTable();
-        return escapePressed ? Action::Escape : Action::Back;
-    }
     if (valid && !editing && !generating && !test_map_handoff::Armed()) RefreshPreview(current);
     // While a control is active, only values from the last request can update the preview.
     const bool ready = editing && requestedSettings
         ? ReadResult(device, host, *requestedSettings, true)
         : ReadResult(device, host, current, valid);
-    if (stacked) ImGui::TableNextRow();
-    ImGui::TableSetColumnIndex(stacked ? 0 : 1);
-    DrawPreview(imageSize, legendBeside);
-    ImGui::EndTable();
     return ready ? Action::Launch : Action::KeepOpen;
 }
 

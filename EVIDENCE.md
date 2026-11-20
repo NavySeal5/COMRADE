@@ -1460,3 +1460,14 @@ Generator 41 adds **Deposits on the ranges only**. Setup format 21 stores this s
 | Windows x64 build | Pass | The DLL in build/tesmio-setup-files/plugins has SHA-256 ed5294ca5cbb5b940120db8066c524ff46e03e21cbfe9be933d4580452df3b82. The DLL includes the local deposit spacing edit. |
 | Local file checks | Pass | build/setup-file-check/check.cmd checked a settings round trip with a Unicode filename. It also checked replacement, invalid content, missing paths, failed replacement, and the 8 KiB size limit. |
 | In-game file dialogs and preview | Pending | Open the advanced panel from Random Map Settings. Set a seed, landscape, and deposit options. Save a setup, change the settings, and load the file. Check that the settings and preview return. Restart the game and load the same file. Cancel the file dialog and try an invalid JSON file. Check that both actions keep the current settings. |
+
+### Grouped left control panel in 0.28.14
+
+The Terrain tab shows Landscape and Biome before the settings groups. Seed and setup follows the active tab. The settings scroll above the footer. The preview and legend stay beside the controls when space permits.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-grouped-panel/plugins has SHA-256 `d4d1b13940690a84544e2454ad2d900e5fc980e7f63da5756e5cf0eafcba631c`. The test DLL includes the local deposit spacing edit. |
+| Local panel check | Pass | The ImGui check at 640 × 480 verified the default group states for Rivers, Mountain spine, Mountain ranges, Archipelago, and Lake. It verified the Rift valley shore controls with the river off and on, and checked both beach slope modes. It loaded a generator 40 High basin setup and checked the name, rim controls, and Use current generator action. Back and Generate appeared below Seed and setup. |
+| Setup files and legacy terrain | Pass | The setup file checks passed. Nine legacy setup round trips for High basin, Mesa country, and Volcanic caldera kept their terrain. |
+| In-game panel | Pending | Run the grouped-panel test runtime. Check the selector groups, group states, keyboard navigation at the smallest game window size, preview updates after seed edits and setup loads, and footer access while scrolling. Load build/grouped-panel-check/high-basin.json to check the High basin controls. |
