@@ -26,7 +26,8 @@ inline constexpr int windingMountainRangesVersion = 25;
 inline constexpr int groundVariationVersion = 26;
 inline constexpr int valleyWidthVersion = 27;
 inline constexpr int mountainRiversVersion = 28;
-inline constexpr int latestGeneratorVersion = mountainRiversVersion;
+inline constexpr int mesaProfilesVersion = 29;
+inline constexpr int latestGeneratorVersion = mesaProfilesVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,

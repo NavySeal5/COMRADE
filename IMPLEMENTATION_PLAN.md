@@ -31,7 +31,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | River on valley floor | In **Rift valley**, add one river along the valley floor. The checkbox starts off. The beach slope controls set the bank angle. |
 | Spine and rim controls | Set the height above the plain, width, and direction of the long axis. **Auto** selects the direction from the seed. Use **Deposits on the spine only** or **Deposits on the rim only** to keep full patches on raised ground. |
 | Mountain ranges controls | Set 2 to 8 ranges, a maximum height of 40 to 440 m above the plain, a target width of 0.5 to 2.5 km, and a target length of 2 to 25 km along the ridge. The seed varies each ridge. Ranges can be shorter or narrower where space is limited. |
-| Mesa country controls | Set 0 to 3 rivers, 1 to 12 plateaus, and the maximum plateau height above the plain. The seed sets the heights of the other plateaus below that maximum. |
+| Mesa country controls | Set 0 to 3 rivers, 1 to 12 plateaus, and the maximum plateau height above the plain. The seed varies the footprint, height, and wall profile of the plateaus. |
 | Rift valley controls | Set the floor width from 1 to 8 km, the nominal wall slope, and the maximum wall height above the floor. A lower angle gives a more gradual slope. The width and height vary along the valley. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
 | Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |

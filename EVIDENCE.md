@@ -1261,3 +1261,14 @@ Generator 28 adds a river count of 0 to 3 to **Mountain ranges**. The preset use
 | Windows x64 build | Pass | Built version 0.25.0. SHA-256 `1e068de6570e0a8af77e50de30b88404b74446a97ceb35bd8e70a74a8888f684`. |
 | Rivers, lakes, and sharing | Pass in local checks | Tested 96 layouts across eight seeds, zero to three rivers, and lake targets of 0%, 18%, and 38%. The water layout and bed elevations matched **Rivers** for the same river and lake settings. The dry layout matched generator 27. Setup sharing preserved the settings. |
 | In-game generation | Pending | Select **Mountain ranges**, set three rivers and 10% lake coverage, and inspect the river crossings, banks, and ridge valleys. |
+
+### Mesa plateau shapes in 0.25.1
+
+Generator 29 varies plateau size, height, direction, outline, and wall slope. Some plateaus have a shelf below the flat top. Earlier generator versions use their original plateau shapes.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `7a0b53e5b44bc763bf755ebddac4a765dfe278c3122cfbcfffe31bed47bb9756` matches the DLL in `build/tesmio-mesa-profiles/plugins`. |
+| Mesa terrain | Pass in local checks | All 576 Mesa layouts met their plateau count, peak height, and river mouth checks. The flat tops varied in height. The new shapes changed the terrain at fixed seeds and settings. |
+| Combined preview and terrain | Pass in local checks | All 96 Mountain ranges river cases passed again. The terrain panel refreshed the preview when river and lake settings changed. Full map data passed the test handoff. |
+| In-game generation | Pending | Preview **Mesa country** at seed `59` with six plateaus. Check their outlines and side profiles. Use **Mountain ranges** with three rivers and 10% lake coverage for the waterways check. |

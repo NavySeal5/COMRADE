@@ -1850,6 +1850,41 @@ void VaryPlainHeight(const TerrainSetup& setup, TerrainLayout& layout)
     }
 }
 
+void RaiseMesa(Point centre, float radius, float rise, std::uint64_t seed, std::vector<float>& relief)
+{
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    constexpr float turn = 2.0f * std::numbers::pi_v<float>;
+    const float rotation = turn * draw();
+    const float sine = std::sin(rotation), cosine = std::cos(rotation);
+    const float aspect = std::lerp(0.48f, 0.98f, draw());
+    const float wallWidth = std::lerp(0.24f, 0.58f, draw());
+    const float shelf = draw() < 0.45f ? std::lerp(0.30f, 0.66f, draw()) : 0.0f;
+    const float bendPhase = turn * draw(), lobePhase = turn * draw();
+    const float bend = std::lerp(0.025f, 0.10f, draw());
+    const float lobes = std::lerp(0.04f, 0.12f, draw());
+    const float corners = std::lerp(0.0f, 0.055f, draw());
+    const auto detailSeed = Next(seed);
+    const int extent = static_cast<int>(std::ceil(radius));
+    for (int y = centre.y - extent; y <= centre.y + extent; ++y) {
+        for (int x = centre.x - extent; x <= centre.x + extent; ++x) {
+            const float dx = (x - centre.x) / radius, dy = (y - centre.y) / radius;
+            if (dx * dx + dy * dy >= 1.0f) continue;
+            const float along = dx * cosine + dy * sine;
+            const float across = (dy * cosine - dx * sine) / aspect;
+            const float angle = std::atan2(across, along);
+            const float outline = std::min(1.0f, 0.86f + bend * std::sin(angle + bendPhase) +
+                lobes * std::sin(3.0f * angle + lobePhase) + corners * std::cos(4.0f * angle) +
+                0.045f * (Noise(detailSeed, x, y, 9) - 0.5f));
+            const float edge = std::hypot(along, across) / outline;
+            const float wall = Smooth((1.0f - edge) / wallWidth);
+            const float innerWall = Smooth((1.0f - 0.45f * wallWidth - edge) / (0.55f * wallWidth));
+            const float height = rise * std::lerp(wall, innerWall, shelf);
+            auto& elevation = relief[Index(x, y)];
+            elevation = std::max(elevation, height);
+        }
+    }
+}
+
 std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
 {
     std::vector<float> toRiver;
@@ -1873,8 +1908,9 @@ std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>
     const float radiusLimit = std::min(27.0f, 66.0f / std::sqrt(static_cast<float>(setup.relief.plateaus)));
     std::vector<float> relief(size * size);
     const auto detailSeed = Next(seed);
+    const bool varied = setup.generatorVersion >= mesaProfilesVersion;
     for (int i = 0; i < setup.relief.plateaus; ++i) {
-        const float targetRadius = radiusLimit * std::lerp(0.76f, 1.0f, draw());
+        const float targetRadius = radiusLimit * std::lerp(varied ? 0.58f : 0.76f, varied ? 1.12f : 1.0f, draw());
         const auto score = [&](const Site& site) {
             return site.clearance >= 6.0f ? std::min(targetRadius, site.clearance) + 5.0f * site.preference : -1.0f;
         };
@@ -1883,14 +1919,19 @@ std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>
         if (radius < 6.0f) break;
 
         const auto [cx, cy] = best->centre;
-        const float rise = setup.relief.plateauHeight * (i == 0 ? 1.0f : std::lerp(0.65f, 0.95f, draw()));
-        const int extent = static_cast<int>(std::ceil(radius));
-        for (int y = cy - extent; y <= cy + extent; ++y) {
-            for (int x = cx - extent; x <= cx + extent; ++x) {
-                const float distance = std::hypot(static_cast<float>(x - cx), 1.17f * (y - cy));
-                const float edge = distance / radius + 0.16f * Noise(detailSeed, x, y, 12);
-                auto& elevation = relief[Index(x, y)];
-                elevation = std::max(elevation, rise * Smooth((1.0f - edge) / 0.42f));
+        const float rise = setup.relief.plateauHeight * (i == 0 ? 1.0f :
+            std::lerp(varied ? 0.48f : 0.65f, varied ? 0.97f : 0.95f, draw()));
+        if (varied) {
+            RaiseMesa({cx, cy}, radius, rise, Next(seed), relief);
+        } else {
+            const int extent = static_cast<int>(std::ceil(radius));
+            for (int y = cy - extent; y <= cy + extent; ++y) {
+                for (int x = cx - extent; x <= cx + extent; ++x) {
+                    const float distance = std::hypot(static_cast<float>(x - cx), 1.17f * (y - cy));
+                    const float edge = distance / radius + 0.16f * Noise(detailSeed, x, y, 12);
+                    auto& elevation = relief[Index(x, y)];
+                    elevation = std::max(elevation, rise * Smooth((1.0f - edge) / 0.42f));
+                }
             }
         }
         for (auto& site : sites) {
