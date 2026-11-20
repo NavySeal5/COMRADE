@@ -1089,8 +1089,8 @@ void DrawTerrainSettings()
     }
     DrawLandscapeShapeSettings();
     ImGui::SliderInt("Base ground height (m)", &settings.groundBaseHeight,
-                     0, TerrainSetup::maxGroundBaseHeight, "%d", clamp);
-    ImGui::SetItemTooltip("Sets the height of flat ground above the water level. The generator adds 0.25 m.");
+                     TerrainSetup::minGroundBaseHeight, TerrainSetup::maxGroundBaseHeight, "%d", clamp);
+    ImGui::SetItemTooltip("Sets the height of flat ground above the water level.");
     if (settings.generatorVersion >= map_generator::groundVariationVersion) {
         ImGui::SliderInt("Ground height variation (m)", &settings.groundVariation,
                          0, TerrainSetup::maxGroundVariation, "%d", clamp);

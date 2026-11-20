@@ -1442,3 +1442,11 @@ Generator 41 adds **Deposits on the ranges only**. Setup format 21 stores this s
 | Terrain | Pass | Checked flat ground at 0.25, 32.25, 57.25, and 100.25 m. Also checked Mountain spine, water coverage and underwater heights, and ground variation at the minimum base height. |
 | Setup sharing | Pass | The selected height survived a copy and paste. Format 20 kept the original 32.25 m terrain. The decoder rejected a fractional height and values outside the allowed range. |
 | In-game terrain | Pending | Open the advanced Terrain panel. Set hills and ground variation to 0. Set **Base ground height (m)** to 57, then generate a map and check the elevation of flat ground. |
+
+### Minimum base ground height in 0.28.12
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The test DLL in build/tesmio-min-base-height/plugins has SHA-256 be522f9753423c2793004a0a8966544e142b2513d1660b28981dc8745759e100. It includes the local deposit spacing edit. |
+| Minimum height | Pass | A selection of 2 m produced flat ground at 2.25 m and survived setup sharing. Setup validation rejected 0 and 1 m. The default, upper limit, water, variation, and relief checks also passed. |
+| Game control | Pending | Check that the Terrain slider stops at 2 m and the tooltip describes the base height. Generate a flat map at the minimum and check its elevation. |

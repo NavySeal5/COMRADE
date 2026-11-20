@@ -38,7 +38,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Hill coverage (%) | Approximate share of ordinary land covered by irregular hill formations. The seed controls clusters of connected ridges, ravines, broad peaks, and sharp peaks. Set 0 for no added hills. Hills stay clear of the main landscape shape, water, and shores. |
 | Rocky slope texture | Use the final game heightmap to find dry slopes of 24 degrees or more. Apply gravel to about 92 to 95% of those slopes and leave small gaps. This applies to every landscape. |
 | Relief landform surfaces | **Mountain spine** keeps one main ridge with seed-based branches, peaks, saddles, and ravines. **Mountain ranges**, **Mesa country**, and **Rift valley** keep their main shapes and add the same seed-based surface relief. |
-| Base ground height (m) | Set the height of flat ground above the water level from 0 to 100 m in whole metres. The default is 32 m. The generator adds 0.25 m. |
+| Base ground height (m) | Set the height of flat ground above the water level from 2 to 100 m in whole metres. The default is 32 m. The generator adds 0.25 m. |
 | Ground height variation (m) | Vary the elevation of ordinary dry ground by up to 30 m above or below the base height. Set 0 for flat plains. Blend the variation into the existing landforms, shores, and border approaches. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
 | Deposit count | Target number of patches for each resource, from 1 to 20. Use the resource checkbox to turn off its deposits. |

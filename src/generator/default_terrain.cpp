@@ -2788,7 +2788,8 @@ bool IsValid(const TerrainSetup& setup)
     const auto waterRange = WaterLimits(setup);
     return setup.waterPercent >= waterRange.minimum && setup.waterPercent <= waterRange.maximum &&
            setup.coastPercent >= 0 && setup.coastPercent <= 100 &&
-           setup.groundBaseHeight >= 0 && setup.groundBaseHeight <= TerrainSetup::maxGroundBaseHeight &&
+           setup.groundBaseHeight >= TerrainSetup::minGroundBaseHeight &&
+           setup.groundBaseHeight <= TerrainSetup::maxGroundBaseHeight &&
            setup.groundVariation >= 0 && setup.groundVariation <= TerrainSetup::maxGroundVariation &&
            (setup.generatorVersion >= groundVariationVersion || setup.groundVariation == 0) &&
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
