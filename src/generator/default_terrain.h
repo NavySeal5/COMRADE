@@ -28,7 +28,8 @@ inline constexpr int valleyWidthVersion = 27;
 inline constexpr int mountainRiversVersion = 28;
 inline constexpr int mesaProfilesVersion = 29;
 inline constexpr int spineGravelVersion = 30;
-inline constexpr int latestGeneratorVersion = spineGravelVersion;
+inline constexpr int hillFormationsVersion = 31;
+inline constexpr int latestGeneratorVersion = hillFormationsVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -169,6 +170,7 @@ struct TerrainSetup {
     int hillCount = 5;
     int hillHeight = 160;
     int hillSlope = 15;
+    int hillCoverage = 30;
     int generatorVersion = latestGeneratorVersion;
     Landscape landscape = Landscape::Classic;
     BeachSettings beach{};
@@ -223,6 +225,7 @@ struct TerrainLayout {
     float coastPercent = 0;
     float lakePercent = 0;
     int hillCount = 0;
+    float hillCoveragePercent = 0;
     int islandCount = 0;
     int connectedIslandCount = 0;
     int undersizedIslandCount = 0;

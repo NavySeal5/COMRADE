@@ -7,8 +7,8 @@
 
 int wmain(int argc, wchar_t* argv[])
 {
-    if (argc != 8) {
-        std::cerr << "Usage: generate_terrain <output.dds> <seed> <water %> <coast %> <hills> <height m> <slope deg>\n";
+    if (argc != 6) {
+        std::cerr << "Usage: generate_terrain <output.dds> <seed> <water %> <coast %> <hill coverage %>\n";
         return 1;
     }
     const auto digits = [](const wchar_t* arg) {
@@ -24,8 +24,8 @@ int wmain(int argc, wchar_t* argv[])
         std::cerr << "Enter a decimal seed from 0 to 18446744073709551615.\n";
         return 1;
     }
-    int* fields[] = {&setup.waterPercent, &setup.coastPercent, &setup.hillCount, &setup.hillHeight, &setup.hillSlope};
-    for (int i = 0; i < 5; ++i) {
+    int* fields[] = {&setup.waterPercent, &setup.coastPercent, &setup.hillCoverage};
+    for (int i = 0; i < 3; ++i) {
         const auto text = digits(argv[i + 3]);
         const auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), *fields[i]);
         if (error != std::errc{} || end != text.data() + text.size()) {
@@ -36,8 +36,7 @@ int wmain(int argc, wchar_t* argv[])
     if (!map_generator::IsValid(setup)) {
         const auto range = map_generator::WaterLimits(setup);
         std::cerr << "Check the terrain settings. Water " << range.minimum << '-' << range.maximum
-                  << ", coast 0-100, hills 0-12, height 20-"
-                  << map_generator::TerrainSetup::maxHillHeight << ", slope 2-45.\n";
+                  << ", coast 0-100, hill coverage 0-100.\n";
         return 1;
     }
     const auto layout = map_generator::GenerateDefaultTerrain(setup);
@@ -48,6 +47,5 @@ int wmain(int argc, wchar_t* argv[])
     }
     std::cout << "Water estimate " << layout.waterPercent << "%\n"
               << "Coastal border estimate " << layout.coastPercent << "%\n"
-              << "Hills " << layout.hillCount << " of " << setup.hillCount << "\n"
-              << "Maximum hill slope estimate " << layout.maxHillSlope << " degrees\n";
+              << "Hill coverage " << layout.hillCoveragePercent << "% of ordinary land\n";
 }

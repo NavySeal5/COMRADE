@@ -800,7 +800,10 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
     const bool waterMissed = (!reliefLandform || lakesOnly) &&
         std::abs(coverage - static_cast<float>(setup.waterPercent)) >= 0.5f;
     const bool coastMissed = !shapedBorder && std::abs(layout.coastPercent - static_cast<float>(setup.coastPercent)) >= 0.5f;
-    const bool hillsMissed = !reliefLandform && layout.hillCount != setup.hillCount;
+    const bool measuredHillCoverage = setup.generatorVersion >= map_generator::hillFormationsVersion;
+    const bool hillsMissed = measuredHillCoverage
+        ? std::abs(layout.hillCoveragePercent - static_cast<float>(setup.hillCoverage)) >= 8.0f
+        : !reliefLandform && layout.hillCount != setup.hillCount;
     const bool islandsMissed = setup.landscape == Landscape::Archipelago &&
         setup.islands.count > 0 && layout.islandCount != setup.islands.count;
     const bool connectionsMissed = shapedBorder && setup.landscape == Landscape::Archipelago &&
@@ -834,7 +837,12 @@ void DrawPreviewWarning(const TerrainSetup& setup, const TerrainLayout& layout, 
         ImGui::Text("Coastal border, requested %d%%, preview %.1f%%", setup.coastPercent, layout.coastPercent);
     }
     if (hillsMissed) {
-        ImGui::Text("Hill regions, requested %d, preview %d", setup.hillCount, layout.hillCount);
+        if (measuredHillCoverage) {
+            ImGui::Text("Hill coverage, requested %d%%, preview %.1f%%", setup.hillCoverage,
+                        layout.hillCoveragePercent);
+        } else {
+            ImGui::Text("Hill regions, requested %d, preview %d", setup.hillCount, layout.hillCount);
+        }
     }
     if (islandsMissed) {
         ImGui::Text("Islands, requested %d, preview %d", setup.islands.count, layout.islandCount);
@@ -1070,6 +1078,10 @@ void DrawTerrainSettings()
                          0, TerrainSetup::maxGroundVariation, "%d", clamp);
         ImGui::SetItemTooltip("Varies the height of open ground. Set to 0 for flat plains.");
     }
+    if (settings.generatorVersion >= map_generator::hillFormationsVersion) {
+        ImGui::SliderInt("Hill coverage (%)", &settings.hillCoverage, 0, 100, "%d", clamp);
+        ImGui::SetItemTooltip("Sets the share of ordinary land covered by irregular hill formations.");
+    }
     const bool hasLandformRiver = (settings.landscape == Landscape::RiftValley && settings.shape.riftRiver) ||
         (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion &&
          settings.relief.mesaRivers > 0) ||
@@ -1092,10 +1104,11 @@ void DrawTerrainSettings()
         ImGui::SliderFloat("Beach angle (deg)", &beach.fixedAngle, BeachSettings::minAllowedAngle,
                            BeachSettings::maxAllowedAngle, "%.2f", clamp);
     }
-    if (reliefLandform) return;
-    ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
-    ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
-    ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
+    if (settings.generatorVersion < map_generator::hillFormationsVersion && !reliefLandform) {
+        ImGui::SliderInt("Hill regions", &settings.hillCount, 0, 12, "%d", clamp);
+        ImGui::SliderInt("Hill height (m)", &settings.hillHeight, 20, TerrainSetup::maxHillHeight, "%d", clamp);
+        ImGui::SliderInt("Max hill slope (deg)", &settings.hillSlope, 2, 45, "%d", clamp);
+    }
 }
 
 void DrawAdvancedDeposits()

@@ -1755,6 +1755,182 @@ void PlaceMountains(const TerrainSetup& setup, const std::vector<float>& toWater
     layout.maxHillSlope = std::atan(scale * gradient) * degrees;
 }
 
+void PlaceHillFormations(const TerrainSetup& setup, const std::vector<bool>& wet,
+                        const std::vector<float>& toWater, const std::vector<bool>& special,
+                        TerrainLayout& layout)
+{
+    if (setup.hillCoverage <= 0) return;
+
+    std::vector<bool> blocked(size * size, true);
+    std::vector<Point> candidates;
+    int available = 0;
+    for (int y = first + 1; y < last; ++y) {
+        for (int x = first + 1; x < last; ++x) {
+            const int i = Index(x, y);
+            const bool water = !wet.empty() && wet[i];
+            const bool shore = !toWater.empty() && toWater[i] < 9.0f;
+            const bool landform = !special.empty() && special[i];
+            blocked[i] = water || shore || landform || x < first + 3 || x > last - 3 ||
+                         y < first + 3 || y > last - 3;
+            if (!blocked[i]) candidates.push_back({x, y});
+            if (!blocked[i]) ++available;
+        }
+    }
+    if (available == 0) return;
+
+    const auto clearance = DistanceTo(blocked, true);
+    const int target = static_cast<int>(std::lround(available * setup.hillCoverage / 100.0f));
+    if (target == 0) return;
+    auto state = Mix(setup.seed ^ 0xb6c51f72130e4a9dULL);
+    const auto draw = [&] { return static_cast<float>(Next(state) >> 40) / 16777216.0f; };
+    std::vector<bool> covered(size * size);
+    std::vector<float> uplift(size * size);
+    int coveredCount = 0;
+    int formations = 0;
+    std::uint64_t shapeSeed = Next(state);
+    constexpr float turn = 2.0f * std::numbers::pi_v<float>;
+
+    for (int attempt = 0; attempt < 400 && !candidates.empty() && coveredCount < target; ++attempt) {
+        const auto candidate = static_cast<std::size_t>(Next(state) % candidates.size());
+        const Point site = candidates[candidate];
+        candidates[candidate] = candidates.back();
+        candidates.pop_back();
+        const int cx = site.x;
+        const int cy = site.y;
+        const int centre = Index(cx, cy);
+        if (covered[centre] || clearance[centre] < 4.0f) continue;
+
+        const float rotation = turn * draw();
+        const float cosine = std::cos(rotation), sine = std::sin(rotation);
+        const float radiusX = std::lerp(8.0f, 18.0f, draw());
+        const float radiusY = radiusX * std::lerp(0.62f, 1.28f, draw());
+        const float height = std::lerp(80.0f, 250.0f, draw());
+        const float edgePhase = turn * draw();
+        const float edgeAmount = std::lerp(0.08f, 0.23f, draw());
+        const float localTurn = turn * draw();
+        const int radius = static_cast<int>(std::ceil(radiusX * 1.35f));
+        const int side = radius * 2 + 1;
+        std::vector<float> shape(side * side);
+        std::vector<bool> mask(side * side);
+
+        const std::array<RidgePoint, 5> ridge{{
+            {-0.78f, std::lerp(-0.18f, 0.18f, draw())},
+            {-0.42f, std::lerp(-0.48f, 0.48f, draw())},
+            {0.00f, std::lerp(-0.42f, 0.42f, draw())},
+            {0.43f, std::lerp(-0.46f, 0.46f, draw())},
+            {0.80f, std::lerp(-0.20f, 0.20f, draw())}
+        }};
+        const float ridgeWidth = std::lerp(0.065f, 0.14f, draw());
+        struct Segment { RidgePoint a, b; float strength, width; };
+        std::vector<Segment> ridges;
+        for (int i = 0; i < 4; ++i) {
+            ridges.push_back({ridge[i], ridge[i + 1], std::lerp(0.76f, 1.0f, draw()), ridgeWidth});
+        }
+        const int branches = 1 + static_cast<int>(Next(state) % 4);
+        for (int i = 0; i < branches; ++i) {
+            const float x = std::lerp(-0.55f, 0.55f, draw());
+            const float y = std::lerp(-0.35f, 0.35f, draw());
+            const float angle = localTurn + turn * draw();
+            const float length = std::lerp(0.28f, 0.72f, draw());
+            ridges.push_back({{x, y}, {x + std::cos(angle) * length, y + std::sin(angle) * length},
+                              std::lerp(0.48f, 0.84f, draw()), ridgeWidth * std::lerp(0.56f, 0.90f, draw())});
+        }
+        const int broadPeaks = 1 + static_cast<int>(Next(state) % 3);
+        const int sharpPeaks = 1 + static_cast<int>(Next(state) % 4);
+        struct Peak { float x, y, width, height; };
+        std::vector<Peak> peaks;
+        for (int i = 0; i < broadPeaks; ++i) {
+            peaks.push_back({std::lerp(-0.58f, 0.58f, draw()), std::lerp(-0.52f, 0.52f, draw()),
+                             std::lerp(0.24f, 0.50f, draw()), std::lerp(0.30f, 0.72f, draw())});
+        }
+        for (int i = 0; i < sharpPeaks; ++i) {
+            peaks.push_back({std::lerp(-0.65f, 0.65f, draw()), std::lerp(-0.60f, 0.60f, draw()),
+                             std::lerp(0.055f, 0.14f, draw()), std::lerp(0.64f, 1.0f, draw())});
+        }
+        const int ravines = 1 + static_cast<int>(Next(state) % 3);
+        std::vector<Segment> valleys;
+        for (int i = 0; i < ravines; ++i) {
+            const float x = std::lerp(-0.52f, 0.52f, draw());
+            const float y = std::lerp(-0.45f, 0.45f, draw());
+            const float angle = localTurn + turn * draw();
+            const float length = std::lerp(0.28f, 0.64f, draw());
+            valleys.push_back({{x, y}, {x + std::cos(angle) * length, y + std::sin(angle) * length},
+                               std::lerp(0.35f, 0.65f, draw()), std::lerp(0.025f, 0.055f, draw())});
+        }
+
+        for (int dy = -radius; dy <= radius; ++dy) {
+            for (int dx = -radius; dx <= radius; ++dx) {
+                const int x = cx + dx, y = cy + dy;
+                if (x < first || x > last || y < first || y > last) continue;
+                const float rx = (dx * cosine + dy * sine) / radiusX;
+                const float ry = (-dx * sine + dy * cosine) / radiusY;
+                const float angle = std::atan2(ry, rx);
+                const float boundary = 1.0f + edgeAmount * (Noise(shapeSeed, x, y, 11) - 0.5f) * 2.0f +
+                    0.06f * std::sin(3.0f * angle + edgePhase) + 0.045f * std::sin(7.0f * angle - edgePhase);
+                const float radial = std::hypot(rx, ry);
+                const int local = (dy + radius) * side + dx + radius;
+                if (radial >= boundary) continue;
+                const int i = Index(x, y);
+                if (blocked[i]) continue;
+                mask[local] = true;
+                const float nx = rx / boundary, ny = ry / boundary;
+                const float edgeFalloff = Smooth((1.0f - radial / boundary) / 0.30f);
+                const float dome = 0.22f * std::pow(std::max(0.0f, 1.0f - radial / boundary), 0.7f);
+                float ridgeHeight = 0.0f;
+                for (const auto& line : ridges) {
+                    ridgeHeight = std::max(ridgeHeight, line.strength * RidgeFalloff(line.a, line.b, nx, ny, line.width));
+                }
+                float peakHeight = 0.0f;
+                for (const auto& peak : peaks) {
+                    const float distance = std::hypot(nx - peak.x, ny - peak.y);
+                    peakHeight = std::max(peakHeight, peak.height * std::exp(-distance * distance / (peak.width * peak.width)));
+                }
+                float valleyCut = 0.0f;
+                for (const auto& line : valleys) {
+                    valleyCut = std::max(valleyCut, line.strength * RidgeFalloff(line.a, line.b, nx, ny, line.width));
+                }
+                const float detail = 0.82f + 0.36f * Noise(shapeSeed ^ 0x2b87ULL, x, y, 6) +
+                                     0.12f * Noise(shapeSeed ^ 0x610dULL, x, y, 2);
+                const float relief = std::max(dome, std::max(ridgeHeight, peakHeight)) * edgeFalloff;
+                shape[local] = height * std::max(0.0f, relief * detail - valleyCut * edgeFalloff * 0.58f);
+            }
+        }
+
+        bool added = false;
+        for (int dy = -radius; dy <= radius; ++dy) {
+            for (int dx = -radius; dx <= radius; ++dx) {
+                const int x = cx + dx, y = cy + dy;
+                if (x < first || x > last || y < first || y > last) continue;
+                const int local = (dy + radius) * side + dx + radius;
+                if (!mask[local]) continue;
+                const int i = Index(x, y);
+                if (!covered[i]) {
+                    covered[i] = true;
+                    ++coveredCount;
+                    added = true;
+                }
+                const float fade = Smooth(std::min(1.0f, clearance[i] / 5.0f));
+                uplift[i] = std::max(uplift[i], shape[local] * fade);
+            }
+        }
+        if (added) {
+            ++formations;
+            shapeSeed = Next(state);
+        }
+    }
+
+    int eligible = 0;
+    for (int y = first; y <= last; ++y) {
+        for (int x = first; x <= last; ++x) {
+            const int i = Index(x, y);
+            if (!blocked[i]) ++eligible;
+            layout.elevation[i] += uplift[i];
+        }
+    }
+    layout.hillCount = formations;
+    layout.hillCoveragePercent = eligible ? 100.0f * coveredCount / eligible : 0.0f;
+}
+
 float BeachRisePerCell(float angle)
 {
     return std::tan(angle / degrees) * metresPerCell;
@@ -2332,6 +2508,7 @@ bool IsValid(const TerrainSetup& setup)
            setup.hillCount >= 0 && setup.hillCount <= 12 &&
            setup.hillHeight >= 20 && setup.hillHeight <= TerrainSetup::maxHillHeight &&
            setup.hillSlope >= 2 && setup.hillSlope <= 45 &&
+           setup.hillCoverage >= 0 && setup.hillCoverage <= 100 &&
            setup.generatorVersion >= 1 && setup.generatorVersion <= latestGeneratorVersion &&
            static_cast<std::size_t>(setup.landscape) < landscapePresets.size() &&
            (static_cast<std::size_t>(setup.landscape) < static_cast<std::size_t>(Landscape::Peninsula) ||
@@ -2385,10 +2562,20 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
     TerrainLayout layout;
     std::vector<bool> wet;
     const bool reliefLandform = UsesLandformRelief(setup.landscape);
+    std::vector<bool> specialTerrain;
     if (reliefLandform) {
         layout.elevation = ShapeLandform(setup, wet, layout);
+        if (setup.generatorVersion >= hillFormationsVersion) {
+            specialTerrain.resize(layout.elevation.size());
+            for (std::size_t i = 0; i < specialTerrain.size(); ++i) {
+                specialTerrain[i] = layout.elevation[i] > 4.0f;
+            }
+        }
         if (wet.empty()) {
             for (auto& height : layout.elevation) height += flatLandHeight;
+            if (setup.generatorVersion >= hillFormationsVersion) {
+                PlaceHillFormations(setup, wet, {}, specialTerrain, layout);
+            }
             VaryPlainHeight(setup, layout);
             return layout;
         }
@@ -2425,6 +2612,9 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
         layout.elevation[i] = wet[i] ? -riseFromWaterline : layout.elevation[i] + riseFromWaterline;
     }
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
+    else if (setup.generatorVersion >= hillFormationsVersion) {
+        PlaceHillFormations(setup, wet, toWater, specialTerrain, layout);
+    }
     else if (!reliefLandform) PlaceMountains(setup, toWater, layout);
     VaryPlainHeight(setup, layout);
     MeasureWater(wet, layout);

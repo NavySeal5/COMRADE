@@ -9,7 +9,7 @@
 namespace map_generator {
 namespace {
 constexpr std::string_view format = "comrade-map";
-constexpr int formatVersion = 18;
+constexpr int formatVersion = 19;
 constexpr std::size_t maxSetupSize = 8192;
 constexpr std::string_view whitespace = " \t\r\n";
 constexpr std::array customsKeys{"road", "roadRail", "largeRoadRail"};
@@ -221,14 +221,17 @@ bool ReadRelief(const Members& terrain, ReliefSettings& relief, int version)
            (version < 18 || Field(fields, "rangeRivers", relief.rangeRivers));
 }
 
-bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version)
+bool ReadTerrain(const Members& root, TerrainSetup& terrain, int version, int generatorVersion)
 {
     Members fields;
     const std::size_t fieldCount = version >= 16 ? 11U : version >= 13 ? 10U : version >= 11 ? 9U : version >= 8 ? 8U :
                                    version >= 6 ? 7U : version >= 5 ? 6U : 5U;
     if (!Field(root, "terrain", fields) || fields.size() != fieldCount ||
         !Field(fields, "waterPercent", terrain.waterPercent) || !Field(fields, "coastPercent", terrain.coastPercent) ||
-        !Field(fields, "hillCount", terrain.hillCount) || !Field(fields, "hillHeight", terrain.hillHeight) ||
+        (version >= 19 && generatorVersion >= hillFormationsVersion
+             ? !Field(fields, "hillCoverage", terrain.hillCoverage)
+             : !Field(fields, "hillCount", terrain.hillCount)) ||
+        !Field(fields, "hillHeight", terrain.hillHeight) ||
         !Field(fields, "hillSlope", terrain.hillSlope) ||
         (version >= 16 && !Field(fields, "groundVariation", terrain.groundVariation))) return false;
     if (version < 6) terrain.beach.fixedAngle = 5.0f;
@@ -370,6 +373,46 @@ std::string EncodeCounts(const CustomsCounts::value_type& counts)
     result.push_back('}');
     return result;
 }
+
+std::string EncodeTerrain(const TerrainSetup& terrain)
+{
+    std::string result{"{"};
+    AppendField(result, "waterPercent", NumberText(terrain.waterPercent));
+    AppendField(result, "coastPercent", NumberText(terrain.coastPercent));
+    if (terrain.generatorVersion >= hillFormationsVersion) {
+        AppendField(result, "hillCoverage", NumberText(terrain.hillCoverage));
+    } else {
+        AppendField(result, "hillCount", NumberText(terrain.hillCount));
+    }
+    AppendField(result, "hillHeight", NumberText(terrain.hillHeight));
+    AppendField(result, "hillSlope", NumberText(terrain.hillSlope));
+    AppendField(result, "groundVariation", NumberText(terrain.groundVariation));
+    AppendField(result, "landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id));
+    AppendField(result, "beach", Object({{"varied", terrain.beach.varied ? "true" : "false"},
+        {"fixedAngle", NumberText(terrain.beach.fixedAngle)}, {"minAngle", NumberText(terrain.beach.minAngle)},
+        {"maxAngle", NumberText(terrain.beach.maxAngle)}}));
+    AppendField(result, "islands", Object({{"count", NumberText(terrain.islands.count)},
+        {"areaKm2", NumberText(terrain.islands.areaKm2)}, {"gapKm", NumberText(terrain.islands.gapKm)},
+        {"minimumAreaKm2", NumberText(terrain.islands.minimumAreaKm2)},
+        {"borderConnections", NumberText(terrain.islands.borderConnections)}}));
+    AppendField(result, "shape", Object({{"atollBridges", NumberText(terrain.shape.atollBridges)},
+        {"deltaArms", NumberText(terrain.shape.deltaArms)}, {"rivers", NumberText(terrain.shape.rivers)},
+        {"riftRiver", terrain.shape.riftRiver ? "true" : "false"}}));
+    const auto& relief = terrain.relief;
+    const auto encodeRidge = [](const RidgeSettings& ridge) {
+        return Object({{"height", NumberText(ridge.height)}, {"widthKm", NumberText(ridge.widthKm)},
+            {"angle", NumberText(ridge.angle)}, {"raisedDepositsOnly", ridge.raisedDepositsOnly ? "true" : "false"}});
+    };
+    AppendField(result, "relief", Object({{"spine", encodeRidge(relief.spine)}, {"basin", encodeRidge(relief.basin)},
+        {"plateaus", NumberText(relief.plateaus)}, {"plateauHeight", NumberText(relief.plateauHeight)},
+        {"mesaRivers", NumberText(relief.mesaRivers)}, {"valleyHeight", NumberText(relief.valleyHeight)},
+        {"valleySlope", NumberText(relief.valleySlope)}, {"ranges", NumberText(relief.ranges)},
+        {"rangeHeight", NumberText(relief.rangeHeight)}, {"rangeWidthKm", NumberText(relief.rangeWidthKm)},
+        {"rangeLengthKm", NumberText(relief.rangeLengthKm)}, {"valleyWidthKm", NumberText(relief.valleyWidthKm)},
+        {"rangeRivers", NumberText(relief.rangeRivers)}}));
+    result.push_back('}');
+    return result;
+}
 }
 
 bool IsValid(const MapSettings& settings)
@@ -392,11 +435,6 @@ std::string EncodeSetup(const MapSettings& settings)
 {
     if (!IsValid(settings)) throw std::invalid_argument("The map setup is invalid.");
     const auto& terrain = settings.setup;
-    const auto& relief = terrain.relief;
-    const auto encodeRidge = [](const RidgeSettings& ridge) {
-        return Object({{"height", NumberText(ridge.height)}, {"widthKm", NumberText(ridge.widthKm)},
-                       {"angle", NumberText(ridge.angle)}, {"raisedDepositsOnly", ridge.raisedDepositsOnly ? "true" : "false"}});
-    };
     const auto& customs = settings.customs;
     const auto& biome = biomes[BiomeIndex(settings.biome)];
     return Object({
@@ -404,32 +442,7 @@ std::string EncodeSetup(const MapSettings& settings)
         {"generatorVersion", NumberText(terrain.generatorVersion)}, {"mapData", Quoted(biome.mapData)},
         {"biome", Quoted(biome.id)},
         {"seed", Quoted(NumberText(terrain.seed))},
-        {"terrain", Object({{"waterPercent", NumberText(terrain.waterPercent)}, {"coastPercent", NumberText(terrain.coastPercent)},
-            {"hillCount", NumberText(terrain.hillCount)}, {"hillHeight", NumberText(terrain.hillHeight)},
-            {"hillSlope", NumberText(terrain.hillSlope)}, {"groundVariation", NumberText(terrain.groundVariation)},
-            {"landscape", Quoted(landscapePresets[static_cast<std::size_t>(terrain.landscape)].id)},
-            {"beach", Object({{"varied", terrain.beach.varied ? "true" : "false"},
-                              {"fixedAngle", NumberText(terrain.beach.fixedAngle)},
-                              {"minAngle", NumberText(terrain.beach.minAngle)},
-                              {"maxAngle", NumberText(terrain.beach.maxAngle)}})},
-            {"islands", Object({{"count", NumberText(terrain.islands.count)},
-                                {"areaKm2", NumberText(terrain.islands.areaKm2)},
-                                {"gapKm", NumberText(terrain.islands.gapKm)},
-                                {"minimumAreaKm2", NumberText(terrain.islands.minimumAreaKm2)},
-                                {"borderConnections", NumberText(terrain.islands.borderConnections)}})},
-            {"shape", Object({{"atollBridges", NumberText(terrain.shape.atollBridges)},
-                               {"deltaArms", NumberText(terrain.shape.deltaArms)},
-                               {"rivers", NumberText(terrain.shape.rivers)},
-                               {"riftRiver", terrain.shape.riftRiver ? "true" : "false"}})},
-            {"relief", Object({{"spine", encodeRidge(relief.spine)}, {"basin", encodeRidge(relief.basin)},
-                                {"plateaus", NumberText(relief.plateaus)}, {"plateauHeight", NumberText(relief.plateauHeight)},
-                                {"mesaRivers", NumberText(relief.mesaRivers)}, {"valleyHeight", NumberText(relief.valleyHeight)},
-                                {"valleySlope", NumberText(relief.valleySlope)}, {"ranges", NumberText(relief.ranges)},
-                                {"rangeHeight", NumberText(relief.rangeHeight)},
-                                {"rangeWidthKm", NumberText(relief.rangeWidthKm)},
-                                {"rangeLengthKm", NumberText(relief.rangeLengthKm)},
-                                {"valleyWidthKm", NumberText(relief.valleyWidthKm)},
-                                {"rangeRivers", NumberText(relief.rangeRivers)}})}})},
+        {"terrain", EncodeTerrain(terrain)},
         {"deposits", EncodeDeposits(settings.deposits)},
         {"hardSteel", Object({{"enabled", settings.deposits.hardSteel ? "true" : "false"},
             {"spacingKm", NumberText(settings.deposits.steelSpacingKm)}})},
@@ -467,7 +480,7 @@ SetupError DecodeSetup(std::string_view text, MapSettings& settings, bool* limit
     std::string seed;
     if (!Field(root, "seed", seed) || !ParseSeed(seed, decoded.setup.seed)) return SetupError::Seed;
     const bool extended = versionOfFormat >= 2;
-    if (root.size() != (extended ? 10U : 9U) || !ReadTerrain(root, decoded.setup, versionOfFormat) ||
+    if (root.size() != (extended ? 10U : 9U) || !ReadTerrain(root, decoded.setup, versionOfFormat, version) ||
         !ReadDeposits(root, decoded.deposits, versionOfFormat) ||
         !ReadCustoms(root, decoded.customs)) return SetupError::Malformed;
 

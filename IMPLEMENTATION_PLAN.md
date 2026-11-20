@@ -34,10 +34,8 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 | Mesa country controls | Set 0 to 3 rivers, 1 to 12 plateaus, and the maximum plateau height above the plain. The seed varies the footprint, height, and wall profile of the plateaus. |
 | Rift valley controls | Set the floor width from 1 to 8 km, the nominal wall slope, and the maximum wall height above the floor. A lower angle gives a more gradual slope. The width and height vary along the valley. |
 | Beach slope | **Fixed** uses one angle above and below the waterline. It starts at 13 degrees. **Varied** uses angles between the selected limits. The map seed controls changes along the shore. The angle controls accept 5 to 45 degrees. |
-| Hill regions | Target number of distinct groups of hills. Give each group a separate footprint. A count of zero uses the base terrain. |
+| Hill coverage (%) | Approximate share of ordinary land covered by irregular hill formations. The seed controls clusters of connected ridges, ravines, broad peaks, and sharp peaks. Set 0 for no added hills. Hills stay clear of the main landscape shape, water, and shores. |
 | Ground height variation (m) | Vary the elevation of ordinary dry ground by up to 30 m above or below the base height. Set 0 for flat plains. Blend the variation into the existing landforms, shores, and border approaches. |
-| Hill height (m) | Target peak height above the local base terrain for each hill region. |
-| Maximum hill slope (°) | Target upper limit for slopes in each hill region after terrain shaping. Measure slope on the final height field. |
 | Deposit availability | An on or off switch for each stock deposit type. Start with coal, iron, oil, uranium, and bauxite. Add gravel through its terrain layer. |
 | Deposit count | Target number of patches for each resource, from 1 to 20. Use the resource checkbox to turn off its deposits. |
 | Deposit richness (%) | Deposit intensity for each type on a 0–100% scale. Check the in-game mine preview at known sample points. |
@@ -58,9 +56,9 @@ Use the stock playable area and its border for map settings. Measure water cover
 - **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** uses inlets with different widths, depths, curves, and branches. The side shores follow the landmass across the playable border.
 - **River delta** has an open sea side and an opposite land side with the river inlet. The seed varies the position of the forks and the curves of the arms.
 - **Rivers** has land along the border between river mouths. Place inland lakes to meet the lake coverage target. A lake can join a river.
-- **Mountain spine** has a high ridge across the map. **High basin** has a broad plain inside a raised rim. **Mesa country** has several flat-topped mesas above a plain. **Volcanic caldera** has a steep inner wall and a gentler outer slope. **Rift valley** has a low corridor between two raised blocks.
+- **Mountain spine** has a high ridge across the map. **High basin** has a broad plain inside a raised rim. **Mesa country** has several flat-topped mesas above a plain. **Volcanic caldera** has a steep inner wall and a gentler outer slope. **Rift valley** has a low corridor between two raised blocks. Set hill coverage to add varied hills to ordinary land outside each main feature.
 - **Mountain ranges** has ridges with different curves, widths, peaks, and tapered ends. Ranges can cross. Each range stays inside the playable border. Select 0 to 3 rivers. Rivers can cross one another, cut through ridges, and join lakes.
-- These elevation presets use their own profiles. The hill controls are unavailable for these presets.
+- Hill formations work with every landscape. They add branching ridges, carved ravines, and varied peaks to ordinary land. Set **Hill coverage** to zero to keep those areas flat.
 
 ## Generation, preview, and sharing rules
 
@@ -95,7 +93,7 @@ Use the stock playable area and its border for map settings. Measure water cover
 - Implement water, coastal border, and hill controls. Sample the same terrain for the menu preview. Keep the preview and final generation off the UI thread during normal use.
 - Add a heightmap export for Landscape Editor tests. Check that the game initializes collision and permits road and building placement on the new terrain.
 
-**Check.** Confirm that a preview creates no map files and loads no world. Compare terrain output from the same setup after a restart. Use feasible inland and coastal reference setups with measured water targets. Change each hill control and record the measured result.
+**Check.** Confirm that a preview creates no map files and loads no world. Compare terrain output from the same setup after a restart. Use feasible inland and coastal reference setups with measured water targets. Compare hill coverage at zero and positive values across the landscapes.
 
 ## Step 4. Prove customs house placement
 

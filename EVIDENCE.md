@@ -1282,3 +1282,15 @@ Generator 30 lets gravel use ordinary dry ground in **Mountain spine** when **De
 | Windows x64 build and test DLL | Pass | SHA-256 `47c307ecc3d34a33a791b648b20dddf21588580626ca92b2d10f8debaafd35b6` matches the DLL in `build/tesmio-spine-gravel/plugins`. |
 | Deposit plans | Pass in local checks | Tested 128 restricted plans across 32 seeds, Mountain spine and High basin, and ground variation at 0 and 30 m. The spine gravel matched the unrestricted gravel plan. 238 patch centres were below the spine elevation limit. The other resource plans and the High basin plans matched generator 29. |
 | In-game generation | Pending | Select **Mountain spine** at seed `1`. Turn on **Deposits on the spine only** and check the gravel overlay on the plains. |
+
+### Irregular hill formations in 0.26.0
+
+Generator 31 adds hills to ordinary land on every landscape. Hill coverage targets the approximate percentage of ordinary dry land with hill formations. The seed creates irregular clusters with branching ridges, separate broad and sharp peaks, carved ravines, and uneven slopes. The formations leave water, shore margins, map edges, and the main feature areas of special landforms clear. Set coverage to 0 for no added hills. The Terrain tab uses one **Hill coverage (%)** control. Setup format 19 stores the setting. The handcrafted examples supplied for this change show branching ridge groups, broad slopes, and mixed peak shapes. The [official map reference](https://wiki.hoodedhorse.com/Workers_Resources_Soviet_Republic/Maps) also shows the game’s flatland-with-hills terrain style.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | Built version 0.26.0. The packaged plugin SHA-256 is `deb2175dcf435988bd0f17a67a97ae952f942b3be45f33f34e6c6a37d4a83e59`. |
+| Landscape coverage and repeatability | Pass in local checks | Checked 0%, 30%, and 70% coverage on all 16 landscape presets with seed 59. The same seed and settings gave identical terrain. Water and coast measurements did not change. At 30%, measured coverage ranged from 30.1% to 36.8%. At 70%, it ranged from 70.0% to 75.1%. |
+| Setup sharing | Pass in local checks | Format 19 round-tripped a Mountain spine setup with hill coverage set to 47%. |
+| Preview and in-game UI | Pending | Check the control and preview. Generate maps to inspect the hills. |
+| In-game terrain | Pending | Load **Lake** and **Mountain spine** with hill coverage at 30%. Compare each with coverage 0. Check ridges, peak shapes, ravines, the main spine, and placement on ordinary land. Also inspect one water-heavy preset such as **Archipelago**. |
