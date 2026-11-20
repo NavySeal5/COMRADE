@@ -1884,10 +1884,12 @@ std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout&
     }
 
     const float radiusLimit = 73.0f / std::sqrt(static_cast<float>(setup.relief.ranges));
+    const bool useSizeControls = setup.generatorVersion >= mountainRangeSizeVersion;
     std::vector<float> relief(size * size);
     float peak = 0.0f;
     for (int i = 0; i < setup.relief.ranges; ++i) {
-        const float desiredRadius = radiusLimit * std::lerp(0.77f, 1.0f, draw());
+        const float lengthVariation = std::lerp(0.77f, 1.0f, draw());
+        const float desiredRadius = radiusLimit * lengthVariation;
         const auto score = [&](const Site& site) {
             return site.clearance >= 14.0f ? std::min(desiredRadius, site.clearance) + 8.0f * site.preference : -1.0f;
         };
@@ -1905,18 +1907,25 @@ std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout&
         const float baseWidth = std::lerp(0.20f, 0.29f, draw());
         const float rise = std::lerp(0.62f, 1.0f, draw());
         const auto detailSeed = Next(seed);
+        const float footprintMetres = radius * metresPerCell;
+        const float halfLength = useSizeControls
+            ? std::min(0.90f, setup.relief.rangeLengthKm * 500.0f * lengthVariation / footprintMetres) : 0.84f;
+        const float halfWidth = useSizeControls
+            ? std::min(0.32f, setup.relief.rangeWidthKm * 500.0f * (baseWidth / 0.245f) / footprintMetres) : baseWidth;
+        const float bendScale = std::min(1.0f, halfLength / 0.84f);
         const int extent = static_cast<int>(std::ceil(radius));
         for (int y = cy - extent; y <= cy + extent; ++y) {
             for (int x = cx - extent; x <= cx + extent; ++x) {
                 const float dx = (x - cx) / radius, dy = (y - cy) / radius;
                 if (dx * dx + dy * dy >= 1.0f) continue;
-                const float along = (dx * cosine + dy * sine) / 0.84f;
+                const float along = (dx * cosine + dy * sine) / halfLength;
                 const float taper = Smooth((1.0f - std::abs(along)) / 0.38f);
                 if (taper <= 0.0f) continue;
                 const float across = dy * cosine - dx * sine;
-                const float ridge = bend * std::sin(frequency * along + phase) + 0.047f * std::sin(10.4f * along - phase);
+                const float ridge = (bend * std::sin(frequency * along + phase) + 0.047f * std::sin(10.4f * along - phase)) *
+                                    bendScale;
                 const float roughness = Noise(detailSeed, x, y, 9) - 0.5f;
-                const float width = baseWidth * (0.46f + 0.54f * taper) * (1.0f + 0.25f * roughness);
+                const float width = halfWidth * (0.46f + 0.54f * taper) * (1.0f + 0.25f * roughness);
                 const float distance = std::abs(across - ridge);
                 const float foothills = Smooth(1.0f - distance / width);
                 const float crest = Smooth(1.0f - distance / (0.64f * width));
@@ -2104,6 +2113,11 @@ bool IsValid(const TerrainSetup& setup)
            (setup.generatorVersion >= mountainRangesVersion ||
             (setup.landscape != Landscape::MountainRanges && relief.ranges == ReliefSettings::defaultRanges &&
              relief.rangeHeight == ReliefSettings::defaultRangeHeight)) &&
+           (setup.generatorVersion >= mountainRangeSizeVersion ||
+            (relief.rangeWidthKm == ReliefSettings::defaultRangeWidthKm &&
+             relief.rangeLengthKm == ReliefSettings::defaultRangeLengthKm)) &&
+           relief.rangeWidthKm >= ReliefSettings::minRangeWidthKm && relief.rangeWidthKm <= ReliefSettings::maxRangeWidthKm &&
+           relief.rangeLengthKm >= ReliefSettings::minRangeLengthKm && relief.rangeLengthKm <= ReliefSettings::maxRangeLengthKm &&
            validRidge(relief.spine, ReliefSettings::minSpineWidth, ReliefSettings::maxSpineWidth) &&
            validRidge(relief.basin, ReliefSettings::minBasinWidth, ReliefSettings::maxBasinWidth) &&
            validHeight(relief.plateauHeight) && validHeight(relief.valleyHeight) && validHeight(relief.rangeHeight) &&

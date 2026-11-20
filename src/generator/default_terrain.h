@@ -21,7 +21,8 @@ inline constexpr int fjordWaterMinimumVersion = 20;
 inline constexpr int smoothShoreVersion = 21;
 inline constexpr int reliefControlsVersion = 22;
 inline constexpr int mountainRangesVersion = 23;
-inline constexpr int latestGeneratorVersion = mountainRangesVersion;
+inline constexpr int mountainRangeSizeVersion = 24;
+inline constexpr int latestGeneratorVersion = mountainRangeSizeVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -119,6 +120,12 @@ struct ReliefSettings {
     static constexpr int maxRanges = 8;
     static constexpr int defaultRanges = 4;
     static constexpr int defaultRangeHeight = 350;
+    static constexpr float minRangeWidthKm = 0.5f;
+    static constexpr float maxRangeWidthKm = 2.5f;
+    static constexpr float defaultRangeWidthKm = 1.3f;
+    static constexpr float minRangeLengthKm = 2.0f;
+    static constexpr float maxRangeLengthKm = 8.0f;
+    static constexpr float defaultRangeLengthKm = 5.0f;
     static constexpr int minValleySlope = 5;
     static constexpr int maxValleySlope = 45;
     static constexpr float minSpineWidth = 2.0f;
@@ -134,6 +141,8 @@ struct ReliefSettings {
     int valleySlope = 12;
     int ranges = defaultRanges;
     int rangeHeight = defaultRangeHeight;
+    float rangeWidthKm = defaultRangeWidthKm;
+    float rangeLengthKm = defaultRangeLengthKm;
 
     bool operator==(const ReliefSettings&) const = default;
 };

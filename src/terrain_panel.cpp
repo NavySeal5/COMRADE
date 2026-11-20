@@ -966,6 +966,14 @@ void DrawLandscapeShapeSettings()
         ImGui::SliderInt("Range count", &relief.ranges, ReliefSettings::minRanges, ReliefSettings::maxRanges, "%d", clamp);
         ImGui::SliderInt("Max range height (m)", &relief.rangeHeight,
                          ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
+        if (settings.generatorVersion >= map_generator::mountainRangeSizeVersion) {
+            ImGui::SliderFloat("Range width (km)", &relief.rangeWidthKm, ReliefSettings::minRangeWidthKm,
+                               ReliefSettings::maxRangeWidthKm, "%.2f", clamp);
+            ImGui::SetItemTooltip("Target width. Ranges can be narrower where space is limited.");
+            ImGui::SliderFloat("Range length (km)", &relief.rangeLengthKm, ReliefSettings::minRangeLengthKm,
+                               ReliefSettings::maxRangeLengthKm, "%.2f", clamp);
+            ImGui::SetItemTooltip("Target length. Ranges can be shorter where space is limited.");
+        }
         break;
     case Landscape::RiftValley:
         ImGui::Checkbox("River on valley floor", &shape.riftRiver);

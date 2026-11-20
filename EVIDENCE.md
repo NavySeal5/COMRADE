@@ -1207,3 +1207,14 @@ Generator 23 adds **Mountain ranges**. The range count accepts 2 to 8 and starts
 | Terrain and setup sharing | Pass in local checks | 576 layouts passed across 48 seeds, river counts 0 to 3, and plateau counts 1, 6, and 12. All 144 dry layouts had zero water and kept the selected plateau count. A shared setup kept its river count of zero. |
 | Preview and map preparation | Pass in local checks | Changing the river count to zero refreshed the preview, hid the beach controls, and produced full map data through the test handoff. |
 | In-game generation | Pending | Select **Mesa country**, set **River count** to 0, and generate the map. |
+
+### Mountain range dimensions in 0.22.0
+
+Generator 24 adds **Range width (km)** and **Range length (km)**. The defaults are 1.3 km and 5 km. The generator can reduce either dimension to keep ranges separate and inside the playable border. Setup format 15 stores both targets.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `60ed280262e743d86bbd9482ea6d7b5d736126d66c42c781be4326a4b9d832ca` matches the DLL in `build/tesmio-range-size/plugins`. |
+| Range dimensions | Pass in local checks | All 2,800 layouts passed the count, separation, border, and height checks across 100 seeds, all supported counts, and both limits of each dimension. A fixed-seed test confirmed that changes to either dimension change the raised area. |
+| Preview and sharing | Pass in local checks | Both controls refreshed the preview. Full map data passed the test handoff. Format 15 restored the selected dimensions and the same terrain. |
+| In-game generation | Pending | Select **Mountain ranges**, use seed `59` and four ranges, and change each dimension separately. Generate the preferred layout and check the ridges. |
