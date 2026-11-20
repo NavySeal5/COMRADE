@@ -39,7 +39,7 @@ using map_generator::biomes;
 using map_generator::HeightmapDds;
 using map_generator::ResourceMaps;
 using map_generator::GravelMask;
-enum class LaunchIssue { None, WrongBiome, InitialBuildings, Terrain, Deposits, Gravel, Customs };
+enum class LaunchIssue { None, Start, WrongBiome, InitialBuildings, Terrain, Deposits, Gravel, Customs };
 
 struct GeneratedMap {
     Biome biome;
@@ -933,7 +933,8 @@ Biome ArmedBiome()
 const char* LaunchError()
 {
     switch (launchIssue.load()) {
-    case LaunchIssue::WrongBiome: return "The game opened a different biome. Prepare the map again and select its stock map icon.";
+    case LaunchIssue::Start: return "The game could not start the generated map. Try again.";
+    case LaunchIssue::WrongBiome: return "The game opened a different biome. Check the biome and try again.";
     case LaunchIssue::InitialBuildings: return "Select Don't build anything and try again.";
     case LaunchIssue::Terrain: return "The game could not apply the generated terrain. Try again.";
     case LaunchIssue::Deposits: return "The game could not apply the generated deposits.";
@@ -964,8 +965,15 @@ bool Arm(std::vector<float> heightmap, ResourceMaps resourceMaps, GravelMask gra
     launchIssue = LaunchIssue::None;
     armedBiome = biome;
     armed = true;
-    host->log("advanced-map-generator generated heightmap ready for the %s map icon.", biomes[BiomeIndex(biome)].name);
+    host->log("advanced-map-generator prepared the %s map.", biomes[BiomeIndex(biome)].name);
     return true;
+}
+
+void StartFailed()
+{
+    Cancel();
+    RecordLaunchIssue(LaunchIssue::Start);
+    host->log("advanced-map-generator could not queue the generated map.");
 }
 
 void Cancel()

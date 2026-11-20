@@ -1518,3 +1518,14 @@ Select a saved setup to put its name in the name field. Save setup asks for conf
 | --- | --- | --- |
 | Windows x64 build | Pass | The test DLL in build/tesmio-generate-label/plugins has SHA-256 66e3ae0ccafdc55c35fe33f0bd6d5e3a8e0223d7b2bbf7b0293cceb3e6dc20fc. It includes the local deposit spacing edit. |
 | In-game control | Pending | Request more customs houses than the preview can place. Check that the warning appears and the button reads Generate. Select Generate and check that the map opens with the available sites. |
+
+### Start the game from Generate in 0.28.19
+
+When generation completes, the plugin activates the selected biome in the stock menu. The stock game starts the map with the selected gameplay settings.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | `build.cmd` built the test DLL in `build/tesmio-one-click/plugins`. SHA-256 `61904362eb5312e8656909bdc2dd00c9a2db8eb4fac9d941203516800f8b1976`. This test DLL also contains the local deposit spacing edit. |
+| Stock menu paths | Pass by executable inspection | WRSR 1.1.1.13, Steam build 24922914. The loop checks Default, Desert, Jungle, and Siberia in that order. The plugin checks the icon hit test, click call, and start flag instruction before it installs the hooks. |
+| Handoff checks | Pass | `build/check_launch_flow.cmd` checked the biome gate, terrain, stock path match, cancellation, and retry with test data. |
+| In-game start | Pending | Select Generate once and wait for the Default map. Check the minimap and start year. Return to the menu and repeat with an available DLC biome. Check that Cancel generation keeps the game on the setup screen. |

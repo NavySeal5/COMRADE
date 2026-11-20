@@ -31,11 +31,15 @@ using Microsoft::WRL::ComPtr;
 using DisplayFunction = void (*)(void*);
 using TextFunction = wchar_t* (*)(void*, int);
 using MenuFunction = void (*)(void*);
+using PanelCollision = bool (*)(void*, const void*, float, float);
+using MousePress = bool (*)(void*);
 
 constexpr char engineName[] = "C3DDLL64.dll";
 constexpr char textSymbol[] = "?GetString@C3D_LANGUAGE@@QEAAPEA_WH@Z";
 constexpr char displaySymbol[] = "?Display@C3DAPI_D3D11_DEVICE@@UEAAXXZ";
 constexpr char deviceTableSymbol[] = "??_7C3DAPI_D3D11_DEVICE@@6B@";
+constexpr char iconCollisionSymbol[] = "?Collision@C3D_PANEL2D@@QEAA_NVC3DVECTOR3@@MM@Z";
+constexpr char mousePressSymbol[] = "?GetMouseLeftPressAOff@C3D_INPUT@@QEAA_NXZ";
 constexpr std::size_t displayRva = 0x153D0;
 constexpr std::size_t displaySlot = 7;
 constexpr std::size_t swapChainRva = 0x1D7730;
@@ -59,10 +63,26 @@ constexpr unsigned char settingsTitleCall[] = {
     0x48, 0x8D, 0x0D, 0xE8, 0xE5, 0x71, 0x00,  // lea rcx, language object
     0xFF, 0x15, 0xE2, 0x38, 0x5F, 0x00         // call GetString import
 };
+constexpr std::size_t iconCollisionRva = 0x281271;
+constexpr unsigned char iconCollisionCall[] = {0xFF, 0x15, 0xD9, 0xB5, 0x5E, 0x00};
+constexpr std::size_t iconPressRva = 0x28132B;
+constexpr unsigned char iconPressCall[] = {0xFF, 0x15, 0x7F, 0xB5, 0x5E, 0x00};
+constexpr std::size_t startQueuedRva = 0x993C66;
+constexpr std::size_t queueStartRva = 0x2813A5;
+constexpr unsigned char queueStart[] = {0xC6, 0x05, 0xBA, 0x28, 0x71, 0x00, 0x01};
+
+struct MapStart {
+    std::size_t selectedIcon;
+    std::size_t nextIcon = 0;
+    bool pressed = false;
+};
 
 const TsmHost* host = nullptr;
 TextFunction originalText = nullptr;
 MenuFunction originalMenu = nullptr;
+PanelCollision originalCollision = nullptr;
+MousePress originalMousePress = nullptr;
+thread_local MapStart* mapStart = nullptr;
 DisplayFunction originalDisplay = nullptr;
 IDXGISwapChain** gameChain = nullptr;
 ComPtr<ID3D11Device> device;
@@ -75,6 +95,7 @@ std::recursive_mutex guiMutex;
 std::atomic<bool> enabled = false;
 std::atomic<bool> settingsDrawn = false;
 std::atomic<bool> captureInput = false;
+std::atomic<bool> startRequested = false;
 std::atomic<bool> loggedSettings = false;
 std::atomic<bool> loggedPresent = false;
 bool loggedDraw = false;
@@ -216,6 +237,24 @@ wchar_t* ObserveText(void* language, int id)
     return originalText(language, id);
 }
 
+bool MapIconCollision(void* panel, const void* point, float width, float height)
+{
+    if (mapStart && _ReturnAddress() == host->exeBase + iconCollisionRva + sizeof(iconCollisionCall)) {
+        return mapStart->nextIcon++ == mapStart->selectedIcon;
+    }
+    return originalCollision(panel, point, width, height);
+}
+
+bool MapIconPress(void* input)
+{
+    if (mapStart && _ReturnAddress() == host->exeBase + iconPressRva + sizeof(iconPressCall)) {
+        if (mapStart->pressed) return false;
+        mapStart->pressed = true;
+        return true;
+    }
+    return originalMousePress(input);
+}
+
 void RunStockMenu(void* menu)
 {
     // The stock routine reads a game mouse latch directly and draws the controls.
@@ -224,12 +263,31 @@ void RunStockMenu(void* menu)
         settingsDrawn = true;
         return;
     }
+    if (!enabled || mapStart || !startRequested.exchange(false) || !test_map_handoff::Armed()) {
+        originalMenu(menu);
+        return;
+    }
+
+    const auto biome = test_map_handoff::ArmedBiome();
+    const auto* settingsOpen = static_cast<const unsigned char*>(menu) + settingsOpenOffset;
+    const auto* queued = host->exeBase + startQueuedRva;
+    if (!host->readablePtr(settingsOpen, 1) || !*settingsOpen || *queued ||
+        !test_map_handoff::BiomeAvailable(biome) || !test_map_handoff::EmptyMapSelected()) {
+        test_map_handoff::StartFailed();
+        originalMenu(menu);
+        return;
+    }
+
+    // Only the selected icon receives a press during this stock menu call.
+    MapStart start{map_generator::BiomeIndex(biome)};
+    mapStart = &start;
     originalMenu(menu);
-    if (test_map_handoff::Armed()) {
-        const auto* settingsOpen = static_cast<const unsigned char*>(menu) + settingsOpenOffset;
-        if (!host->readablePtr(settingsOpen, 1) || !*settingsOpen) {
-            test_map_handoff::Cancel();
-        }
+    mapStart = nullptr;
+    if (start.pressed && *queued) {
+        host->log("advanced-map-generator queued the %s map.",
+                  map_generator::biomes[start.selectedIcon].name);
+    } else if (test_map_handoff::Armed()) {
+        test_map_handoff::StartFailed();
     }
 }
 
@@ -311,25 +369,16 @@ void DrawMenu()
         ImGui::SetNextWindowPos({display.x * 0.50f, display.y * 0.77f}, ImGuiCond_Always, {0.5f, 0.0f});
         ImGui::Begin("##MapGeneratorButton", nullptr, flags | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_AlwaysAutoResize);
         ImGui::PushFont(nullptr, 18.0f);
+        ImGui::BeginDisabled(test_map_handoff::Armed());
         if (ImGui::Button("Advanced Map Generator", {245, 38})) {
             terrain_panel::Open();
             panelOpen = true;
             openedThisFrame = true;
             host->log("advanced-map-generator panel opened.");
         }
+        ImGui::EndDisabled();
         if (test_map_handoff::Armed()) {
-            const auto biome = test_map_handoff::ArmedBiome();
-            const auto index = map_generator::BiomeIndex(biome);
-            if (biome == map_generator::Biome::Default) {
-                ImGui::TextUnformatted("Map ready. Select Create new default map.");
-            } else {
-                ImGui::Text("Map ready. Select the %s icon.", map_generator::biomes[index].name);
-            }
-            if (ImGui::Button("Cancel launch")) {
-                test_map_handoff::Cancel();
-                drainInput = true;
-                host->log("advanced-map-generator canceled the prepared map.");
-            }
+            ImGui::TextUnformatted("Starting game...");
         } else if (const auto* error = test_map_handoff::LaunchError()) {
             ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 310.0f);
             ImGui::TextWrapped("%s", error);
@@ -362,7 +411,9 @@ void DrawMenu()
             terrain_panel::Close();
             panelOpen = false;
             drainInput = true;
-            if (action != terrain_panel::Action::Launch) {
+            if (action == terrain_panel::Action::Launch) {
+                startRequested = true;
+            } else {
                 host->log("advanced-map-generator panel closed with %s.",
                           action == terrain_panel::Action::Escape ? "Escape" : "Back");
             }
@@ -491,6 +542,12 @@ void Install(const TsmHost& services)
         std::memcmp(title, settingsTitleCall, sizeof(settingsTitleCall)) != 0 ||
         std::memcmp(menu, settingsMenuPrologue, sizeof(settingsMenuPrologue)) != 0 ||
         std::memcmp(host->exeBase + settingsOpenCheckRva, settingsOpenCheck, sizeof(settingsOpenCheck)) != 0 ||
+        std::memcmp(host->exeBase + iconCollisionRva, iconCollisionCall, sizeof(iconCollisionCall)) != 0 ||
+        std::memcmp(host->exeBase + iconPressRva, iconPressCall, sizeof(iconPressCall)) != 0 ||
+        std::memcmp(host->exeBase + queueStartRva, queueStart, sizeof(queueStart)) != 0 ||
+        !host->readablePtr(host->exeBase + startQueuedRva, 1) ||
+        !MatchesImport(host->exeModule, engineName, iconCollisionSymbol) ||
+        !MatchesImport(host->exeModule, engineName, mousePressSymbol) ||
         !MatchesImport(host->exeModule, engineName, textSymbol)) {
         host->log("advanced-map-generator menu target check failed. Stock settings are available.");
         return;
@@ -511,6 +568,10 @@ void Install(const TsmHost& services)
     }
     enabled = host->patchIat(host->exeModule, engineName, textSymbol, reinterpret_cast<void*>(ObserveText),
                             reinterpret_cast<void**>(&originalText), "Advanced Map Generator menu") &&
+              host->patchIat(host->exeModule, engineName, iconCollisionSymbol, reinterpret_cast<void*>(MapIconCollision),
+                            reinterpret_cast<void**>(&originalCollision), "Advanced Map Generator icon selection") &&
+              host->patchIat(host->exeModule, engineName, mousePressSymbol, reinterpret_cast<void*>(MapIconPress),
+                            reinterpret_cast<void**>(&originalMousePress), "Advanced Map Generator icon press") &&
               host->installInlineHook(menu, reinterpret_cast<void*>(RunStockMenu),
                                       reinterpret_cast<void**>(&originalMenu), settingsMenuPrologue,
                                       sizeof(settingsMenuPrologue), "Advanced Map Generator map settings") &&
