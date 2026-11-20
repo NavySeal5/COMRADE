@@ -1040,6 +1040,8 @@ void DrawTerrainSettings()
     if (ImGui::BeginCombo("Landscape", presets[selected].name)) {
         for (std::size_t row = 0; row < presets.size(); ++row) {
             const auto index = row == 0 ? firstPreset : row <= firstPreset ? row - 1 : row;
+            // Keep Mainland available to shared setups that already use it.
+            if (static_cast<Landscape>(index) == Landscape::Mainland) continue;
             const auto& preset = presets[index];
             if (ImGui::Selectable(preset.name, index == selected) && index != selected) {
                 settings.landscape = static_cast<Landscape>(index);

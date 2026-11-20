@@ -19,7 +19,7 @@ The first release targets empty maps at the stock random-map size. Offer the sto
 
 | Setting | Meaning |
 | --- | --- |
-| Landscape | General shape of the playable land. Start with **Rivers**. **Lake** uses the original layout. **Mainland** makes one landmass. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. |
+| Landscape | General shape of the playable land. Start with **Rivers**. **Lake** uses the original layout. **Split mainland** keeps a wide, curved strait between two landmasses. **Archipelago** uses 7 to 20 land regions in Auto mode. A new preset sets starting water and coast values. |
 | Island count | Target of 1 to 32 islands in **Archipelago**. **Auto** uses the seed to select the count. The warning icon shows the requested and actual count when they differ. |
 | Min island gap (km) | Minimum water gap between island regions, up to 3 km. **Auto** uses channel widths from the seed. Wide channels and small area limits can increase water coverage. |
 | Water coverage (%) | Percentage of the surface inside the playable border below the water level. Each landscape has its own limits. In **Rivers** and **Mountain ranges**, this sets the percentage of the playable area covered by inland lakes. The map seed and river count control the rivers. |
@@ -52,7 +52,7 @@ Use the stock playable area and its border for map settings. Measure water cover
 
 ## Landscape connections
 
-- **Mainland** and **Split mainland** use the same shoreline profile at the border and in the interior. **Split mainland** keeps the strait open. **Isthmus** uses a continuous strip with coves and headlands on both shores. The seed places one to three small or medium islands along each shore. The islands follow the direction of the strip, with water between them and the shore.
+- **Split mainland** uses the same shoreline profile at the border and in the interior. It keeps the strait open. **Isthmus** uses a continuous strip with coves and headlands on both shores. The seed places one to three small or medium islands along each shore. The islands follow the direction of the strip, with water between them and the shore.
 - **Peninsula** has one land connection. The seed changes the position and width of the connection, the curve of the main body, and the length and width of the tip. The same profile shapes the connection and the interior coast.
 - **Archipelago** uses the requested number of island connections where they fit. Set the width of each connection from the available island area. Round the island shores near the map corners. Keep the other islands offshore and report a shortage in the warning tooltip.
 - **Atoll** keeps its lagoon and can connect to the border by land bridges. **Fjord** uses inlets with different widths, depths, curves, and branches. The side shores follow the landmass across the playable border. The seed sets the height and inland reach of the hills along the water. Some parts of the shore have steep faces. Other parts have low hills or open banks. **Hill coverage (%)** controls hills on ordinary land.

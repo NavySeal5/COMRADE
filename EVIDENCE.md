@@ -1389,3 +1389,13 @@ Generator 39 varies the shoreline setback along the three sea-facing edges of **
 | Mainland coast and water coverage | Pass in local checks | Compared 640 layouts from seeds 1 to 128 at 20%, 25%, 35%, 55%, and 88% water. At 20% and 25%, the longest straight horizontal or vertical coast decreased from 111 to 26 cells (8.67 to 2.03 km). Across all tested coverage values, the longest run was 29 cells. The maximum water error was 0.00060 percentage points. Land touched one playable edge in every test. |
 | Repeatability and other presets | Pass in local checks | Seed 59 repeated exactly at all five water settings. The other 15 presets matched generator 38 at seed 128 and default water settings. |
 | In-game terrain | Pending | Select **Mainland** at 25% water with seed 25. Check the preview, then select **Generate** and follow the coast near each sea-facing map edge. Repeat at 20% water with seed 11. |
+
+### Mainland selector removal in 0.28.7
+
+The landscape selector omits **Mainland**. Existing Mainland setup codes can still load and generate their original terrain. **Split mainland** and **Peninsula** remain in the selector.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `15770bd6eeadab4b3e8c68198e3c2c1effa98c9bf44bb48eb21229da40b57c2f` in `build/tesmio-mainland-removed/plugins`. This DLL also includes the local deposit spacing edit. |
+| Setup compatibility | Pass in local checks | Shared setup codes for Mainland, Split mainland, and Peninsula preserved the settings and terrain for generator versions 35, 38, and 39. |
+| In-game selector | Pending | Open the landscape selector. Confirm **Mainland** is absent. Select **Split mainland** and **Peninsula** and check their previews. |
