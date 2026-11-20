@@ -1,19 +1,20 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
-#include <commdlg.h>
 #include <d3d11.h>
 #include <wrl/client.h>
 
 #include <algorithm>
 #include <charconv>
 #include <chrono>
+#include <cfloat>
 #include <cmath>
 #include <future>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <random>
+#include <stdexcept>
 #include <thread>
 #include <utility>
 
@@ -345,40 +346,96 @@ void LoadSharedSettings(std::string_view text, const char* success)
     }
 }
 
-void UseSetupFile(bool save)
+void SaveNamedSetup(std::string_view name)
 {
+    if (!setup_file::ValidName(name)) {
+        SetSharingMessage("Use 1 to 48 letters, numbers, spaces, hyphens, or underscores. Start and end without a space.", true);
+        return;
+    }
     MapSettings value{settings, depositSettings, customsSettings, biomeSettings};
-    if (save && !map_generator::ParseSeed(seedText, value.setup.seed)) {
+    if (!map_generator::ParseSeed(seedText, value.setup.seed)) {
         SetSharingMessage("Enter a valid seed first.", true);
         return;
     }
-    if (save && !map_generator::IsValid(value)) {
+    if (!map_generator::IsValid(value)) {
         SetSharingMessage("Check the map settings.", true);
         return;
     }
 
-    wchar_t filename[MAX_PATH]{};
-    OPENFILENAMEW dialog{};
-    dialog.lStructSize = sizeof(dialog);
-    dialog.hwndOwner = static_cast<HWND>(ImGui::GetMainViewport()->PlatformHandleRaw);
-    dialog.lpstrFilter = L"COMRADE setup (*.json)\0*.json\0All files (*.*)\0*.*\0";
-    dialog.lpstrFile = filename;
-    dialog.nMaxFile = MAX_PATH;
-    dialog.lpstrDefExt = L"json";
-    dialog.lpstrTitle = save ? L"Save map setup" : L"Load map setup";
-    dialog.Flags = OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY |
-                   OFN_EXPLORER | (save ? OFN_OVERWRITEPROMPT : OFN_FILEMUSTEXIST);
-    if (!(save ? GetSaveFileNameW(&dialog) : GetOpenFileNameW(&dialog))) {
-        if (CommDlgExtendedError()) SetSharingMessage("Cannot select a setup file.", true);
+    const auto directory = setup_file::Directory();
+    if (directory.empty()) {
+        SetSharingMessage("Cannot find the setup folder.", true);
+        return;
+    }
+    std::error_code errorCode;
+    std::filesystem::create_directories(directory, errorCode);
+    if (errorCode) {
+        SetSharingMessage("Cannot create the setup folder.", true);
         return;
     }
 
-    if (save) {
-        const bool written = setup_file::Write(filename, map_generator::EncodeSetup(value));
-        SetSharingMessage(written ? "Setup saved." : "Cannot write the setup file.", !written);
-    } else {
+    const auto path = directory / (std::string(name) + ".json");
+    if (std::filesystem::exists(path, errorCode)) {
+        SetSharingMessage("A setup with this name already exists. Enter a different name.", true);
+        return;
+    }
+    const bool written = setup_file::Write(path, map_generator::EncodeSetup(value));
+    SetSharingMessage(written ? "Setup saved." : "Cannot save the setup. Check the name and folder permissions.", !written);
+}
+
+struct SavedSetup {
+    std::string name;
+    std::filesystem::path path;
+};
+
+std::vector<SavedSetup> FindSavedSetups()
+{
+    std::vector<SavedSetup> setups;
+    const auto directory = setup_file::Directory();
+    if (directory.empty()) throw std::runtime_error("Cannot find the setup folder.");
+    if (!std::filesystem::exists(directory)) return setups;
+
+    for (const auto& entry : std::filesystem::directory_iterator(directory)) {
+        const auto& path = entry.path();
+        if (_wcsicmp(path.extension().c_str(), L".json") != 0 || !entry.is_regular_file()) continue;
+        const auto name = path.stem().u8string();
+        setups.push_back({std::string(name.begin(), name.end()), path});
+    }
+    std::ranges::sort(setups, {}, &SavedSetup::name);
+    return setups;
+}
+
+void DrawSetupFiles()
+{
+    static char name[49]{};
+    static std::vector<SavedSetup> savedSetups;
+
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::InputTextWithHint("##SetupName", "Setup name", name, sizeof(name));
+    if (ImGui::Button("Save setup")) SaveNamedSetup(name);
+    ImGui::SameLine();
+    if (ImGui::Button("Load setup")) {
+        try {
+            savedSetups = FindSavedSetups();
+            ImGui::OpenPopup("Saved setups");
+        } catch (const std::exception&) {
+            SetSharingMessage("Cannot read the setup folder.", true);
+        }
+    }
+
+    std::optional<std::size_t> selected;
+    if (ImGui::BeginPopup("Saved setups")) {
+        if (savedSetups.empty()) ImGui::TextUnformatted("No saved setups.");
+        for (std::size_t i = 0; i < savedSetups.size(); ++i) {
+            ImGui::PushID(static_cast<int>(i));
+            if (ImGui::Selectable(savedSetups[i].name.c_str())) selected = i;
+            ImGui::PopID();
+        }
+        ImGui::EndPopup();
+    }
+    if (selected) {
         std::string text;
-        if (setup_file::Read(filename, text)) LoadSharedSettings(text, "Setup loaded.");
+        if (setup_file::Read(savedSetups[*selected].path, text)) LoadSharedSettings(text, "Setup loaded.");
         else SetSharingMessage("Cannot read the setup file, or it exceeds 8 KiB.", true);
     }
 }
@@ -464,9 +521,7 @@ void DrawSharingControls()
         if (ImGui::Button("Copy setup")) Share(SharingAction::CopySetup);
         ImGui::SameLine();
         if (ImGui::Button("Paste setup")) Share(SharingAction::PasteSetup);
-        if (ImGui::Button("Save setup")) UseSetupFile(true);
-        ImGui::SameLine();
-        if (ImGui::Button("Load setup")) UseSetupFile(false);
+        DrawSetupFiles();
     } catch (const std::exception&) {
         SetSharingMessage("The operation failed. Try again.", true);
     }

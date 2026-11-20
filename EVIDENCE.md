@@ -1471,3 +1471,13 @@ The Terrain tab shows Landscape and Biome before the settings groups. Seed and s
 | Local panel check | Pass | The ImGui check at 640 × 480 verified the default group states for Rivers, Mountain spine, Mountain ranges, Archipelago, and Lake. It verified the Rift valley shore controls with the river off and on, and checked both beach slope modes. It loaded a generator 40 High basin setup and checked the name, rim controls, and Use current generator action. Back and Generate appeared below Seed and setup. |
 | Setup files and legacy terrain | Pass | The setup file checks passed. Nine legacy setup round trips for High basin, Mesa country, and Volcanic caldera kept their terrain. |
 | In-game panel | Pending | Run the grouped-panel test runtime. Check the selector groups, group states, keyboard navigation at the smallest game window size, preview updates after seed edits and setup loads, and footer access while scrolling. Load build/grouped-panel-check/high-basin.json to check the High basin controls. |
+
+### Named setups in 0.28.15
+
+The installed Earthworks source in src/core/user_settings.cpp stores global settings in %LOCALAPPDATA%\EarthworksPlanning\settings.ini. COMRADE uses the same per-user location pattern and stores each named setup as JSON in %LOCALAPPDATA%\COMRADE\Setups. Load setup lists JSON files in that folder. Save setup requires a name and preserves files with the same name.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The DLL in build/tesmio-named-setups/plugins has SHA-256 085baf84c4fd52fc0356df75b4e33da181e14f15fd643e538d4f761c650326a8. It includes the local deposit spacing edit. |
+| Local storage | Pass | build/named-setup-check/check.cmd used a workspace copy of Local AppData. It checked folder selection, invalid names, two setup round trips, and protection against an overwrite, including names that differ only in case. |
+| In-game setup controls | Pending | Open Seed and setup. Save two different setups by name. Select Load setup and load each entry. Confirm the settings and preview return. Restart and check that both entries remain available. |

@@ -9,6 +9,24 @@
 namespace setup_file {
 using map_generator::maxSetupSize;
 
+std::filesystem::path Directory()
+{
+    wchar_t localAppData[MAX_PATH]{};
+    const auto length = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData, MAX_PATH);
+    if (length == 0 || length >= MAX_PATH) return {};
+    const std::filesystem::path base(localAppData);
+    if (!base.is_absolute()) return {};
+    return base / L"COMRADE" / L"Setups";
+}
+
+bool ValidName(std::string_view name)
+{
+    constexpr std::string_view allowed =
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_";
+    return !name.empty() && name.size() <= 48 && name.front() != ' ' && name.back() != ' ' &&
+           name.find_first_not_of(allowed) == std::string_view::npos;
+}
+
 bool Read(const std::filesystem::path& path, std::string& text)
 {
     std::ifstream file(path, std::ios::binary);
@@ -35,7 +53,7 @@ bool Write(const std::filesystem::path& path, std::string_view text)
                   bytesWritten == text.size() && FlushFileBuffers(file);
         written = CloseHandle(file) && written;
     }
-    if (written && MoveFileExW(temporary, path.c_str(), MOVEFILE_REPLACE_EXISTING)) return true;
+    if (written && MoveFileExW(temporary, path.c_str(), 0)) return true;
     DeleteFileW(temporary);
     return false;
 }
