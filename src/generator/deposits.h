@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace map_generator {
@@ -84,5 +85,5 @@ unsigned DepositRichnessAt(const DepositPatch& patch, float dx, float dy);
 ResourceMaps MakeResourceMaps(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan);
 GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain, std::uint64_t seed,
-                          int generatorVersion = latestGeneratorVersion);
+                          int generatorVersion = latestGeneratorVersion, std::span<const float> gameHeights = {});
 }

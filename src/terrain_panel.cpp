@@ -108,7 +108,7 @@ void StartWork(Request request)
             result.samples = map_generator::MakeGameHeightmap(*result.layout);
             result.resourceMaps = map_generator::MakeResourceMaps(result.plan);
             result.gravel = map_generator::MakeGravelMask(result.plan, *result.layout, setup.seed,
-                                                          setup.generatorVersion);
+                                                          setup.generatorVersion, result.samples);
         }
         return result;
     });

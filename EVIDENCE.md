@@ -1314,3 +1314,13 @@ Generator 33 adds hill-like surface relief to four special landscapes. **Mountai
 | Windows x64 build | Pass | Built version 0.28.0. Plugin SHA-256: `e84649851adb65e636e40298087530327e7f077d7c32160a71ebcef6894a45ef`. |
 | Terrain shape and repeatability | Pass in local checks | Seed 59 changed 33,857 cells on **Mountain spine**, 22,369 on **Mountain ranges**, 18,166 on **Mesa country**, and 56,874 on **Rift valley** compared with generator 32. Generator 33 repeated exactly for all four. Observed peaks were at the configured height limits. |
 | In-game terrain | Pending | Check **Mountain spine**, **Mountain ranges**, **Mesa country**, and **Rift valley**. Confirm each main shape remains clear while peaks, slopes, and ravines show more variation. |
+
+### More gravel on steep faces in 0.28.1
+
+Generator 34 measures slopes on the exported game heightmap. It uses adjacent height differences to detect steep faces near crests, starts at 24 degrees, and targets 92% to 95% coverage with smaller gaps. Earlier generator versions use their original gravel rules.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `ba8aa17b1e23e6a3f76da499df00979c4616345f6f5ad385e702b5610ead6091` in `build/tesmio-rugged-landforms/plugins`. |
+| Local gravel mask | Pass | Seed 59 on **Mountain spine** increased from 25,219 to 102,469 fully painted texture samples. A synthetic 26 degree face had 93.23% coverage. A flat surface received no automatic gravel. Reusing the game heightmap and generating it on demand gave identical masks. |
+| In-game terrain | Pending | Generate a new map in 0.28.1. Check that steep slopes and crests show more gravel with small grass gaps. |

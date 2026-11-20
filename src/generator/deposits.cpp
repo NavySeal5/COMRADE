@@ -1,5 +1,6 @@
 #include "deposits.h"
 
+#include "heightmap_dds.h"
 #include "seed_random.h"
 
 #include <algorithm>
@@ -436,7 +437,7 @@ GravelMask MakeGravelMask(const DepositPlan& plan)
 }
 
 GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain, std::uint64_t seed,
-                          int generatorVersion)
+                          int generatorVersion, std::span<const float> gameHeights)
 {
     auto mask = MakeGravelMask(plan);
     if (generatorVersion < rockySlopesVersion) return mask;
@@ -448,9 +449,38 @@ GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain,
         throw std::invalid_argument("The gravel texture requires a complete terrain grid.");
     }
 
-    std::vector<float> gradientX(sourceSize * sourceSize);
-    std::vector<float> gradientY(sourceSize * sourceSize);
-    for (int y = 0; y < sourceSize; ++y) {
+    const bool fullerFaces = generatorVersion >= fullerRockFacesVersion;
+    std::vector<float> generatedHeights;
+    if (fullerFaces && gameHeights.empty()) {
+        generatedHeights = MakeGameHeightmap(terrain);
+        gameHeights = generatedHeights;
+    }
+    static_assert(outputSize == HeightmapDds::size);
+    if (fullerFaces && gameHeights.size() != outputSize * outputSize) {
+        throw std::invalid_argument("The gravel texture requires a complete game heightmap.");
+    }
+    const auto steepGameFace = [gameHeights](int row, int column) {
+        // The heightmap export leaves two unpopulated samples at each edge.
+        if (row < 2 || column < 2 || row >= outputSize - 2 || column >= outputSize - 2) return false;
+        const int index = row * outputSize + column;
+        const float height = gameHeights[index];
+        if (height * TerrainLayout::gameHeightScale + TerrainLayout::gameHeightOffset <
+            TerrainLayout::dryDepositElevation) return false;
+        const auto difference = [&](int a, int b) {
+            return std::max(std::abs(gameHeights[a] - height), std::abs(gameHeights[b] - height));
+        };
+        // Opposite gradients can cancel at a crest. Use the steeper adjacent face.
+        const float dx = difference(index - (column > 2), index + (column < outputSize - 3));
+        const float dy = difference(index - (row > 2 ? outputSize : 0),
+                                    index + (row < outputSize - 3 ? outputSize : 0));
+        constexpr float rise = 0.445229f * worldMetres / (outputSize - 1) /
+            TerrainLayout::gameHeightScale; // tan(24 degrees)
+        return dx * dx + dy * dy >= rise * rise;
+    };
+
+    std::vector<float> gradientX(fullerFaces ? 0 : sourceSize * sourceSize);
+    std::vector<float> gradientY(gradientX.size());
+    for (int y = 0; !fullerFaces && y < sourceSize; ++y) {
         const int y0 = std::max(y - 1, 0), y1 = std::min(y + 1, sourceSize - 1);
         for (int x = 0; x < sourceSize; ++x) {
             const int x0 = std::max(x - 1, 0), x1 = std::min(x + 1, sourceSize - 1);
@@ -473,22 +503,28 @@ GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain,
         const int y0 = static_cast<int>(gridY), y1 = std::min(y0 + 1, sourceSize - 1);
         const float fy = gridY - y0;
         for (int column = 0; column < outputSize; ++column) {
-            const float gridX = static_cast<float>(column) * (sourceSize - 1) / (outputSize - 1);
-            const int x0 = static_cast<int>(gridX), x1 = std::min(x0 + 1, sourceSize - 1);
-            const float fx = gridX - x0;
-            const int a = y0 * sourceSize + x0, b = y0 * sourceSize + x1;
-            const int c = y1 * sourceSize + x0, d = y1 * sourceSize + x1;
-            const auto sample = [fx, fy](const std::vector<float>& values, int a, int b, int c, int d) {
-                return std::lerp(std::lerp(values[a], values[b], fx), std::lerp(values[c], values[d], fx), fy);
-            };
-            const float elevation = sample(terrain.elevation, a, b, c, d);
-            if (elevation < TerrainLayout::dryDepositElevation) continue;
-            const float gx = sample(gradientX, a, b, c, d);
-            const float gy = sample(gradientY, a, b, c, d);
-            if (std::atan(std::hypot(gx, gy)) * 180.0f / std::numbers::pi_v<float> < maximumSlope) continue;
+            if (fullerFaces) {
+                if (!steepGameFace(row, column)) continue;
+            } else {
+                const float gridX = static_cast<float>(column) * (sourceSize - 1) / (outputSize - 1);
+                const int x0 = static_cast<int>(gridX), x1 = std::min(x0 + 1, sourceSize - 1);
+                const float fx = gridX - x0;
+                const int a = y0 * sourceSize + x0, b = y0 * sourceSize + x1;
+                const int c = y1 * sourceSize + x0, d = y1 * sourceSize + x1;
+                const auto sample = [fx, fy](const std::vector<float>& values, int a, int b, int c, int d) {
+                    return std::lerp(std::lerp(values[a], values[b], fx), std::lerp(values[c], values[d], fx), fy);
+                };
+                const float elevation = sample(terrain.elevation, a, b, c, d);
+                if (elevation < TerrainLayout::dryDepositElevation) continue;
+                const float gx = sample(gradientX, a, b, c, d);
+                const float gy = sample(gradientY, a, b, c, d);
+                if (std::atan(std::hypot(gx, gy)) * 180.0f / std::numbers::pi_v<float> < maximumSlope) continue;
+            }
 
-            const float coarse = DepositNoise(coarseSeed, column / 17.0f, row / 17.0f);
-            const float detail = DepositNoise(detailSeed, column / 5.0f, row / 5.0f);
+            const float coarsePeriod = fullerFaces ? 8.0f : 17.0f;
+            const float detailPeriod = fullerFaces ? 3.0f : 5.0f;
+            const float coarse = DepositNoise(coarseSeed, column / coarsePeriod, row / coarsePeriod);
+            const float detail = DepositNoise(detailSeed, column / detailPeriod, row / detailPeriod);
             const auto value = static_cast<std::uint16_t>(std::clamp(
                 static_cast<int>((0.72f * coarse + 0.28f * detail) * (noSlope - 1)), 0,
                 static_cast<int>(noSlope) - 1));
@@ -500,7 +536,8 @@ GravelMask MakeGravelMask(const DepositPlan& plan, const TerrainLayout& terrain,
 
     if (steepCells == 0) return mask;
     const float roll = static_cast<float>(Mix(seed ^ 0xe3358398f59e117bULL) >> 40) / 16777216.0f;
-    const auto target = static_cast<std::uint32_t>(std::lround(steepCells * std::lerp(0.80f, 0.95f, roll)));
+    const auto target = static_cast<std::uint32_t>(std::lround(
+        steepCells * std::lerp(fullerFaces ? 0.92f : 0.80f, 0.95f, roll)));
     std::uint32_t aboveCut = 0;
     std::uint16_t cut = 0;
     for (int bin = static_cast<int>(noSlope) - 2; bin >= 0; --bin) {
