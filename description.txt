@@ -26,5 +26,10 @@ Check the terrain, deposits, and customs house sites before you generate the map
 
 The biome choices depend on the DLC available to your game.
 
+[h1]Licensing[/h1]
+COMRADE uses the GNU General Public License, version 3 only (GPL-3.0-only). The mod includes Dear ImGui under the MIT License and the TesmioLoader API header under GPL version 3.
+
+[url=https://github.com/NavySeal5/COMRADE]Source code and license files[/url]
+
 [h1]AI disclosure[/h1]
 AI tools, including ChatGPT and Codex, helped develop the code, investigate bugs, and write documentation.
