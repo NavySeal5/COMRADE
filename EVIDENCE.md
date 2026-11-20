@@ -1218,3 +1218,14 @@ Generator 24 adds **Range width (km)** and **Range length (km)**. The defaults a
 | Range dimensions | Pass in local checks | All 2,800 layouts passed the count, separation, border, and height checks across 100 seeds, all supported counts, and both limits of each dimension. A fixed-seed test confirmed that changes to either dimension change the raised area. |
 | Preview and sharing | Pass in local checks | Both controls refreshed the preview. Full map data passed the test handoff. Format 15 restored the selected dimensions and the same terrain. |
 | In-game generation | Pending | Select **Mountain ranges**, use seed `59` and four ranges, and change each dimension separately. Generate the preferred layout and check the ridges. |
+
+### Winding mountain ranges in 0.23.0
+
+Generator 25 varies the direction, width, and height along each ridge. It permits crossings. The range length target is 2 to 25 km along the ridge. The length tooltip shows the longest range in the preview.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `3c032cb8d2dd886290b6465af1effb0901f26bd79946e4228890d1faea137b09` matches the DLL in `build/tesmio-winding-ranges/plugins`. |
+| Range count, length, and crossings | Pass in local checks | All 2,800 layouts met the count, height, and border checks. Of 1,400 layouts with a 25 km target, 1,316 had a range at 25 km. The low contour joined ranges in 1,376 long layouts. The rendered seed `1` layout showed a crossing with 2 ranges and a 2.5 km width target. |
+| Preview and setup sharing | Pass in local checks | A 25 km setting refreshed the preview and produced a route longer than 8 km. Copy and paste preserved the terrain. All 24 test layouts with generator versions 23 or 24 matched the previous build. |
+| In-game generation | Pending | Select **Mountain ranges** with seed `1`, 2 ranges, 2.5 km width, and 25 km length. Check the crossing and hover over the length control. |

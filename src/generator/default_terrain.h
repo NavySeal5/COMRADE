@@ -22,7 +22,8 @@ inline constexpr int smoothShoreVersion = 21;
 inline constexpr int reliefControlsVersion = 22;
 inline constexpr int mountainRangesVersion = 23;
 inline constexpr int mountainRangeSizeVersion = 24;
-inline constexpr int latestGeneratorVersion = mountainRangeSizeVersion;
+inline constexpr int windingMountainRangesVersion = 25;
+inline constexpr int latestGeneratorVersion = windingMountainRangesVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,
@@ -124,7 +125,8 @@ struct ReliefSettings {
     static constexpr float maxRangeWidthKm = 2.5f;
     static constexpr float defaultRangeWidthKm = 1.3f;
     static constexpr float minRangeLengthKm = 2.0f;
-    static constexpr float maxRangeLengthKm = 8.0f;
+    static constexpr float previousMaxRangeLengthKm = 8.0f;
+    static constexpr float maxRangeLengthKm = 25.0f;
     static constexpr float defaultRangeLengthKm = 5.0f;
     static constexpr int minValleySlope = 5;
     static constexpr int maxValleySlope = 45;
@@ -170,6 +172,12 @@ inline bool UsesLandformRelief(Landscape landscape)
     return landscape >= Landscape::MountainSpine && landscape <= Landscape::MountainRanges;
 }
 
+inline float RangeLengthLimit(const TerrainSetup& setup)
+{
+    return setup.generatorVersion >= windingMountainRangesVersion ? ReliefSettings::maxRangeLengthKm :
+        ReliefSettings::previousMaxRangeLengthKm;
+}
+
 inline bool UsesLakeCoverage(const TerrainSetup& setup)
 {
     return setup.landscape == Landscape::Rivers && setup.generatorVersion >= naturalShoreVersion;
@@ -206,6 +214,7 @@ struct TerrainLayout {
     float minimumDepositElevation = 2.0f;
     int plateauCount = 0;
     int rangeCount = 0;
+    float longestRangeKm = 0.0f;
 };
 
 bool ParseSeed(std::string_view text, std::uint64_t& value);

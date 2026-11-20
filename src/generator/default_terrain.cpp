@@ -1870,8 +1870,157 @@ std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>
     return relief;
 }
 
+struct RangePoint {
+    float x, y, radius, rise;
+    float tangentX, tangentY, asymmetry;
+};
+
+std::vector<RangePoint> MakeRangeRoute(float length, float width, std::uint64_t seed)
+{
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    const int sectionCount = 4 + static_cast<int>(Next(seed) % 6);
+    std::array<float, 10> turns{};
+    std::array<float, 10> widths{};
+    std::array<float, 10> heights{};
+    const float turnStrength = std::lerp(0.35f, 0.95f, draw());
+    for (int i = 0; i <= sectionCount; ++i) {
+        turns[i] = std::lerp(-turnStrength, turnStrength, draw());
+        widths[i] = std::lerp(0.64f, 1.14f, draw());
+        heights[i] = std::lerp(0.58f, 1.0f, draw());
+    }
+    const float turn = std::lerp(-4.2f, 4.2f, draw());
+    const float direction = 2.0f * std::numbers::pi_v<float> * draw();
+    const float startTaper = std::lerp(0.10f, 0.24f, draw());
+    const float endTaper = std::lerp(0.10f, 0.24f, draw());
+    const float asymmetry = std::lerp(-0.30f, 0.30f, draw());
+    const auto noiseSeed = Next(seed);
+    const auto sample = [sectionCount](const auto& values, float t) {
+        const float section = t * sectionCount;
+        const int index = std::min(static_cast<int>(section), sectionCount - 1);
+        return std::lerp(values[index], values[index + 1], Smooth(section - index));
+    };
+    const int steps = static_cast<int>(std::ceil(length / 0.8f));
+    const float step = length / steps;
+    std::vector<RangePoint> route;
+    route.reserve(steps);
+    float x = 0.0f, y = 0.0f;
+    for (int i = 0; i < steps; ++i) {
+        const float t = (i + 0.5f) / steps;
+        const float heading = direction + turn * (t - 0.5f) + sample(turns, t);
+        const float dx = std::cos(heading), dy = std::sin(heading);
+        const float taper = Smooth(std::min(t / startTaper, (1.0f - t) / endTaper));
+        const float radius = width * 0.5f * sample(widths, t) * (0.62f + 0.38f * taper);
+        const float detail = Noise(noiseSeed, i, 0, 8) - 0.5f;
+        const float rise = taper * sample(heights, t) * (1.0f + 0.32f * detail);
+        route.push_back({x + 0.5f * step * dx, y + 0.5f * step * dy, radius, rise,
+                         dx, dy, asymmetry + 0.12f * detail});
+        x += step * dx;
+        y += step * dy;
+    }
+    return route;
+}
+
+bool PlaceRangeRoute(const std::vector<RangePoint>& route, const std::vector<float>& clearance,
+                     int maxClosePercent, std::uint64_t& seed, Point& origin)
+{
+    constexpr int borderInset = 8;
+    float left = route.front().x, right = left, top = route.front().y, bottom = top;
+    for (const auto& point : route) {
+        left = std::min(left, point.x - point.radius);
+        right = std::max(right, point.x + point.radius);
+        top = std::min(top, point.y - point.radius);
+        bottom = std::max(bottom, point.y + point.radius);
+    }
+    const int minX = static_cast<int>(std::ceil(first + borderInset - left));
+    const int maxX = static_cast<int>(std::floor(last - borderInset - right));
+    const int minY = static_cast<int>(std::ceil(first + borderInset - top));
+    const int maxY = static_cast<int>(std::floor(last - borderInset - bottom));
+    if (minX > maxX || minY > maxY) return false;
+
+    for (int attempt = 0; attempt < 14; ++attempt) {
+        const Point candidate{minX + static_cast<int>(Next(seed) % (maxX - minX + 1)),
+                              minY + static_cast<int>(Next(seed) % (maxY - minY + 1))};
+        const auto closePoints = std::ranges::count_if(route, [&](const RangePoint& point) {
+            const int x = candidate.x + static_cast<int>(std::lround(point.x));
+            const int y = candidate.y + static_cast<int>(std::lround(point.y));
+            return 0.92f * clearance[Index(x, y)] < point.radius + 2.0f;
+        });
+        // Permit crossings and give new ranges some space of their own.
+        if (closePoints <= static_cast<std::ptrdiff_t>(route.size() * maxClosePercent / 100)) {
+            origin = candidate;
+            return true;
+        }
+    }
+    return false;
+}
+
+void RaiseRange(const std::vector<RangePoint>& route, Point origin, float prominence, std::vector<float>& relief)
+{
+    for (const auto& point : route) {
+        const float cx = origin.x + point.x, cy = origin.y + point.y;
+        for (int y = static_cast<int>(std::ceil(cy - point.radius)); y <= cy + point.radius; ++y) {
+            for (int x = static_cast<int>(std::ceil(cx - point.radius)); x <= cx + point.radius; ++x) {
+                const float dx = x - cx, dy = y - cy;
+                const float side = dy * point.tangentX - dx * point.tangentY;
+                const float narrowSide = side * point.asymmetry > 0.0f ? 1.0f - std::abs(point.asymmetry) : 1.0f;
+                const float distance = std::hypot(dx, dy) / (point.radius * narrowSide);
+                const float foothills = Smooth(1.0f - distance);
+                const float crest = Smooth(1.0f - distance / 0.62f);
+                auto& height = relief[Index(x, y)];
+                height = std::max(height, prominence * point.rise * (0.48f * foothills + 0.52f * crest));
+            }
+        }
+    }
+}
+
+void ScaleRangeHeights(std::vector<float>& relief, int maxHeight)
+{
+    const float peak = std::ranges::max(relief);
+    if (peak <= 0.0f) return;
+    const float scale = maxHeight / peak;
+    for (auto& height : relief) height = std::min(height * scale, static_cast<float>(maxHeight));
+}
+
+std::vector<float> ShapeWindingRanges(const TerrainSetup& setup, TerrainLayout& layout)
+{
+    auto seed = Mix(setup.seed ^ 0x8fdc12a980d3f31dULL);
+    const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
+    std::vector<float> relief(size * size);
+    std::vector<bool> occupied(size * size);
+    for (int i = 0; i < setup.relief.ranges; ++i) {
+        const auto clearance = DistanceTo(occupied, true);
+        const float prominence = std::lerp(0.74f, 1.0f, draw());
+        float lengthKm = setup.relief.rangeLengthKm * (i == 0 ? 1.0f : std::lerp(0.83f, 1.0f, draw()));
+        const float widthKm = setup.relief.rangeWidthKm;
+        for (int fit = 0; fit < 16; ++fit) {
+            const float width = std::max(ReliefSettings::minRangeWidthKm, widthKm * (1.0f - 0.045f * fit));
+            const int maxClosePercent = std::min(60, 30 + 3 * fit);
+            Point origin{};
+            std::vector<RangePoint> route;
+            for (int attempt = 0; attempt < 22; ++attempt) {
+                auto candidate = MakeRangeRoute(lengthKm * 1000.0f / metresPerCell, width * 1000.0f / metresPerCell, Next(seed));
+                if (PlaceRangeRoute(candidate, clearance, maxClosePercent, seed, origin)) {
+                    route = std::move(candidate);
+                    break;
+                }
+            }
+            if (!route.empty()) {
+                RaiseRange(route, origin, prominence, relief);
+                for (std::size_t cell = 0; cell < relief.size(); ++cell) occupied[cell] = relief[cell] > 0.0f;
+                ++layout.rangeCount;
+                layout.longestRangeKm = std::max(layout.longestRangeKm, lengthKm);
+                break;
+            }
+            lengthKm = std::max(1.65f, lengthKm * 0.82f);
+        }
+    }
+    ScaleRangeHeights(relief, setup.relief.rangeHeight);
+    return relief;
+}
+
 std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout& layout)
 {
+    if (setup.generatorVersion >= windingMountainRangesVersion) return ShapeWindingRanges(setup, layout);
     struct Site { Point centre; float clearance; float preference; };
     auto seed = Mix(setup.seed ^ 0xcd51a9e8fb87a661ULL);
     const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
@@ -1886,7 +2035,6 @@ std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout&
     const float radiusLimit = 73.0f / std::sqrt(static_cast<float>(setup.relief.ranges));
     const bool useSizeControls = setup.generatorVersion >= mountainRangeSizeVersion;
     std::vector<float> relief(size * size);
-    float peak = 0.0f;
     for (int i = 0; i < setup.relief.ranges; ++i) {
         const float lengthVariation = std::lerp(0.77f, 1.0f, draw());
         const float desiredRadius = radiusLimit * lengthVariation;
@@ -1932,7 +2080,6 @@ std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout&
                 const float summits = 0.48f + 0.18f * std::cos(10.2f * along + phase) + 0.12f * roughness;
                 const float height = rise * taper * (0.52f * foothills + summits * crest);
                 relief[Index(x, y)] = height;
-                peak = std::max(peak, height);
             }
         }
         for (auto& site : sites) {
@@ -1941,10 +2088,7 @@ std::vector<float> ShapeMountainRanges(const TerrainSetup& setup, TerrainLayout&
         }
         ++layout.rangeCount;
     }
-    if (peak > 0.0f) {
-        const float scale = setup.relief.rangeHeight / peak;
-        for (auto& height : relief) height = std::min(height * scale, static_cast<float>(setup.relief.rangeHeight));
-    }
+    ScaleRangeHeights(relief, setup.relief.rangeHeight);
     return relief;
 }
 
@@ -2117,7 +2261,7 @@ bool IsValid(const TerrainSetup& setup)
             (relief.rangeWidthKm == ReliefSettings::defaultRangeWidthKm &&
              relief.rangeLengthKm == ReliefSettings::defaultRangeLengthKm)) &&
            relief.rangeWidthKm >= ReliefSettings::minRangeWidthKm && relief.rangeWidthKm <= ReliefSettings::maxRangeWidthKm &&
-           relief.rangeLengthKm >= ReliefSettings::minRangeLengthKm && relief.rangeLengthKm <= ReliefSettings::maxRangeLengthKm &&
+           relief.rangeLengthKm >= ReliefSettings::minRangeLengthKm && relief.rangeLengthKm <= RangeLengthLimit(setup) &&
            validRidge(relief.spine, ReliefSettings::minSpineWidth, ReliefSettings::maxSpineWidth) &&
            validRidge(relief.basin, ReliefSettings::minBasinWidth, ReliefSettings::maxBasinWidth) &&
            validHeight(relief.plateauHeight) && validHeight(relief.valleyHeight) && validHeight(relief.rangeHeight) &&

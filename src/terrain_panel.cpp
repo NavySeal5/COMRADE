@@ -467,8 +467,12 @@ bool ReadResult(ID3D11Device* device, const TsmHost& host, const MapSettings& cu
                 host.log("advanced-map-generator rift valley river: %s.", shape.riftRiver ? "on" : "off");
                 break;
             case Landscape::MountainRanges:
-                host.log("advanced-map-generator mountain ranges: %d/%d, maximum height %d m.",
-                         preview->rangeCount, current.setup.relief.ranges, current.setup.relief.rangeHeight);
+                host.log("advanced-map-generator mountain ranges: %d/%d, maximum height %d m, target length %.2f km.",
+                         preview->rangeCount, current.setup.relief.ranges, current.setup.relief.rangeHeight,
+                         current.setup.relief.rangeLengthKm);
+                if (current.setup.generatorVersion >= map_generator::windingMountainRangesVersion) {
+                    host.log("advanced-map-generator longest mountain range: %.2f km.", preview->longestRangeKm);
+                }
                 break;
             case Landscape::Rivers:
                 if (map_generator::UsesLakeCoverage(current.setup)) {
@@ -971,8 +975,14 @@ void DrawLandscapeShapeSettings()
                                ReliefSettings::maxRangeWidthKm, "%.2f", clamp);
             ImGui::SetItemTooltip("Target width. Ranges can be narrower where space is limited.");
             ImGui::SliderFloat("Range length (km)", &relief.rangeLengthKm, ReliefSettings::minRangeLengthKm,
-                               ReliefSettings::maxRangeLengthKm, "%.2f", clamp);
-            ImGui::SetItemTooltip("Target length. Ranges can be shorter where space is limited.");
+                               map_generator::RangeLengthLimit(settings), "%.2f", clamp);
+            if (ImGui::BeginItemTooltip()) {
+                ImGui::TextUnformatted("Target length along the ridge. Ranges can be shorter where space is limited.");
+                if (preview && previewSettings.setup == settings && preview->longestRangeKm > 0.0f) {
+                    ImGui::Text("Longest range in preview: %.1f km", preview->longestRangeKm);
+                }
+                ImGui::EndTooltip();
+            }
         }
         break;
     case Landscape::RiftValley:
