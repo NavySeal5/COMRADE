@@ -1410,3 +1410,13 @@ Generator 40 adds the **Offshore islands** control for Peninsula. Select 0 to 4 
 | Terrain | Pass in local checks | Tested 2,064 layouts with seeds 1 to 128 and 15526984166873197850 at 30%, 38%, 55%, and 72% water. Each layout had the requested number of detached islands and one landmass that touched one playable edge. The maximum water error was 0.00119 percentage points. |
 | Setup sharing | Pass in local checks | A setup with four islands preserved its settings and terrain after encoding and decoding. The decoder accepted a format 19 setup with generator 39 and a count of zero. Its terrain matched generator 40 with zero islands. Validation rejected a count of five. |
 | In-game terrain | Pending | Select **Peninsula**, set water coverage to 38%, and compare **Offshore islands** at 0 and 4. Change the seed to check the variation. Select **Generate** and check the islands and the land connection. |
+
+### High basin selector removal in 0.28.9
+
+The landscape selector omits **High basin**. Players can still paste and generate existing High basin setup codes.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The test DLL in `build/tesmio-high-basin-removed/plugins` has SHA-256 `58909ac31e63822ed201018ca47ccf301c4d4e0d99b0683258c5955f42ad6bc1`. It includes the local deposit spacing edit. |
+| Setup sharing | Pass | High basin, Mesa country, and Volcanic caldera kept their settings and terrain after setup encoding and decoding with generator versions 19, 39, and 40. |
+| In-game selector | Pending | Open the landscape selector and check that High basin is absent. Select Mesa country and check its preview. |
