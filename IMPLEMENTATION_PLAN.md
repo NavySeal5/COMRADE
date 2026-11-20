@@ -65,6 +65,24 @@ Use the stock playable area and its border for map settings. Measure water cover
 - Hill formations work with every landscape. They add branching ridges, carved ravines, and varied peaks to ordinary land. Set **Hill coverage** to zero to keep those areas flat.
 - The current generator adds seeded surface variation to **Mountain spine**, **Mountain ranges**, **Mesa country**, and **Rift valley**. Their main shapes stay recognizable.
 
+## Left control panel design
+
+The approved design is **Grouped panel**. Apply it to the left side of the Advanced Map Generator. Keep the map preview and legend beside the controls when space permits.
+
+Use this order from top to bottom:
+
+1. **Terrain**, **Deposits**, and **Customs houses** tabs.
+2. On **Terrain**, show **Landscape** first and **Biome** second. Use one landscape selector. Group its choices into **Inland water**, **Coasts and islands**, and **Relief**. Keep the existing preset names and the current default.
+3. Show **Landscape shape** open by default when the selected landscape has shape controls. Show only the controls that apply to the selected landscape and generator version. Omit this group when it has no controls.
+4. Put water coverage, river controls, coastal border, and beach slope in **Water and shores**. Open this group by default when it is present and there is no **Landscape shape** group. Use **Lake coverage (%)** for **Rivers** and **Mountain ranges** when the setting controls only lakes. Show the fixed angle or the minimum and maximum angles for the selected beach slope mode. Keep the current conditions that determine when shore controls apply.
+5. Put **Base ground height**, **Ground height variation**, and **Hill coverage** in **Ground**. Close this group by default. Keep the applicable hill controls for older generator versions.
+6. Put **Seed and setup** below the tab content and close it by default. Keep the seed field, New seed, Copy seed, Paste seed, Copy setup, and Paste setup in this group. Show operation results where the player can read them.
+7. Put **Back**, **Save and load setups**, and **Generate** in the footer. Use **Generate** as the primary action. Keep these actions accessible when the settings area scrolls.
+
+Keep the current setting limits, defaults, preview updates, setup validation, and biome availability. Keep **Mainland** and **High basin** available through existing saved setups. When a setup uses one of these landscapes, show its name and applicable controls. Keep the existing **Use current generator** action for older setups. Preserve expanded groups during preview refreshes and ordinary field edits.
+
+**Check.** Open the panel and verify the order and default group states. Switch between **Mountain spine**, **Mountain ranges**, **Archipelago**, and **Lake**. Verify that each shows its applicable controls. In **Rift valley**, turn the river on and off and verify that the beach slope controls follow the setting. Load a **High basin** setup and verify that the rim controls appear. Check keyboard navigation through the groups at the smallest supported window size. Verify that a seed edit and a setup load update the preview and that **Back** and **Generate** remain accessible. Record the tested build and the results in `EVIDENCE.md`.
+
 ## Generation, preview, and sharing rules
 
 - Keep the generator independent of TesmioLoader and the game. Give it one validated setup. The setup contains the seed, biome, effective values of all map controls, generator version, and map data identifier. The map data identifier selects the stock map geometry, biome, border, and building data used for generation.
