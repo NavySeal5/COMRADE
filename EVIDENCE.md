@@ -1564,3 +1564,14 @@ The plugin places the planned land customs houses and power connections after th
 | Windows x64 build | Pass | The test DLL in build/tesmio-default-base-height/plugins has SHA-256 7350616d6c7a615dbd3b9ec14d2aea708c9ac658776023c456f2274b7c6829a2. It includes other local changes. |
 | Default and setup sharing | Pass | The default selection of 10 m produced flat ground at 10.25 m and survived setup sharing. A setup from before format 22 kept the original base height of 32 m. |
 | In-game default | Pending | Open Ground on the Terrain tab in a fresh game session and check that Base ground height shows 10 m. |
+
+### Biomes DLC access in 0.28.22
+
+The Terrain tab shows only the biomes that the game can open. When Default is the only choice, the tab hides the Biome control. If access changes while a DLC biome is selected, Generate stays disabled for that biome and the player can select Default.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Steam DLC detection | Pass by executable inspection | WRSR 1.1.1.13, Steam build 24922914. At RVA 0x25FE23, the game calls the Steam Apps function in slot 0x38 with app ID 2499360. The installed Steam DLL uses the same slot in its BIsDlcInstalled export. The game stores the result in its DLC availability flag and can clear the flag during its local content checks. The stock menu reads that flag at RVA 0x28127F. The plugin uses the same flag and checks each biome's terrain, script, and material files. [Steamworks API](https://partner.steamgames.com/doc/API/ISteamApps#BIsDlcInstalled), [Biomes DLC](https://store.steampowered.com/app/2499360/) |
+| Windows x64 build | Pass | The DLL in `build/tesmio-biome-dlc/plugins` has SHA-256 `3d4bff24689db173182c76b88e327f816faa77d4717bec6f7eb9898fcca5f9fc`. It includes the local deposit spacing edit. |
+| Biome controls and setup access | Pass in local checks | `build/check_biome_panel.cmd` checked the labels with DLC access off, with one biome missing, and with all biomes available. It also checked recovery to Default and setup loading with access off and on. `build/check_launch_flow.cmd` checked that terrain files alone do not enable DLC biomes. It also checked the Jungle launch path. |
+| In-game DLC access and generation | Pending | With the DLC enabled in Steam, generate Desert, Jungle, and Siberia. Copy a DLC setup. Exit the game, disable the DLC in Steam, and start the test build again. Check that the Biome control is absent, the copied setup is refused, and Default generates. Repeat the hidden-control check on an account without the DLC, if available. |

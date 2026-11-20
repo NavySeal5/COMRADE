@@ -78,7 +78,8 @@ constexpr std::size_t mapNameRva = 0x9962B0;
 constexpr std::size_t defaultHeightScaleRva = 0x90AFAC;
 constexpr std::size_t defaultHeightOffsetRva = 0x90B61C;
 constexpr std::size_t dlcBiomeGateRva = 0x28127F;
-constexpr std::size_t dlcBiomeOwnedRva = 0x996831;
+// The stock menu reads this flag after the game checks DLC availability through Steam.
+constexpr std::size_t dlcBiomeEnabledRva = 0x996831;
 constexpr unsigned char dlcBiomeGate[] = {0x80, 0x3D, 0xAB, 0x55, 0x71, 0x00, 0x00, 0x75, 0x41, 0x45, 0x85, 0xFF, 0x74};
 
 constexpr unsigned char newGameCall[] = {0xE8, 0x64, 0xFC, 0xE0, 0xFF};
@@ -936,9 +937,9 @@ bool BiomeAvailable(Biome biome)
     if (!Available()) return false;
     if (biome == Biome::Default) return true;
     const auto index = BiomeIndex(biome);
-    unsigned char owned = 0;
+    unsigned char enabled = 0;
     return index < biomeFiles.size() && biomeFiles[index] &&
-        ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + dlcBiomeOwnedRva), owned) && owned != 0;
+        ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + dlcBiomeEnabledRva), enabled) && enabled != 0;
 }
 
 bool CustomsAvailable()

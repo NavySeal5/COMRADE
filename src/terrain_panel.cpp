@@ -1101,14 +1101,19 @@ void DrawPreview(float imageSize, bool legendBeside)
 
 void DrawBiomeSelection()
 {
-    ImGui::TextUnformatted("Biome");
-    for (std::size_t index = 0; index < biomes.size(); ++index) {
+    std::array<Biome, biomes.size()> choices{Biome::Default};
+    std::size_t count = 1;
+    for (std::size_t index = 1; index < biomes.size(); ++index) {
         const auto biome = static_cast<Biome>(index);
-        const bool available = biome == Biome::Default || test_map_handoff::BiomeAvailable(biome);
+        if (test_map_handoff::BiomeAvailable(biome)) choices[count++] = biome;
+    }
+    if (count == 1 && biomeSettings == Biome::Default) return;
+
+    ImGui::TextUnformatted("Biome");
+    for (std::size_t index = 0; index < count; ++index) {
+        const auto biome = choices[index];
         if (index % 2 != 0) ImGui::SameLine(138.0f);
-        ImGui::BeginDisabled(!available);
-        if (ImGui::RadioButton(biomes[index].name, biome == biomeSettings)) biomeSettings = biome;
-        ImGui::EndDisabled();
+        if (ImGui::RadioButton(biomes[BiomeIndex(biome)].name, biome == biomeSettings)) biomeSettings = biome;
     }
 }
 
