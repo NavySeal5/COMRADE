@@ -1545,3 +1545,14 @@ When generation completes, the plugin activates the selected biome in the stock 
 | Windows x64 build | Pass | The DLL in build/tesmio-generate-position/plugins has SHA-256 69191bf10a4e903ebb4195d0654812c8204b85d0bc22c542e95dd0741e5c7784. It includes the local deposit spacing edit. |
 | Local panel | Pass | The ImGui check at 640 x 480 and 1920 x 1080 confirmed that Generate and Cancel generation align with the right edge of the footer and clear the setup button. |
 | In-game panel | Pending | Open the advanced generator. Check the bottom right of the panel on each tab and while the settings scroll. Select Generate and check the position of Cancel generation. |
+
+### Customs links to the map edge
+
+The plugin places the planned land customs houses and power connections after the stock border placement loops. The game then scans its building list and adds the border links.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Stock link pass | Pass by executable inspection | WRSR 1.1.1.13, Steam build 24922914. The clock call at RVA `0x4E9036` follows the stock border placement loops. The scan at `0x4EC97E` includes all three stock land house types and `eletric_transformator_customin`. It selects road, rail, and power networks for the border connectors. |
+| Windows x64 build | Pass | The test DLL in `build/tesmio-customs-border-links/plugins` has SHA-256 `c3d371e17793610195b11e620e07cc69c82b87b8a8de777facaa1460cd2a322d`. This DLL includes the local deposit spacing edit. |
+| Local regression checks | Pass | `build/check_customs.cmd` checked customs planning, including the power offsets and all four sides. `build/check_launch_flow.cmd` checked the map handoff and retry. |
+| In-game links and reload | Pending | Generate an empty map with one of each land house type per faction. Check the road, rail, and power links from the outward connectors to the map edge. Save to a new slot, reload, and check the links again. |

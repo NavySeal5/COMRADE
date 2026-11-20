@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <ctime>
 #include <filesystem>
 #include <memory>
 #include <mutex>
@@ -51,6 +52,7 @@ struct GeneratedMap {
 
 constexpr char engineName[] = "C3DDLL64.dll";
 constexpr char kernelName[] = "KERNEL32.dll";
+constexpr char clockLibrary[] = "api-ms-win-crt-time-l1-1-0.dll";
 constexpr char collisionSymbol[] = "?RegenerateCollisionDataSoviet@C3D_TERRAIN@@QEAAXXZ";
 constexpr std::size_t newGameCallRva = 0x437CB7;
 constexpr std::size_t terrainPauseRva = 0x437C9C;
@@ -59,6 +61,8 @@ constexpr std::size_t resourceGenerationRva = 0x437CD8;
 constexpr std::size_t treesPauseRva = 0x437CF3;
 constexpr std::size_t citiesPauseRva = 0x437D2E;
 constexpr std::size_t buildingsPauseRva = 0x437D61;
+constexpr std::size_t borderPlacementEndRva = 0x4E9036;
+constexpr std::size_t clockSlotRva = 0x86E088;
 constexpr std::size_t placeBuildingRva = 0x2BAD60;
 constexpr std::size_t findToolRva = 0x3AAA0;
 constexpr std::size_t prepareToolRva = 0x2B9360;
@@ -84,6 +88,7 @@ constexpr unsigned char resourceGenerationCall[] = {0xE8, 0xB3, 0x4C, 0xE1, 0xFF
 constexpr unsigned char treesPauseCall[] = {0xFF, 0x15, 0xE7, 0x5A, 0x43, 0x00};
 constexpr unsigned char citiesPauseCall[] = {0xFF, 0x15, 0xAC, 0x5A, 0x43, 0x00};
 constexpr unsigned char buildingsPauseCall[] = {0xFF, 0x15, 0x79, 0x5A, 0x43, 0x00};
+constexpr unsigned char borderPlacementEndCall[] = {0xFF, 0x15, 0x4C, 0x50, 0x38, 0x00};
 constexpr unsigned char collisionCall[] = {0xFF, 0x15, 0xC5, 0x0B, 0x62, 0x00};
 constexpr unsigned char placeBuildingPrologue[] = {
     0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
@@ -131,6 +136,7 @@ bool customsProbeAvailable = false;
 bool customPlacementAvailable = false;
 thread_local bool customsProbeActive = false;
 thread_local bool replaceLandCustoms = false;
+thread_local bool builtCustomsBeforeLinks = false;
 thread_local unsigned skippedLandCustoms = 0;
 thread_local CustomsPlan pendingCustoms;
 thread_local std::array<const void*, map_generator::customsTypes.size()> customsTools{};
@@ -138,6 +144,7 @@ thread_local unsigned placementCalls = 0;
 thread_local unsigned customsCalls = 0;
 thread_local unsigned unreadablePlacementTypes = 0;
 Pause originalPause = nullptr;
+decltype(&std::clock) originalClock = nullptr;
 Action originalCollision = nullptr;
 PlaceBuilding originalPlaceBuilding = nullptr;
 GetColor getColor = nullptr;
@@ -722,6 +729,20 @@ void BuildCustoms()
     WriteWorld(cityGenerationModeOffset, savedMode);
 }
 
+std::clock_t PlaceCustomsBeforeBorderLinks()
+{
+    if (replaceLandCustoms &&
+        _ReturnAddress() == host->exeBase + borderPlacementEndRva + sizeof(borderPlacementEndCall)) {
+        // The stock city generator has finished placing border buildings.
+        // Its later link pass scans the building list for road, rail, and power connectors.
+        replaceLandCustoms = false;
+        builtCustomsBeforeLinks = true;
+        BuildCustoms();
+        host->log("advanced-map-generator ran customs placement before the stock border link pass.");
+    }
+    return originalClock();
+}
+
 void BeginTerrainPass()
 {
     std::unique_ptr<GeneratedMap> input;
@@ -769,6 +790,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         pendingCustoms = {};
         customsTools = {};
         replaceLandCustoms = false;
+        builtCustomsBeforeLinks = false;
         skippedLandCustoms = 0;
         if (armed) BeginTerrainPass();
     } else if (activeMap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
@@ -810,11 +832,14 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         }
         if (customsProbeActive) {
             customsProbeActive = false;
-            const bool buildCustoms = std::exchange(replaceLandCustoms, false);
-            if (buildCustoms) BuildCustoms();
+            if (std::exchange(replaceLandCustoms, false)) {
+                RecordLaunchIssue(LaunchIssue::Customs);
+                host->log("advanced-map-generator missed customs placement before the stock border link pass.");
+            }
             host->log("advanced-map-generator placement trace totals: %u calls, %u customs calls, %u unreadable types.",
                       placementCalls, customsCalls, unreadablePlacementTypes);
-            LogCustomsHouses("after city generation", buildCustoms ? &pendingCustoms : nullptr);
+            LogCustomsHouses("after city generation",
+                             std::exchange(builtCustomsBeforeLinks, false) ? &pendingCustoms : nullptr);
             pendingCustoms = {};
             customsTools = {};
         }
@@ -889,7 +914,14 @@ void Install(const TsmHost& services)
             std::memcmp(host->exeBase + placePowerRva, placePowerPrologue, sizeof(placePowerPrologue)) == 0 &&
             std::all_of(std::begin(borderCalls), std::end(borderCalls), [](const auto& call) {
                 return std::memcmp(host->exeBase + call.rva, call.bytes, sizeof(call.bytes)) == 0;
-            });
+            }) &&
+            std::memcmp(host->exeBase + borderPlacementEndRva, borderPlacementEndCall,
+                        sizeof(borderPlacementEndCall)) == 0 &&
+            reinterpret_cast<const void*>(host->findIatSlot(host->exeModule, clockLibrary, "clock")) ==
+                host->exeBase + clockSlotRva &&
+            host->patchIat(host->exeModule, clockLibrary, "clock",
+                           reinterpret_cast<void*>(PlaceCustomsBeforeBorderLinks),
+                           reinterpret_cast<void**>(&originalClock), "Advanced Map Generator border links");
         host->log("advanced-map-generator customs controls %s.", customPlacementAvailable ? "available" : "disabled");
     }
 }
