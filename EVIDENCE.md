@@ -1345,3 +1345,14 @@ Generator 35 varies the bend, width, and reach of the peninsula. The seed sets t
 | Terrain and border | Pass in local checks | Checked 516 layouts at 30%, 38%, 55%, and 72% water, including seed `15526984166873197850`. Each layout had one connected landmass and touched one playable edge. The main body stayed connected after a three-cell shoreline inset. The maximum water error was 0.0012 percentage points. At 38% water, border spans ranged from 89 to 192 terrain cells. |
 | Repeatability and other presets | Pass in local checks | A repeated generator 35 seed gave the same elevation. At seed 128, all 15 other presets matched generator 34 at their default water settings. |
 | In-game terrain | Pending | Select **Peninsula**, set water coverage to 38%, and paste seed `15526984166873197850`. Select **New seed** several times. Check the outline and border connection, then select **Generate** and inspect the coast. |
+
+### Fjord shore hills in 0.28.3
+
+Generator 36 adds steep faces and low hills along fjord shores. They taper inland. The map seed sets the height, the inland reach, and the location of open banks. The hills are part of the Fjord preset. Hill coverage controls the hills on ordinary land. Generator 35 keeps its original terrain.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `06713c9fe33c8d3df6b17a7a4174664c96d2849cede815dc87d64bb8ea7bb041` in `build/tesmio-fjord-shore/plugins`. |
+| Fjord terrain | Pass in local checks | Checked seeds 1 to 32 at 35%, 42%, and 52% water, with hill coverage at 0%. All 96 layouts had open banks, low hills, and shore slopes steeper than 45 degrees. Peak added height ranged from 179 to 302 m. Water and coast measurements and underwater elevations matched generator 35. Seed 1 repeated exactly. |
+| Other presets | Pass in local checks | At seed 32, the other 15 presets matched generator 35 at their default water settings. |
+| In-game terrain | Pending | Select **Fjord** with seed 1, 42% water, and 0% hill coverage. Generate the map and inspect the steep faces, lower hills, and open banks along the inlets. |

@@ -1819,6 +1819,28 @@ void PlaceMountains(const TerrainSetup& setup, const std::vector<float>& toWater
     layout.maxHillSlope = std::atan(scale * gradient) * degrees;
 }
 
+std::vector<bool> RaiseFjordShore(std::uint64_t seed, const std::vector<float>& toWater, TerrainLayout& layout)
+{
+    std::vector<bool> raised(toWater.size());
+    const auto profileSeed = Mix(seed ^ 0x2bc9584d9bf275e1ULL);
+    for (int y = 0; y < size; ++y) {
+        for (int x = 0; x < size; ++x) {
+            const int i = Index(x, y);
+            const float distance = toWater[i] - 1.0f;
+            // Keep the first bank sample at its original height.
+            if (distance <= 0.0f || distance >= 33.0f) continue;
+            const float profile = 0.76f * Noise(profileSeed, x, y, 32) +
+                                  0.24f * Noise(profileSeed ^ 0x96abULL, x, y, 11);
+            const float height = 310.0f * Smooth((profile - 0.36f) / 0.44f);
+            const float reach = std::lerp(13.0f, 33.0f, Noise(profileSeed ^ 0x71c9ULL, x, y, 43));
+            const float rise = height * Smooth(distance / 3.0f) * Smooth(1.0f - distance / reach);
+            layout.elevation[i] += rise;
+            raised[i] = rise > 4.0f;
+        }
+    }
+    return raised;
+}
+
 void PlaceHillFormations(const TerrainSetup& setup, const std::vector<bool>& wet,
                         const std::vector<float>& toWater, const std::vector<bool>& special,
                         TerrainLayout& layout)
@@ -2735,6 +2757,9 @@ TerrainLayout GenerateDefaultTerrain(const TerrainSetup& setup)
             layout.elevation[i] *= Smooth((shoreDistance - flatLandHeight / rise) / 7.0f);
         }
         layout.elevation[i] = wet[i] ? -riseFromWaterline : layout.elevation[i] + riseFromWaterline;
+    }
+    if (setup.landscape == Landscape::Fjord && setup.generatorVersion >= fjordShoreHillsVersion) {
+        specialTerrain = RaiseFjordShore(setup.seed, toWater, layout);
     }
     if (setup.generatorVersion == 1) PlaceHills(setup, toWater, layout);
     else if (setup.generatorVersion >= hillFormationsVersion) {
