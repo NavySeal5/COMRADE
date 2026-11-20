@@ -1575,3 +1575,11 @@ The Terrain tab shows only the biomes that the game can open. When Default is th
 | Windows x64 build | Pass | The DLL in `build/tesmio-biome-dlc/plugins` has SHA-256 `3d4bff24689db173182c76b88e327f816faa77d4717bec6f7eb9898fcca5f9fc`. It includes the local deposit spacing edit. |
 | Biome controls and setup access | Pass in local checks | `build/check_biome_panel.cmd` checked the labels with DLC access off, with one biome missing, and with all biomes available. It also checked recovery to Default and setup loading with access off and on. `build/check_launch_flow.cmd` checked that terrain files alone do not enable DLC biomes. It also checked the Jungle launch path. |
 | In-game DLC access and generation | Pending | With the DLC enabled in Steam, generate Desert, Jungle, and Siberia. Copy a DLC setup. Exit the game, disable the DLC in Steam, and start the test build again. Check that the Biome control is absent, the copied setup is refused, and Default generates. Repeat the hidden-control check on an account without the DLC, if available. |
+
+### Generator entry button
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Entry button | Pass by source review | Random Map Settings shows only the Advanced Map Generator button when it is available. Launch errors appear in the generator panel. |
+| Windows x64 build and launch checks | Pass | The test DLL in `build/tesmio-entry-button/plugins` has SHA-256 `79637d44f5d84ae168b3989047ece1cf02ce81651a98c47f7e579cf2e0c56d6a`. It includes the local deposit spacing edit. `build/check_launch_flow.cmd` passed. |
+| In-game entry button | Pending | Open Random Map Settings. Check that the button has no text beside or below it. If a customs placement warning occurs, return to Random Map Settings and check the button again. |

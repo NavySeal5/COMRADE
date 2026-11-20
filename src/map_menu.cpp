@@ -378,11 +378,6 @@ void DrawMenu()
             openedThisFrame = true;
             host->log("advanced-map-generator panel opened.");
         }
-        if (const auto* error = test_map_handoff::LaunchError(); !starting && error) {
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 310.0f);
-            ImGui::TextWrapped("%s", error);
-            ImGui::PopTextWrapPos();
-        }
         launcherHovered = !starting && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
         ImGui::PopFont();
         ImGui::End();
