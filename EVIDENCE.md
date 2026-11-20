@@ -1332,4 +1332,5 @@ Run `Launch-Game.ps1` from PowerShell. The script uses the project test runtime 
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Script and paths | Pass | PowerShell parsed the script. All default launch files exist. The script reported a missing executable before starting the launcher. |
-| Game launch | Pending | Start Steam and run the script with the staged 0.28.1 DLL. |
+| Game launch with the original script | Pass with a shell error | The loader log shows COMRADE 0.28.1 initialized and received a DirectX 11 frame. PowerShell reported an empty exit code while the launcher was still running. |
+| Launcher exit handling | Pass in local checks | The script waits for the launcher process and reads its exit code. Simulated exit codes 0 and 42 passed. A game launch with the corrected script is pending. |

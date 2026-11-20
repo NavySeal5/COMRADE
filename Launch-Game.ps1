@@ -20,14 +20,14 @@ foreach ($file in @($game, $launcher, $loader, $config, $plugin)) {
 $game = (Get-Item -LiteralPath $game).FullName
 $launcher = (Get-Item -LiteralPath $launcher).FullName
 $loader = (Get-Item -LiteralPath $loader).FullName
+$RuntimeDirectory = (Get-Item -LiteralPath $RuntimeDirectory).FullName
 
-Push-Location -LiteralPath $RuntimeDirectory
-try {
-    & $launcher --game $game --dll $loader --nogui
-    if ($LASTEXITCODE -ne 0) {
-        throw "The Tesmio launcher returned exit code $LASTEXITCODE."
-    }
-}
-finally {
-    Pop-Location
+$launcherArgs = @('--game', ('"{0}"' -f $game), '--dll', ('"{0}"' -f $loader), '--nogui')
+$process = Start-Process -FilePath $launcher -ArgumentList $launcherArgs `
+    -WorkingDirectory $RuntimeDirectory -WindowStyle Hidden -PassThru
+
+# Wait for the launcher process. The game can keep running after the launcher exits.
+$process.WaitForExit()
+if ($process.ExitCode -ne 0) {
+    throw "The Tesmio launcher returned exit code $($process.ExitCode)."
 }
