@@ -1,4 +1,4 @@
-[i]Comrades, you asked for a better random map generator. After only three meetings, the Central Office of Map Randomization, Administration, Districts, and Environment (COMRADE) is pleased to report that you have found it here. The paperwork is in order.[/i]
+[i]Comrades, the Central Office of Map Randomization, Administration, Districts, and Environment (COMRADE) is pleased to report that the five-year plan calls for a better random map generator. You have found it here, three years ahead of schedule. The rivers have orders to cooperate.[/i]
 
 [h1]COMRADE: Advanced Map Generator[/h1]
 COMRADE adds an advanced random map generator to Workers & Resources: Soviet Republic. It generates empty maps at the standard random map size. You choose the landscape, resources, and border access. The game uses your selected gameplay settings.
