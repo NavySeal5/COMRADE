@@ -1511,3 +1511,10 @@ Select a saved setup to put its name in the name field. Save setup asks for conf
 | Windows x64 build | Pass | The DLL in build/tesmio-setup-edit/plugins has SHA-256 dbda326f5f1fc086f8a979850e0a744e18c23b71d927a8a05f0ae926e6436418. It includes the local deposit spacing edit. |
 | Local panel | Pass | build/setup-edit-check/check.cmd saved and loaded a setup at 640 x 480. It checked that the file kept its contents until overwrite confirmation and that Escape canceled the prompt. It canceled one deletion and confirmed another. The footer test also passed. |
 | In-game controls | Pending | Save a disposable setup, change the landscape, and save with the same name. Cancel once, then confirm and load the updated setup. Select Delete, cancel once, then confirm. Check that the setup disappears from the list. |
+
+### Generate button label
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build | Pass | The test DLL in build/tesmio-generate-label/plugins has SHA-256 66e3ae0ccafdc55c35fe33f0bd6d5e3a8e0223d7b2bbf7b0293cceb3e6dc20fc. It includes the local deposit spacing edit. |
+| In-game control | Pending | Request more customs houses than the preview can place. Check that the warning appears and the button reads Generate. Select Generate and check that the map opens with the available sites. |
