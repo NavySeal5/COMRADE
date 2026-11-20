@@ -39,7 +39,8 @@ inline constexpr int isthmusIslandsVersion = 38;
 inline constexpr int windingMainlandShoreVersion = 39;
 inline constexpr int peninsulaIslandsVersion = 40;
 inline constexpr int rangeDepositsVersion = 41;
-inline constexpr int latestGeneratorVersion = rangeDepositsVersion;
+inline constexpr int customsFoundationVersion = 42;
+inline constexpr int latestGeneratorVersion = customsFoundationVersion;
 
 enum class Landscape {
     Classic, Mainland, SplitMainland, Archipelago, Peninsula, Atoll, Fjord, Isthmus, RiverDelta, Rivers,

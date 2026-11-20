@@ -14,9 +14,12 @@ constexpr float border = TerrainLayout::playableBorderMetres;
 constexpr float cell = 2.0f * halfWorld / (size - 1);
 // Each square includes the building and space beyond its road and rail connections.
 constexpr std::array clearance{100.0f, 140.0f, 210.0f};
+constexpr std::array foundationHalfWidths{40.0f, 50.0f, 75.0f};
 constexpr float minHeight = 2.0f;
 constexpr float maxGrade = 0.07f;
 constexpr float powerClearance = 40.0f;
+// The game can request grading beyond 2 m. Leave room for the game heightmap's interpolation.
+constexpr float maxFoundationHeightDifference = 1.5f;
 constexpr float radiansPerDegree = std::numbers::pi_v<float> / 180.0f;
 
 struct BorderSide {
@@ -29,7 +32,7 @@ constexpr std::array sides{
     BorderSide{1, 0, -border, 360, 270, 540}, BorderSide{0, 0, border, 180, 90, 360}
 };
 
-bool CheckGround(const TerrainLayout& terrain, float x, float z, float radius, float& height)
+bool CheckGround(const TerrainLayout& terrain, float x, float z, float radius, float foundationHalfWidth, float& height)
 {
     const auto sample = [&terrain](int column, int row) { return terrain.elevation[row * size + column]; };
     const auto column = (x + halfWorld) / cell;
@@ -52,6 +55,17 @@ bool CheckGround(const TerrainLayout& terrain, float x, float z, float radius, f
     const float tz = row - static_cast<float>(j);
     height = std::lerp(std::lerp(sample(i, j), sample(i + 1, j), tx),
                        std::lerp(sample(i, j + 1), sample(i + 1, j + 1), tx), tz);
+    if (foundationHalfWidth <= 0.0f) return true;
+
+    // Include the corner heights of all cells that intersect the foundation.
+    const auto foundationReach = foundationHalfWidth / cell;
+    const int lastRow = static_cast<int>(std::ceil(row + foundationReach));
+    const int lastColumn = static_cast<int>(std::ceil(column + foundationReach));
+    for (int sampleRow = static_cast<int>(row - foundationReach); sampleRow <= lastRow; ++sampleRow) {
+        for (int sampleColumn = static_cast<int>(column - foundationReach); sampleColumn <= lastColumn; ++sampleColumn) {
+            if (std::abs(sample(sampleColumn, sampleRow) - height) > maxFoundationHeightDifference) return false;
+        }
+    }
     return true;
 }
 
@@ -82,17 +96,21 @@ bool CustomsPlan::NeedsApproval() const
     return setup.enabled && (Shortage() || !HasRoadAccess(0) || !HasRoadAccess(1));
 }
 
-CustomsPlan PlanCustoms(std::uint64_t seed, const TerrainLayout& terrain, const CustomsSetup& setup)
+CustomsPlan PlanCustoms(std::uint64_t seed, const TerrainLayout& terrain, const CustomsSetup& setup,
+                       int generatorVersion)
 {
     CustomsPlan plan;
     plan.setup = setup;
     if (!setup.enabled) return plan;
     if (terrain.elevation.size() != size * size) throw std::invalid_argument("The terrain grid has the wrong size.");
+    const bool checkFoundation = generatorVersion >= customsFoundationVersion;
+    const float powerFoundation = checkFoundation ? powerClearance : 0.0f;
     auto state = Mix(seed ^ 0x658df287a619b0c4ULL);
     for (std::size_t faction = 0; faction < customsFactions.size(); ++faction) {
         for (std::size_t type = customsTypes.size(); type-- > 0;) {
             const int requested = setup.counts[faction][type];
             if (requested == 0) continue;
+            const float foundation = checkFoundation ? foundationHalfWidths[type] : 0.0f;
             std::vector<CustomsSite> candidates;
             for (const auto& side : sides) {
                 if (side.faction != faction) continue;
@@ -105,8 +123,8 @@ CustomsPlan PlanCustoms(std::uint64_t seed, const TerrainLayout& terrain, const 
                         : CustomsPowerSite{along - 90.0f, side.z * (7990.0f / border), powerAngle};
                     CustomsSite site{faction, type, side.x ? side.x : along, 0, side.z ? side.z : along, angle, power};
                     float powerHeight = 0;
-                    if (CheckGround(terrain, site.x, site.z, clearance[type], site.height) &&
-                        CheckGround(terrain, power.x, power.z, powerClearance, powerHeight)) {
+                    if (CheckGround(terrain, site.x, site.z, clearance[type], foundation, site.height) &&
+                        CheckGround(terrain, power.x, power.z, powerClearance, powerFoundation, powerHeight)) {
                         candidates.push_back(site);
                     }
                 }

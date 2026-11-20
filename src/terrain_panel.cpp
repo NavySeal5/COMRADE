@@ -113,7 +113,8 @@ void StartWork(Request request)
         }
         result.plan = map_generator::PlanDeposits(setup.seed, *result.layout, request.settings.deposits,
                                                   setup.generatorVersion);
-        result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, request.settings.customs);
+        result.customsPlan = map_generator::PlanCustoms(setup.seed, *result.layout, request.settings.customs,
+                                                       setup.generatorVersion);
         result.full = request.full && (!result.customsPlan.NeedsApproval() || request.acceptShortage);
         if (result.full) {
             result.samples = map_generator::MakeGameHeightmap(*result.layout);

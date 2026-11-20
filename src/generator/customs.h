@@ -41,5 +41,6 @@ struct CustomsPlan {
     bool NeedsApproval() const;
 };
 
-CustomsPlan PlanCustoms(std::uint64_t seed, const TerrainLayout& terrain, const CustomsSetup& setup);
+CustomsPlan PlanCustoms(std::uint64_t seed, const TerrainLayout& terrain, const CustomsSetup& setup,
+                       int generatorVersion = latestGeneratorVersion);
 }
