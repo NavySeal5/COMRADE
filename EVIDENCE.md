@@ -1324,3 +1324,12 @@ Generator 34 measures slopes on the exported game heightmap. It uses adjacent he
 | Windows x64 build and test DLL | Pass | SHA-256 `ba8aa17b1e23e6a3f76da499df00979c4616345f6f5ad385e702b5610ead6091` in `build/tesmio-rugged-landforms/plugins`. |
 | Local gravel mask | Pass | Seed 59 on **Mountain spine** increased from 25,219 to 102,469 fully painted texture samples. A synthetic 26 degree face had 93.23% coverage. A flat surface received no automatic gravel. Reusing the game heightmap and generating it on demand gave identical masks. |
 | In-game terrain | Pending | Generate a new map in 0.28.1. Check that steep slopes and crests show more gravel with small grass gaps. |
+
+### PowerShell launch script
+
+Run `Launch-Game.ps1` from PowerShell. The script uses the project test runtime and the installed game by default. Set `-GameDirectory` or `-RuntimeDirectory` to use a different folder.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Script and paths | Pass | PowerShell parsed the script. All default launch files exist. The script reported a missing executable before starting the launcher. |
+| Game launch | Pending | Start Steam and run the script with the staged 0.28.1 DLL. |
