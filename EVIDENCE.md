@@ -1602,3 +1602,14 @@ On the **Customs houses** tab, select **Set customs house counts** to enable **R
 | Windows x64 build | Pass | `build.cmd` built the DLL in `build/tesmio-customs-randomize/plugins`. SHA-256 `98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb`. This DLL includes the local deposit spacing edit. |
 | Customs planner | Pass | `build/check_customs.cmd` passed. |
 | In-game controls | Pending | Set a minimum spacing and select **Randomize** several times. Check that the counts and preview update and that the spacing and map seed keep their values. Clear **Set customs house counts** and check that the button is disabled. |
+
+### Workshop installer
+
+The Workshop installer package contains both installer files, installation instructions, and plugins/AdvancedMapGenerator.dll. The CMD file starts the PowerShell script and shows its result. The script copies only the COMRADE DLL.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Package | Pass | The Windows x64 Release build reported version 0.28.23 at configure time. CMake staged the four files in build/workshop-installer. DLL SHA-256 is 98a60c6eb3813612440ee6fadc05c68b640e85dd291881688185a15420b799eb. The build includes the local deposit spacing edit. |
+| Install and update | Pass | A local Steam Workshop folder fixture used a copy of the TesmioLoader b0.3.7 DLL and INI. The CMD file found the game folder and created the plugins folder. The PowerShell script updated an existing DLL with an explicit loader path. The installed DLL matched the package hash. The INI and a second plugin kept their contents. |
+| Failure handling | Pass | An invalid loader folder and a package with a missing DLL each returned exit code 1. The invalid loader folder received no files. |
+| Workshop download and in-game load | Pending | Download the published item, run the CMD file, and start the game through TesmioLoader. Open Random Map Settings and select Advanced Map Generator. |

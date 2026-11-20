@@ -1,0 +1,12 @@
+COMRADE installation for TesmioLoader
+
+1. Install TesmioLoader. Close Workers & Resources: Soviet Republic.
+2. Open the COMRADE Workshop item folder. Double-click Install-TesmioPlugin.cmd.
+3. If the installer asks for a folder, enter the folder that contains
+   tesmioloader.dll and tesmioloader.ini.
+4. Start the game with tesmiolauncher.exe. Open Random Map Settings and select
+   Advanced Map Generator.
+
+To update COMRADE, close the game and run the installer again.
+To remove COMRADE, close the game and delete AdvancedMapGenerator.dll from
+the plugins folder next to tesmioloader.dll.

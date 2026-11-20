@@ -36,6 +36,15 @@ target_include_directories(AdvancedMapGenerator PRIVATE third_party/tesmio)
 target_compile_definitions(AdvancedMapGenerator PRIVATE AMG_VERSION="${PROJECT_VERSION}")
 target_link_libraries(AdvancedMapGenerator PRIVATE map_generator map_overlay_imgui d3d11 dxgi d3dcompiler comctl32 ole32 windowscodecs)
 
+install(TARGETS AdvancedMapGenerator
+    RUNTIME DESTINATION plugins COMPONENT workshop-installer
+    LIBRARY DESTINATION plugins COMPONENT workshop-installer)
+install(FILES
+    workshop/Install-TesmioPlugin.cmd
+    workshop/Install-TesmioPlugin.ps1
+    workshop/Installation.txt
+    DESTINATION . COMPONENT workshop-installer)
+
 add_executable(make_test_heightmap tools/make_test_heightmap.cpp)
 target_link_libraries(make_test_heightmap PRIVATE map_generator)
 
