@@ -1820,18 +1820,22 @@ float MonotoneCubic(float a, float b, float c, float d, float t)
 
 std::vector<float> ShapeMesaCountry(const TerrainSetup& setup, std::vector<bool>& river, TerrainLayout& layout)
 {
-    river = PlaceRiverChannels(Mix(setup.seed ^ 0xfe7c969dULL), setup.relief.mesaRivers, true);
-    ExtendBorder(river);
-    const auto toRiver = DistanceTo(river, true);
+    std::vector<float> toRiver;
+    if (setup.relief.mesaRivers > 0) {
+        river = PlaceRiverChannels(Mix(setup.seed ^ 0xfe7c969dULL), setup.relief.mesaRivers, true);
+        ExtendBorder(river);
+        toRiver = DistanceTo(river, true);
+    }
     struct Site { Point centre; float clearance; float preference; };
     std::vector<Site> sites;
     auto seed = Mix(setup.seed ^ 0x73418ebbULL);
     const auto draw = [&] { return static_cast<float>(Next(seed) >> 40) / 16777216.0f; };
     for (int y = first + 8; y <= last - 8; y += 3) {
         for (int x = first + 8; x <= last - 8; x += 3) {
-            const float borderClearance = static_cast<float>(std::min({x - first, last - x, y - first, last - y}));
-            sites.push_back({{x, y}, std::min(borderClearance - 2.0f, 0.92f * toRiver[Index(x, y)] - 10.0f),
-                             draw()});
+            const float borderClearance = static_cast<float>(std::min({x - first, last - x, y - first, last - y})) - 2.0f;
+            const float clearance = toRiver.empty() ? borderClearance :
+                std::min(borderClearance, 0.92f * toRiver[Index(x, y)] - 10.0f);
+            sites.push_back({{x, y}, clearance, draw()});
         }
     }
     const float radiusLimit = std::min(27.0f, 66.0f / std::sqrt(static_cast<float>(setup.relief.plateaus)));
@@ -2105,7 +2109,7 @@ bool IsValid(const TerrainSetup& setup)
            validHeight(relief.plateauHeight) && validHeight(relief.valleyHeight) && validHeight(relief.rangeHeight) &&
            relief.ranges >= ReliefSettings::minRanges && relief.ranges <= ReliefSettings::maxRanges &&
            relief.plateaus >= 1 && relief.plateaus <= ReliefSettings::maxPlateaus &&
-           relief.mesaRivers >= 1 && relief.mesaRivers <= ReliefSettings::maxMesaRivers &&
+           relief.mesaRivers >= 0 && relief.mesaRivers <= ReliefSettings::maxMesaRivers &&
            relief.valleySlope >= ReliefSettings::minValleySlope && relief.valleySlope <= ReliefSettings::maxValleySlope &&
            beach.fixedAngle >= BeachSettings::minAllowedAngle && beach.fixedAngle <= BeachSettings::maxAllowedAngle &&
            beach.minAngle >= BeachSettings::minAllowedAngle && beach.minAngle <= beach.maxAngle &&

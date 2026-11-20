@@ -958,7 +958,7 @@ void DrawLandscapeShapeSettings()
     }
     case Landscape::MesaCountry:
         if (!adjustable) break;
-        ImGui::SliderInt("River count", &relief.mesaRivers, 1, ReliefSettings::maxMesaRivers, "%d", clamp);
+        ImGui::SliderInt("River count", &relief.mesaRivers, 0, ReliefSettings::maxMesaRivers, "%d", clamp);
         ImGui::SliderInt("Plateau count", &relief.plateaus, 1, ReliefSettings::maxPlateaus, "%d", clamp);
         ImGui::SliderInt("Max plateau height (m)", &relief.plateauHeight, ReliefSettings::minHeight, ReliefSettings::maxHeight, "%d", clamp);
         break;
@@ -1032,7 +1032,8 @@ void DrawTerrainSettings()
     }
     DrawLandscapeShapeSettings();
     const bool hasLandformRiver = (settings.landscape == Landscape::RiftValley && settings.shape.riftRiver) ||
-        (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion);
+        (settings.landscape == Landscape::MesaCountry && settings.generatorVersion >= map_generator::reliefControlsVersion &&
+         settings.relief.mesaRivers > 0);
     if (reliefLandform && !hasLandformRiver) return;
     using map_generator::BeachSettings;
     auto& beach = settings.beach;

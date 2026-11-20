@@ -1196,3 +1196,14 @@ Generator 23 adds **Mountain ranges**. The range count accepts 2 to 8 and starts
 | Range count, borders, and height | Pass in local checks | All 700 layouts across 100 seeds and all supported counts had separate raised regions at the test contour. The border and its inner margin stayed flat. The highest point met the selected height at both limits. |
 | Preview, sharing, and handoff | Pass in local checks | Both controls appeared in the Terrain tab. Changing the values refreshed the preview and the full map data passed the test handoff. Format 14 restored both settings and the same terrain. A format 13 setup still decoded. |
 | In-game terrain | Pending | Select **Mountain ranges** with seed `59`. Compare 2 and 8 ranges, then generate a map with 8 ranges at 350 m and check the ridges and borders. |
+
+### Mesa country with zero rivers in 0.21.1
+
+**River count** accepts 0 to 3 in Mesa country. At zero, the preview hides the beach controls and the generator places plateaus on a dry plain.
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Windows x64 build and test DLL | Pass | SHA-256 `614f5192d797bb17fb382dc75188a39a56725271e840d4cacaf7c5d23ea5cfdd` matches the DLL in `build/tesmio-mesa-zero-rivers/plugins`. |
+| Terrain and setup sharing | Pass in local checks | 576 layouts passed across 48 seeds, river counts 0 to 3, and plateau counts 1, 6, and 12. All 144 dry layouts had zero water and kept the selected plateau count. A shared setup kept its river count of zero. |
+| Preview and map preparation | Pass in local checks | Changing the river count to zero refreshed the preview, hid the beach controls, and produced full map data through the test handoff. |
+| In-game generation | Pending | Select **Mesa country**, set **River count** to 0, and generate the map. |
