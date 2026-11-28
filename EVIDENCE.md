@@ -1701,6 +1701,7 @@ The installed game is WRSR 1.2.0.9, Steam build 26953348. The game executable ha
 | Local checks | Pass | `build/compat-1.2.0.9/check.cmd` checked biome access, terrain checks, stock paths, cancellation, retry, and ore and gravel writes with both game layouts. The texture check included the loader texel probe. `build/check_deposits.cmd`, `build/check_customs.cmd`, and `build/check_customs_dlc.cmd` passed. |
 | Windows x64 Release build and package | Pass | `build.cmd` built 0.28.27. The DLL has the three TesmioLoader exports. The build, test runtime, and package copies have SHA-256 `9fabd6537a8519838874428b82c87bdeb67c7634f19bd3dcea4960986619513a`. The package is in `build/workshop-1.2.0.9`. The installer copied the DLL and updated it in a fixture with the 0.4.6 folder layout. The test configuration kept its hash. |
 | Launcher version check | Pass | `build/tesmio-1.2.0.9/launcher-find.log` shows loader 0.4.6, game 1.2.0.9, and the test Workshop folder. The launcher returned 0 with version checks on. |
+| Workshop work-in-progress DLL | Pass | `media_soviet/workshop_wip/3843110144/plugins/AdvancedMapGenerator.dll` matches the 0.28.27 Release build by SHA-256. |
 | In-game menu, map, and customs | Pending | Use the test runtime below. Check menu entry, game settings, terrain, deposits, gravel, and customs counts and connections. Save to a new slot and reload. If the Biomes DLC is available, repeat with a DLC biome. |
 
 Start Steam and close any game session. Run this command in PowerShell.
