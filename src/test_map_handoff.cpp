@@ -54,76 +54,167 @@ constexpr char engineName[] = "C3DDLL64.dll";
 constexpr char kernelName[] = "KERNEL32.dll";
 constexpr char clockLibrary[] = "api-ms-win-crt-time-l1-1-0.dll";
 constexpr char collisionSymbol[] = "?RegenerateCollisionDataSoviet@C3D_TERRAIN@@QEAAXXZ";
-constexpr std::size_t newGameCallRva = 0x437CB7;
-constexpr std::size_t terrainPauseRva = 0x437C9C;
-constexpr std::size_t resourcesPauseRva = 0x437CD2;
-constexpr std::size_t resourceGenerationRva = 0x437CD8;
-constexpr std::size_t treesPauseRva = 0x437CF3;
-constexpr std::size_t citiesPauseRva = 0x437D2E;
-constexpr std::size_t buildingsPauseRva = 0x437D61;
-constexpr std::size_t borderPlacementEndRva = 0x4E9036;
-constexpr std::size_t clockSlotRva = 0x86E088;
-constexpr std::size_t placeBuildingRva = 0x2BAD60;
-constexpr std::size_t findToolRva = 0x3AAA0;
-constexpr std::size_t prepareToolRva = 0x2B9360;
-constexpr std::size_t worldRva = 0x9D4F10;
-constexpr std::size_t initialBuildingsRva = 0x9E8E68;
-constexpr std::size_t cityGenerationModeOffset = 0xB00;
-constexpr std::size_t placementOriginOffset = 0xF6C;
-constexpr std::size_t placementAngleOffset = 0xF94;
-constexpr std::size_t selectedToolOffset = 0xD428;
-constexpr std::size_t placementStatusOffset = 0x11A10;
-constexpr std::size_t collisionCallRva = 0x24C4FD;
-constexpr std::size_t mapNameRva = 0x9962B0;
-constexpr std::size_t defaultHeightScaleRva = 0x90AFAC;
-constexpr std::size_t defaultHeightOffsetRva = 0x90B61C;
-constexpr std::size_t dlcBiomeGateRva = 0x28127F;
-// The stock menu reads this flag after the game checks DLC availability through Steam.
-constexpr std::size_t dlcBiomeEnabledRva = 0x996831;
-constexpr unsigned char dlcBiomeGate[] = {0x80, 0x3D, 0xAB, 0x55, 0x71, 0x00, 0x00, 0x75, 0x41, 0x45, 0x85, 0xFF, 0x74};
 
-constexpr unsigned char newGameCall[] = {0xE8, 0x64, 0xFC, 0xE0, 0xFF};
-constexpr unsigned char terrainPauseCall[] = {0xFF, 0x15, 0x3E, 0x5B, 0x43, 0x00};
-constexpr unsigned char resourcesPauseCall[] = {0xFF, 0x15, 0x08, 0x5B, 0x43, 0x00};
-constexpr unsigned char resourceGenerationCall[] = {0xE8, 0xB3, 0x4C, 0xE1, 0xFF};
-constexpr unsigned char treesPauseCall[] = {0xFF, 0x15, 0xE7, 0x5A, 0x43, 0x00};
-constexpr unsigned char citiesPauseCall[] = {0xFF, 0x15, 0xAC, 0x5A, 0x43, 0x00};
-constexpr unsigned char buildingsPauseCall[] = {0xFF, 0x15, 0x79, 0x5A, 0x43, 0x00};
-constexpr unsigned char borderPlacementEndCall[] = {0xFF, 0x15, 0x4C, 0x50, 0x38, 0x00};
-constexpr unsigned char collisionCall[] = {0xFF, 0x15, 0xC5, 0x0B, 0x62, 0x00};
-constexpr unsigned char placeBuildingPrologue[] = {
-    0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
-    0x48, 0x8D, 0xAC, 0x24, 0xD8, 0x53, 0xFF, 0xFF
-};
-constexpr unsigned char findToolPrologue[] = {
-    0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18
-};
-constexpr unsigned char prepareToolPrologue[] = {
-    0x40, 0x55, 0x41, 0x55, 0x41, 0x56, 0x48, 0x8D, 0xAC, 0x24, 0x40, 0xFA, 0xFF, 0xFF
-};
-struct BorderCall {
+template <std::size_t Size>
+struct CodeSite {
     std::size_t rva;
-    unsigned char bytes[5];
+    unsigned char bytes[Size];
+
+    bool Matches(const TsmHost& services) const
+    {
+        return std::memcmp(services.exeBase + rva, bytes, Size) == 0;
+    }
+
+    const unsigned char* After(const TsmHost& services) const
+    {
+        return services.exeBase + rva + Size;
+    }
 };
-constexpr BorderCall borderCalls[] = {
-    {0x4E7EC6, {0xE8, 0x95, 0x2E, 0xDD, 0xFF}},
-    {0x4E84B6, {0xE8, 0xA5, 0x28, 0xDD, 0xFF}},
-    {0x4E89C6, {0xE8, 0x95, 0x23, 0xDD, 0xFF}},
-    {0x4E8E98, {0xE8, 0xC3, 0x1E, 0xDD, 0xFF}},
+
+struct HandoffTargets {
+    CodeSite<5> newGame;
+    CodeSite<6> terrainPause;
+    CodeSite<6> resourcesPause;
+    CodeSite<5> resourceGeneration;
+    CodeSite<6> treesPause;
+    CodeSite<6> citiesPause;
+    CodeSite<6> buildingsPause;
+    CodeSite<6> collision;
+    CodeSite<13> dlcBiomeGate;
+    // The stock menu reads this flag after the game checks DLC availability through Steam.
+    std::size_t dlcBiomeEnabledRva;
+    std::size_t mapNameRva;
+    std::size_t defaultHeightScaleRva;
+    std::size_t defaultHeightOffsetRva;
+    std::size_t getTerrainHeightRva;
+    std::size_t getTerrainPositionRva;
+    std::size_t getWaterHeightRva;
+    std::size_t textureVtableRva;
+    std::size_t gameObjectRva;
+    std::size_t terrainOffset;
+    std::size_t waterOffset;
+    std::size_t resourceMapOffset;
+    std::size_t resourceMap2Offset;
+    CodeSite<6> borderPlacementEnd;
+    std::size_t clockSlotRva;
+    CodeSite<21> placeBuilding;
+    CodeSite<15> findTool;
+    CodeSite<14> prepareTool;
+    CodeSite<13> placePower;
+    CodeSite<5> borderCalls[4];
+    std::size_t worldRva;
+    std::size_t initialBuildingsRva;
+    std::size_t cityGenerationModeOffset;
+    std::size_t placementOriginOffset;
+    std::size_t placementAngleOffset;
+    std::size_t selectedToolOffset;
+    std::size_t placementStatusOffset;
+    std::size_t buildingsRva;
+    std::size_t categoryOffset;
 };
-constexpr std::size_t categoryOffset = 0x360;
-constexpr std::size_t buildingsRva = 0x9E6A18;
+
+constexpr HandoffTargets handoff11113{
+    .newGame = {0x437CB7, {0xE8, 0x64, 0xFC, 0xE0, 0xFF}},
+    .terrainPause = {0x437C9C, {0xFF, 0x15, 0x3E, 0x5B, 0x43, 0x00}},
+    .resourcesPause = {0x437CD2, {0xFF, 0x15, 0x08, 0x5B, 0x43, 0x00}},
+    .resourceGeneration = {0x437CD8, {0xE8, 0xB3, 0x4C, 0xE1, 0xFF}},
+    .treesPause = {0x437CF3, {0xFF, 0x15, 0xE7, 0x5A, 0x43, 0x00}},
+    .citiesPause = {0x437D2E, {0xFF, 0x15, 0xAC, 0x5A, 0x43, 0x00}},
+    .buildingsPause = {0x437D61, {0xFF, 0x15, 0x79, 0x5A, 0x43, 0x00}},
+    .collision = {0x24C4FD, {0xFF, 0x15, 0xC5, 0x0B, 0x62, 0x00}},
+    .dlcBiomeGate = {0x28127F, {0x80, 0x3D, 0xAB, 0x55, 0x71, 0x00, 0x00, 0x75, 0x41, 0x45, 0x85, 0xFF, 0x74}},
+    .dlcBiomeEnabledRva = 0x996831,
+    .mapNameRva = 0x9962B0,
+    .defaultHeightScaleRva = 0x90AFAC,
+    .defaultHeightOffsetRva = 0x90B61C,
+    .getTerrainHeightRva = 0xF8E30,
+    .getTerrainPositionRva = 0xF8D00,
+    .getWaterHeightRva = 0xC3CF0,
+    .textureVtableRva = 0x187BF0,
+    .gameObjectRva = 0x9941F0,
+    .terrainOffset = 0xED8,
+    .waterOffset = 0xF38,
+    .resourceMapOffset = 0xF00,
+    .resourceMap2Offset = 0xF08,
+    .borderPlacementEnd = {0x4E9036, {0xFF, 0x15, 0x4C, 0x50, 0x38, 0x00}},
+    .clockSlotRva = 0x86E088,
+    .placeBuilding = {0x2BAD60, {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
+                               0x48, 0x8D, 0xAC, 0x24, 0xD8, 0x53, 0xFF, 0xFF}},
+    .findTool = {0x3AAA0, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18}},
+    .prepareTool = {0x2B9360, {0x40, 0x55, 0x41, 0x55, 0x41, 0x56, 0x48, 0x8D, 0xAC, 0x24, 0x40, 0xFA, 0xFF, 0xFF}},
+    .placePower = {0x4E4C40, {0x48, 0x89, 0x5C, 0x24, 0x18, 0x56, 0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00}},
+    .borderCalls = {
+        {0x4E7EC6, {0xE8, 0x95, 0x2E, 0xDD, 0xFF}},
+        {0x4E84B6, {0xE8, 0xA5, 0x28, 0xDD, 0xFF}},
+        {0x4E89C6, {0xE8, 0x95, 0x23, 0xDD, 0xFF}},
+        {0x4E8E98, {0xE8, 0xC3, 0x1E, 0xDD, 0xFF}},
+    },
+    .worldRva = 0x9D4F10,
+    .initialBuildingsRva = 0x9E8E68,
+    .cityGenerationModeOffset = 0xB00,
+    .placementOriginOffset = 0xF6C,
+    .placementAngleOffset = 0xF94,
+    .selectedToolOffset = 0xD428,
+    .placementStatusOffset = 0x11A10,
+    .buildingsRva = 0x9E6A18,
+    .categoryOffset = 0x360,
+};
+
+constexpr HandoffTargets handoff1209{
+    .newGame = {0x45C383, {0xE8, 0x08, 0x67, 0xE0, 0xFF}},
+    .terrainPause = {0x45C368, {0xFF, 0x15, 0xAA, 0x64, 0x45, 0x00}},
+    .resourcesPause = {0x45C39E, {0xFF, 0x15, 0x74, 0x64, 0x45, 0x00}},
+    .resourceGeneration = {0x45C3A4, {0xE8, 0x57, 0xB7, 0xE0, 0xFF}},
+    .treesPause = {0x45C3BF, {0xFF, 0x15, 0x53, 0x64, 0x45, 0x00}},
+    .citiesPause = {0x45C3FA, {0xFF, 0x15, 0x18, 0x64, 0x45, 0x00}},
+    .buildingsPause = {0x45C42D, {0xFF, 0x15, 0xE5, 0x63, 0x45, 0x00}},
+    .collision = {0x26766D, {0xFF, 0x15, 0x9D, 0xAA, 0x64, 0x00}},
+    .dlcBiomeGate = {0x29C99F, {0x80, 0x3D, 0x93, 0x3E, 0x74, 0x00, 0x00, 0x75, 0x41, 0x45, 0x85, 0xFF, 0x74}},
+    .dlcBiomeEnabledRva = 0x9E0839,
+    .mapNameRva = 0x9DECA0,
+    .defaultHeightScaleRva = 0x95259C,
+    .defaultHeightOffsetRva = 0x952C54,
+    .getTerrainHeightRva = 0xF9960,
+    .getTerrainPositionRva = 0xF9830,
+    .getWaterHeightRva = 0xC4260,
+    .textureVtableRva = 0x188C58,
+    .gameObjectRva = 0x9DDC88,
+    .terrainOffset = 0xF78,
+    .waterOffset = 0xFD8,
+    .resourceMapOffset = 0xFA0,
+    .resourceMap2Offset = 0xFA8,
+    .borderPlacementEnd = {0x50F696, {0xFF, 0x15, 0x34, 0x3A, 0x3A, 0x00}},
+    .clockSlotRva = 0x8B30D0,
+    .placeBuilding = {0x2D77C0, {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
+                               0x48, 0x8D, 0xAC, 0x24, 0x88, 0x53, 0xFF, 0xFF}},
+    .findTool = {0x3D8D0, {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x74, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18}},
+    .prepareTool = {0x2D5CC0, {0x40, 0x55, 0x56, 0x41, 0x55, 0x48, 0x8D, 0xAC, 0x24, 0x40, 0xFA, 0xFF, 0xFF, 0x48}},
+    .placePower = {0x50B290, {0x48, 0x89, 0x5C, 0x24, 0x18, 0x56, 0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00}},
+    .borderCalls = {
+        {0x50E526, {0xE8, 0x95, 0x92, 0xDC, 0xFF}},
+        {0x50EB16, {0xE8, 0xA5, 0x8C, 0xDC, 0xFF}},
+        {0x50F026, {0xE8, 0x95, 0x87, 0xDC, 0xFF}},
+        {0x50F4F8, {0xE8, 0xC3, 0x82, 0xDC, 0xFF}},
+    },
+    .worldRva = 0xA1EF20,
+    .initialBuildingsRva = 0xA32F30,
+    .cityGenerationModeOffset = 0xB28,
+    .placementOriginOffset = 0xF9C,
+    .placementAngleOffset = 0xFC4,
+    .selectedToolOffset = 0xD4C8,
+    .placementStatusOffset = 0x11AB0,
+    .buildingsRva = 0xA30AD8,
+    .categoryOffset = 0x368,
+};
+
+const HandoffTargets* targets = &handoff11113;
+
 struct Position { float x, y, z; };
 using GetTerrainPosition = Position* (*)(void*, Position*);
 using PlacePowerConnection = bool (*)(void*, const Position*, float, const char*, bool, bool);
 struct BuildingRange { std::uintptr_t begin, end; };
-constexpr std::size_t placePowerRva = 0x4E4C40;
-constexpr unsigned char placePowerPrologue[] = {
-    0x48, 0x89, 0x5C, 0x24, 0x18, 0x56, 0x48, 0x81, 0xEC, 0x80, 0x00, 0x00, 0x00
-};
 constexpr int resourceMapSize = map_generator::resourceMapSize;
 constexpr int gravelMaskSize = map_generator::gravelMaskSize;
-constexpr std::size_t gameObjectRva = 0x9941F0;
 constexpr int referenceColumn = 256;
 constexpr int referenceRow = 675;
 constexpr int referenceOuter = 24;
@@ -200,12 +291,11 @@ bool ReadGameData(std::uintptr_t address, T& value)
 
 bool CheckTerrain(void* terrain, Biome biome)
 {
-    constexpr std::size_t waterOffset = 0xF38;
     std::uintptr_t game = 0;
     void* water = nullptr;
     if (!terrain || !host->readablePtr(terrain, 0x8F0) ||
-        !ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game ||
-        !ReadGameData(game + waterOffset, water) || !water || !host->readablePtr(water, 0x600)) return false;
+        !ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + targets->gameObjectRva), game) || !game ||
+        !ReadGameData(game + targets->waterOffset, water) || !water || !host->readablePtr(water, 0x600)) return false;
 
     Position origin{};
     getTerrainPosition(terrain, &origin);
@@ -222,7 +312,7 @@ bool CheckTerrain(void* terrain, Biome biome)
 
 void FindBiomeFiles()
 {
-    if (std::memcmp(host->exeBase + dlcBiomeGateRva, dlcBiomeGate, sizeof(dlcBiomeGate)) != 0) return;
+    if (!targets->dlcBiomeGate.Matches(*host)) return;
     wchar_t executable[MAX_PATH];
     const auto length = GetModuleFileNameW(nullptr, executable, MAX_PATH);
     if (!length || length >= MAX_PATH) return;
@@ -288,7 +378,7 @@ bool CopyHeightmap(void* terrain, const HeightmapDds& image)
 
 void RebuildCollision(void* terrain)
 {
-    if (activeMap && !applied && _ReturnAddress() == host->exeBase + collisionCallRva + sizeof(collisionCall)) {
+    if (activeMap && !applied && _ReturnAddress() == targets->collision.After(*host)) {
         applied = CheckTerrain(terrain, activeMap->biome) && CopyHeightmap(terrain, activeMap->heightmap);
         if (applied) {
             host->log("advanced-map-generator applied the test heightmap before the stock collision rebuild.");
@@ -318,14 +408,13 @@ bool ReferenceSiteIsFlat(const HeightmapDds& image)
 
 bool CheckColorTexture(void* texture, int size)
 {
-    constexpr std::size_t textureVtableRva = 0x187BF0;
     constexpr std::size_t textureWidthOffset = 0x14;
     constexpr std::size_t textureHeightOffset = 0x18;
     constexpr std::size_t openSlot = 0x80 / sizeof(void*);
     constexpr std::size_t closeSlot = 0x90 / sizeof(void*);
     constexpr std::size_t setSlot = 0xB8 / sizeof(void*);
     const auto resource = reinterpret_cast<std::uintptr_t>(texture);
-    const auto* expectedTable = static_cast<const unsigned char*>(host->engineModule) + textureVtableRva;
+    const auto* expectedTable = static_cast<const unsigned char*>(host->engineModule) + targets->textureVtableRva;
     void** table = nullptr;
     int width = 0;
     int height = 0;
@@ -404,15 +493,13 @@ bool WriteDepositTexture(void* texture, const std::vector<Pixel>& values, int si
 
 bool WriteDeposits(const ResourceMaps& maps)
 {
-    constexpr std::size_t resourceMapOffset = 0xF00;
-    constexpr std::size_t resourceMap2Offset = 0xF08;
     std::uintptr_t game = 0;
-    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game) return false;
+    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + targets->gameObjectRva), game) || !game) return false;
 
     void* first = nullptr;
     void* second = nullptr;
-    if (!ReadGameData(game + resourceMapOffset, first) || !CheckColorTexture(first, resourceMapSize)) return false;
-    if (!referenceDepositAvailable && (!ReadGameData(game + resourceMap2Offset, second) ||
+    if (!ReadGameData(game + targets->resourceMapOffset, first) || !CheckColorTexture(first, resourceMapSize)) return false;
+    if (!referenceDepositAvailable && (!ReadGameData(game + targets->resourceMap2Offset, second) ||
         second == first || !CheckColorTexture(second, resourceMapSize))) return false;
     if (!OpenColorTexture(first, resourceMapSize)) return false;
     if (referenceDepositAvailable) {
@@ -441,13 +528,12 @@ bool WriteDeposits(const ResourceMaps& maps)
 
 bool WriteGravel(const GravelMask& mask)
 {
-    constexpr std::size_t terrainOffset = 0xED8;
     constexpr std::size_t maskTextureOffset = 0x158;
     constexpr unsigned long gravelComponentMask = 0xFF;
     std::uintptr_t game = 0;
     std::uintptr_t terrain = 0;
-    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + gameObjectRva), game) || !game ||
-        !ReadGameData(game + terrainOffset, terrain) || !terrain ||
+    if (!ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + targets->gameObjectRva), game) || !game ||
+        !ReadGameData(game + targets->terrainOffset, terrain) || !terrain ||
         !host->readablePtr(reinterpret_cast<void*>(terrain), maskTextureOffset + sizeof(void*))) return false;
 
     auto* texture = getMaskTexture(reinterpret_cast<void*>(terrain));
@@ -483,7 +569,7 @@ bool IsLandCustomsAsset(std::string_view asset)
 template <typename T>
 void WriteWorld(std::size_t offset, const T& value)
 {
-    auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    auto* world = const_cast<unsigned char*>(host->exeBase + targets->worldRva);
     std::memcpy(world + offset, &value, sizeof(value));
 }
 
@@ -511,26 +597,26 @@ void ObserveBuildingPlacement(void* world, const void* type, bool third, bool fo
             ++customsCalls;
         }
     }
-    if (replaceLandCustoms && worldAddress == base + worldRva && IsLandCustomsAsset(name) &&
-        std::any_of(std::begin(borderCalls), std::end(borderCalls), [caller, base](const auto& call) {
-            return caller == base + call.rva + sizeof(call.bytes);
+    if (replaceLandCustoms && worldAddress == base + targets->worldRva && IsLandCustomsAsset(name) &&
+        std::any_of(std::begin(targets->borderCalls), std::end(targets->borderCalls), [caller](const auto& call) {
+            return caller == reinterpret_cast<std::uintptr_t>(call.After(*host));
         })) {
         // A failure other than 10 advances the stock loop to the next candidate.
-        WriteWorld(placementStatusOffset, 1);
+        WriteWorld(targets->placementStatusOffset, 1);
         ++skippedLandCustoms;
         return;
     }
     const bool sample = traceCall && placementCalls <= maxLoggedCalls;
     const bool observed = sample && world &&
-        ReadGameData(worldAddress + placementOriginOffset, position) &&
-        ReadGameData(worldAddress + placementAngleOffset, angle) &&
-        ReadGameData(base + buildingsRva, before) && before.begin <= before.end;
+        ReadGameData(worldAddress + targets->placementOriginOffset, position) &&
+        ReadGameData(worldAddress + targets->placementAngleOffset, angle) &&
+        ReadGameData(base + targets->buildingsRva, before) && before.begin <= before.end;
 
     originalPlaceBuilding(world, type, third, fourth, fifth, sixth, seventh, eighth);
 
     int status = 0;
-    if (observed && ReadGameData(worldAddress + placementStatusOffset, status) &&
-        ReadGameData(base + buildingsRva, after) && after.begin <= after.end) {
+    if (observed && ReadGameData(worldAddress + targets->placementStatusOffset, status) &&
+        ReadGameData(base + targets->buildingsRva, after) && after.begin <= after.end) {
         const auto beforeSlots = static_cast<long long>((before.end - before.begin) / sizeof(std::uintptr_t));
         const auto afterSlots = static_cast<long long>((after.end - after.begin) / sizeof(std::uintptr_t));
         host->log("advanced-map-generator placement return RVA %06llX: %s, x=%.2f y=%.2f z=%.2f, angle=%.4f, status=%d, slots=%lld to %lld.",
@@ -549,7 +635,7 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
     constexpr unsigned maxLoggedHouses = 128;
 
     BuildingRange buildings{};
-    const auto list = reinterpret_cast<std::uintptr_t>(host->exeBase + buildingsRva);
+    const auto list = reinterpret_cast<std::uintptr_t>(host->exeBase + targets->buildingsRva);
     if (!ReadGameData(list, buildings) || buildings.end < buildings.begin ||
         buildings.begin % alignof(std::uintptr_t) || buildings.end % alignof(std::uintptr_t) ||
         (buildings.end - buildings.begin) / sizeof(std::uintptr_t) > maxBuildings ||
@@ -591,7 +677,7 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
         if (!ReadGameData(building + originOffset, origin) ||
             !ReadGameData(building + transformZOffset, transformZ) ||
             !ReadGameData(building + factionOffset, faction) ||
-            !ReadGameData(type + categoryOffset, category) ||
+            !ReadGameData(type + targets->categoryOffset, category) ||
             !std::isfinite(origin.x) || !std::isfinite(origin.y) || !std::isfinite(origin.z)) {
             ++unreadable;
             continue;
@@ -663,8 +749,8 @@ void LogCustomsHouses(const char* phase, const CustomsPlan* plan = nullptr)
 bool PrepareCustoms()
 {
     if (!EmptyMapSelected()) return false;
-    const auto findTool = reinterpret_cast<FindTool>(host->exeBase + findToolRva);
-    auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    const auto findTool = reinterpret_cast<FindTool>(host->exeBase + targets->findTool.rva);
+    auto* world = const_cast<unsigned char*>(host->exeBase + targets->worldRva);
     if (!pendingCustoms.sites.empty() && !findTool(world, map_generator::customsPowerAsset)) {
         host->log("advanced-map-generator customs power tool unavailable.");
         return false;
@@ -684,36 +770,36 @@ bool PrepareCustoms()
 
 void BuildCustoms()
 {
-    auto* world = const_cast<unsigned char*>(host->exeBase + worldRva);
+    auto* world = const_cast<unsigned char*>(host->exeBase + targets->worldRva);
     const auto address = reinterpret_cast<std::uintptr_t>(world);
-    const auto prepareTool = reinterpret_cast<Action>(host->exeBase + prepareToolRva);
-    const auto placePower = reinterpret_cast<PlacePowerConnection>(host->exeBase + placePowerRva);
+    const auto prepareTool = reinterpret_cast<Action>(host->exeBase + targets->prepareTool.rva);
+    const auto placePower = reinterpret_cast<PlacePowerConnection>(host->exeBase + targets->placePower.rva);
     Position savedOrigin{};
     float savedAngle = 0;
     const void* savedTool = nullptr;
     std::array<int, 3> savedStatus{};
     int savedMode = 0;
-    if (!ReadGameData(address + placementOriginOffset, savedOrigin) ||
-        !ReadGameData(address + placementAngleOffset, savedAngle) ||
-        !ReadGameData(address + selectedToolOffset, savedTool) ||
-        !ReadGameData(address + placementStatusOffset, savedStatus) ||
-        !ReadGameData(address + cityGenerationModeOffset, savedMode)) {
+    if (!ReadGameData(address + targets->placementOriginOffset, savedOrigin) ||
+        !ReadGameData(address + targets->placementAngleOffset, savedAngle) ||
+        !ReadGameData(address + targets->selectedToolOffset, savedTool) ||
+        !ReadGameData(address + targets->placementStatusOffset, savedStatus) ||
+        !ReadGameData(address + targets->cityGenerationModeOffset, savedMode)) {
         host->log("advanced-map-generator customs placement state unavailable.");
         return;
     }
     // The game sets this field to zero around its city generation call.
-    WriteWorld(cityGenerationModeOffset, 0);
+    WriteWorld(targets->cityGenerationModeOffset, 0);
     for (const auto& site : pendingCustoms.sites) {
         const auto* tool = customsTools[site.type];
-        WriteWorld(placementOriginOffset, Position{site.x, site.height, site.z});
-        WriteWorld(placementAngleOffset, site.angle);
-        WriteWorld(selectedToolOffset, tool);
-        WriteWorld(placementStatusOffset, -1);
+        WriteWorld(targets->placementOriginOffset, Position{site.x, site.height, site.z});
+        WriteWorld(targets->placementAngleOffset, site.angle);
+        WriteWorld(targets->selectedToolOffset, tool);
+        WriteWorld(targets->placementStatusOffset, -1);
         prepareTool(world);
         int status = 10;
         for (int attempt = 0; attempt < 15 && status == 10; ++attempt) {
             originalPlaceBuilding(world, tool, false, true, 0, -1, false, true);
-            if (!ReadGameData(address + placementStatusOffset, status)) break;
+            if (!ReadGameData(address + targets->placementStatusOffset, status)) break;
         }
         host->log("advanced-map-generator customs attempt: %s, %s at x=%.0f y=%.2f z=%.0f, status %d.",
                   map_generator::customsFactions[site.faction], map_generator::customsTypes[site.type],
@@ -727,17 +813,17 @@ void BuildCustoms()
                       site.power.x, site.power.z, placed ? "placed" : "failed");
         }
     }
-    WriteWorld(placementOriginOffset, savedOrigin);
-    WriteWorld(placementAngleOffset, savedAngle);
-    WriteWorld(selectedToolOffset, savedTool);
-    WriteWorld(placementStatusOffset, savedStatus);
-    WriteWorld(cityGenerationModeOffset, savedMode);
+    WriteWorld(targets->placementOriginOffset, savedOrigin);
+    WriteWorld(targets->placementAngleOffset, savedAngle);
+    WriteWorld(targets->selectedToolOffset, savedTool);
+    WriteWorld(targets->placementStatusOffset, savedStatus);
+    WriteWorld(targets->cityGenerationModeOffset, savedMode);
 }
 
 std::clock_t PlaceCustomsBeforeBorderLinks()
 {
     if (replaceLandCustoms &&
-        _ReturnAddress() == host->exeBase + borderPlacementEndRva + sizeof(borderPlacementEndCall)) {
+        _ReturnAddress() == targets->borderPlacementEnd.After(*host)) {
         // The stock city generator has finished placing border buildings.
         // Its later link pass scans the building list for road, rail, and power connectors.
         replaceLandCustoms = false;
@@ -760,7 +846,7 @@ void BeginTerrainPass()
         return;
     }
     const auto& biome = biomes[BiomeIndex(input->biome)];
-    const auto* mapName = host->exeBase + mapNameRva;
+    const auto* mapName = host->exeBase + targets->mapNameRva;
     const auto length = std::strlen(biome.stockMap) + 1;
     if (!host->readablePtr(mapName, length) || std::memcmp(mapName, biome.stockMap, length) != 0) {
         RecordLaunchIssue(LaunchIssue::WrongBiome);
@@ -788,7 +874,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
 {
     const auto* caller = _ReturnAddress();
     // The game calls Sleep on this thread between the stock generation stages.
-    if (caller == host->exeBase + terrainPauseRva + sizeof(terrainPauseCall)) {
+    if (caller == targets->terrainPause.After(*host)) {
         customsProbeActive = false;
         activeMap.reset();
         pendingGravel = {};
@@ -798,7 +884,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         builtCustomsBeforeLinks = false;
         skippedLandCustoms = 0;
         if (armed) BeginTerrainPass();
-    } else if (activeMap && caller == host->exeBase + resourcesPauseRva + sizeof(resourcesPauseCall)) {
+    } else if (activeMap && caller == targets->resourcesPause.After(*host)) {
         if (referenceDepositAvailable && applied && !ReferenceSiteIsFlat(activeMap->heightmap)) {
             host->log("advanced-map-generator reference coal site is not flat land.");
             RecordLaunchIssue(LaunchIssue::Deposits);
@@ -807,7 +893,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
         if (!applied) RecordLaunchIssue(LaunchIssue::Terrain);
         host->log("advanced-map-generator %s.", applied ? "finished the test terrain pass" :
                   "test heightmap skipped. The game kept the stock terrain");
-    } else if (activeMap && caller == host->exeBase + treesPauseRva + sizeof(treesPauseCall)) {
+    } else if (activeMap && caller == targets->treesPause.After(*host)) {
         if (applied) {
             const bool written = WriteDeposits(activeMap->resources);
             host->log("advanced-map-generator deposit write check %s.", written ? "passed" : "failed");
@@ -818,7 +904,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
             pendingCustoms = std::move(activeMap->customs);
         }
         activeMap.reset();
-    } else if (customsProbeActive && caller == host->exeBase + citiesPauseRva + sizeof(citiesPauseCall)) {
+    } else if (customsProbeActive && caller == targets->citiesPause.After(*host)) {
         LogCustomsHouses("before city generation");
         if (pendingCustoms.setup.enabled) {
             replaceLandCustoms = customPlacementAvailable && PrepareCustoms();
@@ -827,7 +913,7 @@ void WINAPI ObserveLoadingPause(DWORD duration)
                 host->log("advanced-map-generator custom customs unavailable. The game kept stock placement.");
             }
         }
-    } else if (caller == host->exeBase + buildingsPauseRva + sizeof(buildingsPauseCall)) {
+    } else if (caller == targets->buildingsPause.After(*host)) {
         if (!pendingGravel.empty()) {
             // The tree generator writes the stock rock layer after the resource pass.
             const auto gravel = std::exchange(pendingGravel, GravelMask{});
@@ -853,20 +939,20 @@ void WINAPI ObserveLoadingPause(DWORD duration)
 }
 }
 
-void Install(const TsmHost& services)
+void Install(const TsmHost& services, GameVersion version)
 {
     host = &services;
+    targets = version == GameVersion::V1_2_0_9 ? &handoff1209 : &handoff11113;
+    const auto& target = *targets;
     auto** collisionSlot = host->findIatSlot(host->exeModule, engineName, collisionSymbol);
     auto** pauseSlot = host->findIatSlot(host->exeModule, kernelName, "Sleep");
     const auto engine = static_cast<HMODULE>(host->engineModule);
     constexpr auto heightScale = map_generator::TerrainLayout::gameHeightScale;
     constexpr auto heightOffset = map_generator::TerrainLayout::gameHeightOffset;
-    if (std::memcmp(host->exeBase + terrainPauseRva, terrainPauseCall, sizeof(terrainPauseCall)) != 0 ||
-        std::memcmp(host->exeBase + newGameCallRva, newGameCall, sizeof(newGameCall)) != 0 ||
-        std::memcmp(host->exeBase + resourcesPauseRva, resourcesPauseCall, sizeof(resourcesPauseCall)) != 0 ||
-        std::memcmp(host->exeBase + collisionCallRva, collisionCall, sizeof(collisionCall)) != 0 ||
-        std::memcmp(host->exeBase + defaultHeightScaleRva, &heightScale, sizeof(heightScale)) != 0 ||
-        std::memcmp(host->exeBase + defaultHeightOffsetRva, &heightOffset, sizeof(heightOffset)) != 0 ||
+    if (!target.terrainPause.Matches(services) || !target.newGame.Matches(services) ||
+        !target.resourcesPause.Matches(services) || !target.collision.Matches(services) ||
+        std::memcmp(host->exeBase + target.defaultHeightScaleRva, &heightScale, sizeof(heightScale)) != 0 ||
+        std::memcmp(host->exeBase + target.defaultHeightOffsetRva, &heightOffset, sizeof(heightOffset)) != 0 ||
         !pauseSlot || !*pauseSlot || *pauseSlot != reinterpret_cast<void*>(GetProcAddress(GetModuleHandleA(kernelName), "Sleep")) ||
         !collisionSlot || *collisionSlot != reinterpret_cast<void*>(GetProcAddress(engine, collisionSymbol)) ||
         !Bind(getTexture, "?GetHeightmapTexture@C3D_TERRAIN@@QEAAPEAVC3DAPI_TEXTURE@@XZ", 0x29590) ||
@@ -874,25 +960,23 @@ void Install(const TsmHost& services)
         !Bind(getHeight, "?GetHeightmapSizeZ@C3D_TERRAIN@@QEAAHXZ", 0x29580) ||
         !Bind(getFormat, "?GetFormat@C3DAPI_TEXTURE@@QEAA?AW4_C3DFORMAT@@XZ", 0x14240) ||
         !Bind(getTerrainType, "?GetTerrainType@C3D_TERRAIN@@QEAAHXZ", 0x29800) ||
-        !Bind(getTerrainHeight, "?GetTerrainHeight@C3D_TERRAIN@@QEAAMXZ", 0xF8E30) ||
-        !Bind(getTerrainPosition, "?GetPosition@C3D_TERRAIN@@QEAA?AVC3DVECTOR3@@XZ", 0xF8D00) ||
-        !Bind(getWaterHeight, "?GetHeight@C3D_WATER@@QEAAMXZ", 0xC3CF0) ||
+        !Bind(getTerrainHeight, "?GetTerrainHeight@C3D_TERRAIN@@QEAAMXZ", target.getTerrainHeightRva) ||
+        !Bind(getTerrainPosition, "?GetPosition@C3D_TERRAIN@@QEAA?AVC3DVECTOR3@@XZ", target.getTerrainPositionRva) ||
+        !Bind(getWaterHeight, "?GetHeight@C3D_WATER@@QEAAMXZ", target.getWaterHeightRva) ||
         !Bind(openTexture, "?TextureAccessOpen@C3DAPI_D3D11_TEXTURE@@UEAAXXZ", 0x18D40) ||
         !Bind(closeTexture, "?TextureAccessClose@C3DAPI_D3D11_TEXTURE@@UEAAXXZ", 0x18FC0) ||
         !Bind(setSample, "?TextureAccesSetTexelFloat@C3DAPI_D3D11_TEXTURE@@UEAAXHHM@Z", 0x19140)) {
         host->log("advanced-map-generator test map handoff target check failed.");
         return;
     }
-
     installed = host->patchIat(host->exeModule, engineName, collisionSymbol, reinterpret_cast<void*>(RebuildCollision),
                                reinterpret_cast<void**>(&originalCollision), "Advanced Map Generator collision") &&
                 host->patchIat(host->exeModule, kernelName, "Sleep", reinterpret_cast<void*>(ObserveLoadingPause),
                                reinterpret_cast<void**>(&originalPause), "Advanced Map Generator loading phase");
     host->log("advanced-map-generator test map handoff %s.", installed ? "available" : "disabled");
     generatedDepositsAvailable = installed &&
-        std::memcmp(host->exeBase + resourceGenerationRva, resourceGenerationCall, sizeof(resourceGenerationCall)) == 0 &&
-        std::memcmp(host->exeBase + treesPauseRva, treesPauseCall, sizeof(treesPauseCall)) == 0 &&
-        std::memcmp(host->exeBase + buildingsPauseRva, buildingsPauseCall, sizeof(buildingsPauseCall)) == 0 &&
+        target.resourceGeneration.Matches(services) && target.treesPause.Matches(services) &&
+        target.buildingsPause.Matches(services) &&
         Bind(getMaskTexture, "?GetMaskTexture@C3D_TERRAIN@@QEAAPEAVC3DAPI_TEXTURE@@XZ", 0x295A0) &&
         Bind(getColor, "?TextureAccesGetTexel@C3DAPI_D3D11_TEXTURE@@UEAAKHH@Z", 0x19080) &&
         Bind(setColor, "?TextureAccesSetTexel@C3DAPI_D3D11_TEXTURE@@UEAAXHHK@Z", 0x19100);
@@ -904,26 +988,22 @@ void Install(const TsmHost& services)
         referenceDepositAvailable = true;
         host->log("advanced-map-generator reference coal check available.");
     }
-    customsProbeAvailable = installed &&
-        std::memcmp(host->exeBase + citiesPauseRva, citiesPauseCall, sizeof(citiesPauseCall)) == 0 &&
-        std::memcmp(host->exeBase + buildingsPauseRva, buildingsPauseCall, sizeof(buildingsPauseCall)) == 0;
+    customsProbeAvailable = installed && target.citiesPause.Matches(services) && target.buildingsPause.Matches(services);
     host->log("advanced-map-generator customs placement check %s.", customsProbeAvailable ? "available" : "disabled");
     if (customsProbeAvailable) {
-        const bool traceReady = host->installInlineHook(host->exeBase + placeBuildingRva,
+        const bool traceReady = host->installInlineHook(host->exeBase + target.placeBuilding.rva,
             reinterpret_cast<void*>(ObserveBuildingPlacement), reinterpret_cast<void**>(&originalPlaceBuilding),
-            placeBuildingPrologue, sizeof(placeBuildingPrologue), "Advanced Map Generator customs placement trace");
+            target.placeBuilding.bytes, sizeof(target.placeBuilding.bytes), "Advanced Map Generator customs placement trace");
         host->log("advanced-map-generator customs placement trace %s.", traceReady ? "available" : "disabled");
         customPlacementAvailable = traceReady &&
-            std::memcmp(host->exeBase + findToolRva, findToolPrologue, sizeof(findToolPrologue)) == 0 &&
-            std::memcmp(host->exeBase + prepareToolRva, prepareToolPrologue, sizeof(prepareToolPrologue)) == 0 &&
-            std::memcmp(host->exeBase + placePowerRva, placePowerPrologue, sizeof(placePowerPrologue)) == 0 &&
-            std::all_of(std::begin(borderCalls), std::end(borderCalls), [](const auto& call) {
-                return std::memcmp(host->exeBase + call.rva, call.bytes, sizeof(call.bytes)) == 0;
+            target.findTool.Matches(services) && target.prepareTool.Matches(services) &&
+            target.placePower.Matches(services) &&
+            std::all_of(std::begin(target.borderCalls), std::end(target.borderCalls), [&services](const auto& call) {
+                return call.Matches(services);
             }) &&
-            std::memcmp(host->exeBase + borderPlacementEndRva, borderPlacementEndCall,
-                        sizeof(borderPlacementEndCall)) == 0 &&
+            target.borderPlacementEnd.Matches(services) &&
             reinterpret_cast<const void*>(host->findIatSlot(host->exeModule, clockLibrary, "clock")) ==
-                host->exeBase + clockSlotRva &&
+                host->exeBase + target.clockSlotRva &&
             host->patchIat(host->exeModule, clockLibrary, "clock",
                            reinterpret_cast<void*>(PlaceCustomsBeforeBorderLinks),
                            reinterpret_cast<void**>(&originalClock), "Advanced Map Generator border links");
@@ -943,7 +1023,7 @@ bool BiomeAvailable(Biome biome)
     const auto index = BiomeIndex(biome);
     unsigned char enabled = 0;
     return index < biomeFiles.size() && biomeFiles[index] &&
-        ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + dlcBiomeEnabledRva), enabled) && enabled != 0;
+        ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + targets->dlcBiomeEnabledRva), enabled) && enabled != 0;
 }
 
 bool CustomsAvailable()
@@ -954,7 +1034,7 @@ bool CustomsAvailable()
 bool EmptyMapSelected()
 {
     int mode = -1;
-    return ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + initialBuildingsRva), mode) && mode == 0;
+    return ReadGameData(reinterpret_cast<std::uintptr_t>(host->exeBase + targets->initialBuildingsRva), mode) && mode == 0;
 }
 
 bool Armed()

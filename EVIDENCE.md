@@ -1689,3 +1689,30 @@ Generator version 42 checks the change in height under each house and its power 
 | Windows x64 Release build | Pass | `build.cmd`, `build/check_launch_flow.cmd`, and `build/check_deposits.cmd` passed. The DLL in `build/tesmio-customs-preview/plugins` matches the 0.28.26 Release build. SHA-256 `1d75e1961cb905855e735ca879bbe07a2b8f3429af95665d8e4ef3cace381336`. The test launcher found WRSR 1.1.1.13. |
 | Workshop work-in-progress DLL | Pass | `media_soviet/workshop_wip/3843110144/plugins/AdvancedMapGenerator.dll` matches the 0.28.26 Release build, SHA-256 `1d75e1961cb905855e735ca879bbe07a2b8f3429af95665d8e4ef3cace381336`. |
 | In-game preview and placement | Pending | Start a 1920 Jungle game with Mountain spine and custom counts. Use seed `13658258215847494966`. In a saved setup, select **Use current generator**. Compare the preview with the map and check the power connections. Save to a new slot and check the layout after reload. |
+
+### WRSR 1.2.0.9 and TesmioLoader 0.4.6 in 0.28.27
+
+The installed game is WRSR 1.2.0.9, Steam build 26953348. The game executable has PE timestamp `0x6B05A574`, image size `0xAE9000`, and SHA-256 `3eb4649c01c6a4e01f86ace3bd8135d6359ec3774cf93e17ab69c0f1b65e6d28`. The loader log reports API 4. COMRADE uses its pinned API 4 header and keeps the native targets for the original game build. The generator and the setup code format use the existing map data identifiers. [TesmioLoader 0.4.6 release](https://github.com/MaxLegend/TesmioLoader/releases/tag/tesmioloader0.4.6)
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| COMRADE 0.28.26 on the updated game | Fail | The installed loader log shows that 0.28.26 received API 4 and failed its WRSR 1.1.1.13 build check. |
+| Native targets in 1.2.0.9 | Pass by executable inspection | `node build/compat-1.2.0.9/verify-native.cjs` checked the executable identity, menu and icon calls, DLC access flag, map path, initial buildings mode, loading phases, collision call, resource textures, customs placement and link pass, and engine exports. The stock Random Map path uses the same 600 m height scale and −120 m offset as the original build. |
+| Local checks | Pass | `build/compat-1.2.0.9/check.cmd` checked biome access, terrain checks, stock paths, cancellation, retry, and ore and gravel writes with both game layouts. The texture check included the loader texel probe. `build/check_deposits.cmd`, `build/check_customs.cmd`, and `build/check_customs_dlc.cmd` passed. |
+| Windows x64 Release build and package | Pass | `build.cmd` built 0.28.27. The DLL has the three TesmioLoader exports. The build, test runtime, and package copies have SHA-256 `9fabd6537a8519838874428b82c87bdeb67c7634f19bd3dcea4960986619513a`. The package is in `build/workshop-1.2.0.9`. The installer copied the DLL and updated it in a fixture with the 0.4.6 folder layout. The test configuration kept its hash. |
+| Launcher version check | Pass | `build/tesmio-1.2.0.9/launcher-find.log` shows loader 0.4.6, game 1.2.0.9, and the test Workshop folder. The launcher returned 0 with version checks on. |
+| In-game menu, map, and customs | Pending | Use the test runtime below. Check menu entry, game settings, terrain, deposits, gravel, and customs counts and connections. Save to a new slot and reload. If the Biomes DLC is available, repeat with a DLC biome. |
+
+Start Steam and close any game session. Run this command in PowerShell.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\dev\wrsr-advanced-map-generator\Launch-Game.ps1" -GameDirectory "D:\SteamLibrary\steamapps\common\SovietRepublic" -RuntimeDirectory "D:\dev\wrsr-advanced-map-generator\build\tesmio-1.2.0.9"
+```
+
+1. Select **Custom Game**, **Random map**, and the check mark. Set the start year and select the next check mark.
+2. On **Random Map Settings**, select **Don't build anything**. Open **Advanced Map Generator**.
+3. Select **Mountain spine** and turn on a deposit type. On **Customs houses**, select **Set customs house counts** and request a house with road and rail access for each faction. Check that the preview shows both houses.
+4. Select **Generate**. Compare the map with the preview. Check the selected start year and the terrain, deposits, gravel, and border connections.
+5. Save in a new slot and reload. Check the terrain, deposits, and customs connections again. If the Biomes DLC is available, return to the main menu and generate a Jungle map.
+
+Read `build/tesmio-1.2.0.9/tesmioloader.log` after the test. Check the plugin path and game build, then check the queue, heightmap, deposit and gravel write results, and the customs counts.

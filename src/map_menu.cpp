@@ -44,34 +44,66 @@ constexpr char iconCollisionSymbol[] = "?Collision@C3D_PANEL2D@@QEAA_NVC3DVECTOR
 constexpr char mousePressSymbol[] = "?GetMouseLeftPressAOff@C3D_INPUT@@QEAA_NXZ";
 constexpr std::size_t displayRva = 0x153D0;
 constexpr std::size_t displaySlot = 7;
-constexpr std::size_t swapChainRva = 0x1D7730;
-constexpr unsigned char displayPrologue[] = {
-    0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x80, 0x3D,
-    0x4C, 0x23, 0x1C, 0x00, 0x00, 0x48, 0x8B, 0xD9
-};
-constexpr unsigned char loadSwapChain[] = {0x48, 0x8B, 0x0D, 0x3A, 0x23, 0x1C, 0x00};
 constexpr int settingsTitleId = 39568;
-constexpr std::size_t settingsMenuRva = 0x278D60;
-constexpr std::size_t settingsOpenOffset = 0x14D41;
-constexpr std::size_t settingsOpenCheckRva = 0x278DE4;
-constexpr unsigned char settingsOpenCheck[] = {0x80, 0xB9, 0x41, 0x4D, 0x01, 0x00, 0x00};
+constexpr std::size_t swapLoadOffset = 0x1F;
+constexpr std::size_t settingsOpenCheckOffset = 0x84;
 constexpr unsigned char settingsMenuPrologue[] = {
     0x48, 0x8B, 0xC4, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57,
     0x48, 0x8D, 0xA8, 0x28, 0xF3, 0xFF, 0xFF
 };
-constexpr std::size_t settingsTitleRva = 0x278F9C;
-constexpr unsigned char settingsTitleCall[] = {
-    0xBA, 0x90, 0x9A, 0x00, 0x00,              // mov edx, 39568
-    0x48, 0x8D, 0x0D, 0xE8, 0xE5, 0x71, 0x00,  // lea rcx, language object
-    0xFF, 0x15, 0xE2, 0x38, 0x5F, 0x00         // call GetString import
+
+struct MenuTargets {
+    std::size_t swapChainRva;
+    unsigned char displayPrologue[16];
+    unsigned char loadSwapChain[7];
+    std::size_t settingsMenuRva;
+    std::size_t settingsOpenOffset;
+    unsigned char settingsOpenCheck[7];
+    std::size_t settingsTitleRva;
+    unsigned char settingsTitleCall[18];
+    std::size_t iconCollisionRva;
+    unsigned char iconCollisionCall[6];
+    std::size_t iconPressRva;
+    unsigned char iconPressCall[6];
+    std::size_t startQueuedRva;
+    std::size_t queueStartRva;
+    unsigned char queueStart[7];
 };
-constexpr std::size_t iconCollisionRva = 0x281271;
-constexpr unsigned char iconCollisionCall[] = {0xFF, 0x15, 0xD9, 0xB5, 0x5E, 0x00};
-constexpr std::size_t iconPressRva = 0x28132B;
-constexpr unsigned char iconPressCall[] = {0xFF, 0x15, 0x7F, 0xB5, 0x5E, 0x00};
-constexpr std::size_t startQueuedRva = 0x993C66;
-constexpr std::size_t queueStartRva = 0x2813A5;
-constexpr unsigned char queueStart[] = {0xC6, 0x05, 0xBA, 0x28, 0x71, 0x00, 0x01};
+constexpr MenuTargets menu11113{
+    .swapChainRva = 0x1D7730,
+    .displayPrologue = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x80, 0x3D, 0x4C, 0x23, 0x1C, 0x00, 0x00, 0x48, 0x8B, 0xD9},
+    .loadSwapChain = {0x48, 0x8B, 0x0D, 0x3A, 0x23, 0x1C, 0x00},
+    .settingsMenuRva = 0x278D60,
+    .settingsOpenOffset = 0x14D41,
+    .settingsOpenCheck = {0x80, 0xB9, 0x41, 0x4D, 0x01, 0x00, 0x00},
+    .settingsTitleRva = 0x278F9C,
+    .settingsTitleCall = {0xBA, 0x90, 0x9A, 0x00, 0x00, 0x48, 0x8D, 0x0D, 0xE8, 0xE5, 0x71, 0x00, 0xFF, 0x15, 0xE2, 0x38, 0x5F, 0x00},
+    .iconCollisionRva = 0x281271,
+    .iconCollisionCall = {0xFF, 0x15, 0xD9, 0xB5, 0x5E, 0x00},
+    .iconPressRva = 0x28132B,
+    .iconPressCall = {0xFF, 0x15, 0x7F, 0xB5, 0x5E, 0x00},
+    .startQueuedRva = 0x993C66,
+    .queueStartRva = 0x2813A5,
+    .queueStart = {0xC6, 0x05, 0xBA, 0x28, 0x71, 0x00, 0x01},
+};
+constexpr MenuTargets menu1209{
+    .swapChainRva = 0x1D8730,
+    .displayPrologue = {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x80, 0x3D, 0x4C, 0x33, 0x1C, 0x00, 0x00, 0x48, 0x8B, 0xD9},
+    .loadSwapChain = {0x48, 0x8B, 0x0D, 0x3A, 0x33, 0x1C, 0x00},
+    .settingsMenuRva = 0x294480,
+    .settingsOpenOffset = 0x14DF9,
+    .settingsOpenCheck = {0x80, 0xB9, 0xF9, 0x4D, 0x01, 0x00, 0x00},
+    .settingsTitleRva = 0x2946BC,
+    .settingsTitleCall = {0xBA, 0x90, 0x9A, 0x00, 0x00, 0x48, 0x8D, 0x0D, 0xD8, 0xCE, 0x74, 0x00, 0xFF, 0x15, 0x62, 0xD2, 0x61, 0x00},
+    .iconCollisionRva = 0x29C991,
+    .iconCollisionCall = {0xFF, 0x15, 0x59, 0x4F, 0x61, 0x00},
+    .iconPressRva = 0x29CA4B,
+    .iconPressCall = {0xFF, 0x15, 0xFF, 0x4E, 0x61, 0x00},
+    .startQueuedRva = 0x9DEC9A,
+    .queueStartRva = 0x29CAC5,
+    .queueStart = {0xC6, 0x05, 0xCE, 0x21, 0x74, 0x00, 0x01},
+};
+const MenuTargets* menuTargets = &menu11113;
 
 struct MapStart {
     std::size_t selectedIcon;
@@ -230,7 +262,7 @@ void DrawPanelHeading()
 wchar_t* ObserveText(void* language, int id)
 {
     if (enabled && id == settingsTitleId &&
-        _ReturnAddress() == host->exeBase + settingsTitleRva + sizeof(settingsTitleCall)) {
+        _ReturnAddress() == host->exeBase + menuTargets->settingsTitleRva + sizeof(menuTargets->settingsTitleCall)) {
         settingsDrawn = true;
         if (!loggedSettings.exchange(true)) {
             host->log("advanced-map-generator observed the Random Map Settings title.");
@@ -241,7 +273,7 @@ wchar_t* ObserveText(void* language, int id)
 
 bool MapIconCollision(void* panel, const void* point, float width, float height)
 {
-    if (mapStart && _ReturnAddress() == host->exeBase + iconCollisionRva + sizeof(iconCollisionCall)) {
+    if (mapStart && _ReturnAddress() == host->exeBase + menuTargets->iconCollisionRva + sizeof(menuTargets->iconCollisionCall)) {
         return mapStart->nextIcon++ == mapStart->selectedIcon;
     }
     return originalCollision(panel, point, width, height);
@@ -259,10 +291,10 @@ bool MapIconPress(void* input)
 
 bool HookMapIconPress()
 {
-    auto* call = host->exeBase + iconPressRva;
-    auto* next = call + sizeof(iconPressCall);
+    auto* call = host->exeBase + menuTargets->iconPressRva;
+    auto* next = call + sizeof(menuTargets->iconPressCall);
     std::int32_t importOffset = 0;
-    std::memcpy(&importOffset, iconPressCall + 2, sizeof(importOffset));
+    std::memcpy(&importOffset, menuTargets->iconPressCall + 2, sizeof(importOffset));
     auto* slot = host->findIatSlot(host->exeModule, engineName, mousePressSymbol);
     if (reinterpret_cast<unsigned char*>(slot) != next + importOffset || !*slot) {
         return false;
@@ -278,7 +310,7 @@ bool HookMapIconPress()
     }
 
     DWORD protection = 0;
-    if (!VirtualProtect(call, sizeof(iconPressCall), PAGE_EXECUTE_READWRITE, &protection)) {
+    if (!VirtualProtect(call, sizeof(menuTargets->iconPressCall), PAGE_EXECUTE_READWRITE, &protection)) {
         return false;
     }
     mousePressImport = reinterpret_cast<MousePress*>(slot);
@@ -287,8 +319,8 @@ bool HookMapIconPress()
     const auto offset = static_cast<std::int32_t>(distance);
     std::memcpy(call + 2, &offset, sizeof(offset));
     DWORD ignored = 0;
-    VirtualProtect(call, sizeof(iconPressCall), protection, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), call, sizeof(iconPressCall));
+    VirtualProtect(call, sizeof(menuTargets->iconPressCall), protection, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), call, sizeof(menuTargets->iconPressCall));
     return true;
 }
 
@@ -306,8 +338,8 @@ void RunStockMenu(void* menu)
     }
 
     const auto biome = test_map_handoff::ArmedBiome();
-    const auto* settingsOpen = static_cast<const unsigned char*>(menu) + settingsOpenOffset;
-    const auto* queued = host->exeBase + startQueuedRva;
+    const auto* settingsOpen = static_cast<const unsigned char*>(menu) + menuTargets->settingsOpenOffset;
+    const auto* queued = host->exeBase + menuTargets->startQueuedRva;
     if (!host->readablePtr(settingsOpen, 1) || !*settingsOpen || *queued ||
         !test_map_handoff::BiomeAvailable(biome) || !test_map_handoff::EmptyMapSelected()) {
         host->log("advanced-map-generator stock menu rejected the launch before icon selection.");
@@ -560,7 +592,7 @@ bool PatchDisplaySlot(void** slot, void* expected)
 }
 }
 
-void Install(const TsmHost& services)
+void Install(const TsmHost& services, GameVersion version)
 {
     constexpr auto patchFieldEnd = offsetof(TsmHost, readablePtr) + sizeof(TsmHost::readablePtr);
     if (services.structSize < patchFieldEnd || !services.findIatSlot || !services.patchIat ||
@@ -569,17 +601,19 @@ void Install(const TsmHost& services)
         return;
     }
     host = &services;
-    const auto* title = host->exeBase + settingsTitleRva;
-    auto* menu = host->exeBase + settingsMenuRva;
+    menuTargets = version == GameVersion::V1_2_0_9 ? &menu1209 : &menu11113;
+    const auto& target = *menuTargets;
+    const auto* title = host->exeBase + target.settingsTitleRva;
+    auto* menu = host->exeBase + target.settingsMenuRva;
     auto* engine = static_cast<unsigned char*>(host->engineModule);
     if (!engine || engine != reinterpret_cast<unsigned char*>(GetModuleHandleA(engineName)) ||
-        std::memcmp(title, settingsTitleCall, sizeof(settingsTitleCall)) != 0 ||
+        std::memcmp(title, target.settingsTitleCall, sizeof(target.settingsTitleCall)) != 0 ||
         std::memcmp(menu, settingsMenuPrologue, sizeof(settingsMenuPrologue)) != 0 ||
-        std::memcmp(host->exeBase + settingsOpenCheckRva, settingsOpenCheck, sizeof(settingsOpenCheck)) != 0 ||
-        std::memcmp(host->exeBase + iconCollisionRva, iconCollisionCall, sizeof(iconCollisionCall)) != 0 ||
-        std::memcmp(host->exeBase + iconPressRva, iconPressCall, sizeof(iconPressCall)) != 0 ||
-        std::memcmp(host->exeBase + queueStartRva, queueStart, sizeof(queueStart)) != 0 ||
-        !host->readablePtr(host->exeBase + startQueuedRva, 1) ||
+        std::memcmp(menu + settingsOpenCheckOffset, target.settingsOpenCheck, sizeof(target.settingsOpenCheck)) != 0 ||
+        std::memcmp(host->exeBase + target.iconCollisionRva, target.iconCollisionCall, sizeof(target.iconCollisionCall)) != 0 ||
+        std::memcmp(host->exeBase + target.iconPressRva, target.iconPressCall, sizeof(target.iconPressCall)) != 0 ||
+        std::memcmp(host->exeBase + target.queueStartRva, target.queueStart, sizeof(target.queueStart)) != 0 ||
+        !host->readablePtr(host->exeBase + target.startQueuedRva, 1) ||
         !MatchesImport(host->exeModule, engineName, iconCollisionSymbol) ||
         !MatchesImport(host->exeModule, engineName, textSymbol)) {
         host->log("advanced-map-generator menu target check failed. Stock settings are available.");
@@ -588,14 +622,13 @@ void Install(const TsmHost& services)
     auto* display = engine + displayRva;
     const auto engineModule = static_cast<HMODULE>(host->engineModule);
     auto** table = reinterpret_cast<void**>(GetProcAddress(engineModule, deviceTableSymbol));
-    constexpr std::size_t swapLoadOffset = 0x1F;
-    gameChain = reinterpret_cast<IDXGISwapChain**>(engine + swapChainRva);
+    gameChain = reinterpret_cast<IDXGISwapChain**>(engine + target.swapChainRva);
     if (!table || !host->readablePtr(table, (displaySlot + 1) * sizeof(*table)) ||
         table[displaySlot] != display || reinterpret_cast<void*>(GetProcAddress(engineModule, displaySymbol)) != display ||
-        !host->readablePtr(display, swapLoadOffset + sizeof(loadSwapChain)) ||
+        !host->readablePtr(display, swapLoadOffset + sizeof(target.loadSwapChain)) ||
         !host->readablePtr(gameChain, sizeof(*gameChain)) ||
-        std::memcmp(display, displayPrologue, sizeof(displayPrologue)) != 0 ||
-        std::memcmp(display + swapLoadOffset, loadSwapChain, sizeof(loadSwapChain)) != 0) {
+        std::memcmp(display, target.displayPrologue, sizeof(target.displayPrologue)) != 0 ||
+        std::memcmp(display + swapLoadOffset, target.loadSwapChain, sizeof(target.loadSwapChain)) != 0) {
         host->log("advanced-map-generator display target check failed. Stock settings are available.");
         return;
     }
@@ -610,7 +643,7 @@ void Install(const TsmHost& services)
               PatchDisplaySlot(table + displaySlot, display);
     host->log("advanced-map-generator menu hooks %s.", enabled ? "installed" : "failed");
     if (enabled) {
-        test_map_handoff::Install(services);
+        test_map_handoff::Install(services, version);
     }
 }
 }

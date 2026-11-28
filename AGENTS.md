@@ -18,10 +18,10 @@ Use ASD-STE100 for project instructions and user-facing text.
 | Item | Location or version |
 | --- | --- |
 | WRSR game root | D:/SteamLibrary/steamapps/common/SovietRepublic |
-| WRSR version | 1.1.1.13, Steam build 24922914 |
-| TesmioLoader config and log directory | D:/SteamLibrary/steamapps/common/SovietRepublic/tesmioloader/build |
-| TesmioLoader plugin directory | D:/SteamLibrary/steamapps/common/SovietRepublic/tesmioloader/build/plugins |
-| TesmioLoader baseline | b0.3.7, API 4 |
+| Installed WRSR version | 1.2.0.9, Steam build 26953348 |
+| TesmioLoader config and log directory | D:/SteamLibrary/steamapps/common/SovietRepublic/tesmioloader |
+| TesmioLoader plugin directory | D:/SteamLibrary/steamapps/common/SovietRepublic/tesmioloader/plugins |
+| Installed TesmioLoader version | 0.4.6, API 4 |
 | Blank landscape files | D:/SteamLibrary/steamapps/common/SovietRepublic/media_soviet/terrainblank |
 | Earthworks overlay source | D:/SteamLibrary/steamapps/common/SovietRepublic/earthworks-mod/src/ui/overlay.cpp |
 | Visual Studio | C:/Program Files/Microsoft Visual Studio/2022/Community |
