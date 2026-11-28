@@ -1717,3 +1717,8 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "D:\dev\wrsr-advanced-ma
 5. Save in a new slot and reload. Check the terrain, deposits, and customs connections again. If the Biomes DLC is available, return to the main menu and generate a Jungle map.
 
 Read `build/tesmio-1.2.0.9/tesmioloader.log` after the test. Check the plugin path and game build, then check the queue, heightmap, deposit and gravel write results, and the customs counts.
+
+### Workshop description
+
+- Pass. A text check of the COMRADE 0.28.27 Workshop description confirmed that the steps use launcher detection and omit the custom installer command.
+- Pending. Automatic loading from a Steam subscription still needs an in-game check.

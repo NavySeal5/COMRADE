@@ -18,9 +18,9 @@ Check the terrain, deposits, and customs house sites before you generate the map
 [h1]How to use it[/h1]
 [olist]
 [*]Subscribe to this Workshop item and wait for Steam to download the files.
-[*]Install tesmioloader
-[*]In your Steam library, open [b]steamapps\workshop\content\784150\3843110144[/b] and run [b]Install-TesmioPlugin.cmd[/b]. The installer copies AdvancedMapGenerator.dll to the TesmioLoader plugins folder. If the installer asks for a folder, select the folder that contains tesmioloader.dll and tesmioloader.ini.
-[*]Start the game through TesmioLoader. Open [b]Random Map[/b] and choose your gameplay settings.
+[*]Install TesmioLoader.
+[*]Start the game with [b]tesmiolauncher.exe[/b]. The launcher detects COMRADE in your Steam Workshop downloads.
+[*]Open [b]Random Map[/b] and choose your gameplay settings.
 [*]On the [b]Random Map Settings[/b] screen, select [b]Advanced Map Generator[/b]. Set up your map, check the preview, and select [b]Generate[/b].
 [/olist]
 
