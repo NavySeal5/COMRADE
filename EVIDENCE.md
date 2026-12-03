@@ -1722,3 +1722,14 @@ Read `build/tesmio-1.2.0.9/tesmioloader.log` after the test. Check the plugin pa
 
 - Pass. A text check of the COMRADE 0.28.27 Workshop description confirmed that the steps use launcher detection and omit the custom installer command.
 - Pending. Automatic loading from a Steam subscription still needs an in-game check.
+
+### Map generator button with Extra Tooltips in 0.28.28
+
+| Check | Result | Evidence |
+| --- | --- | --- |
+| Missing button in 0.28.27 | Fail | WRSR 1.2.0.9, Steam build 26953348, TesmioLoader 0.4.6, and Extra Tooltips 1.25.0-dev. In `build/tesmio-menu-tooltips/reported-0.28.27.log`, the loader loads COMRADE from its Workshop item. COMRADE receives a DirectX frame. Extra Tooltips reports the Random Map Settings title at RVA `0x2946CE` with ID `0x9A90`. COMRADE does not report title detection or menu drawing. |
+| Shared text lookup | Pass in a local check | Extra Tooltips calls the previous shared text lookup from its own DLL. This changes the caller address that COMRADE 0.28.27 checks. COMRADE 0.28.28 gives the checked title call its own slot and forwards the lookup through the shared import. `build/tesmio-menu-tooltips/check_title.cmd` passed with a stock lookup and with a wrapper installed before and after the COMRADE hook. It also checked that a wrong slot is rejected and an ordinary shared lookup cannot activate the button. |
+| Windows x64 Release build | Pass | `build.cmd` built 0.28.28. The DLL in `build/tesmio-menu-tooltips/plugins` has SHA-256 `f3f99baF245a65a7e3d3b1832b5e6740060630d816c39dd86f56fb3dd73bfc73`. |
+| Native targets and handoff | Pass in local checks | `node build/compat-1.2.0.9/verify-native.cjs` passed on the installed game. `build/compat-1.2.0.9/check.cmd` passed the launch and texture checks for both game layouts. |
+| Test runtime detection | Pass | The launcher found WRSR 1.2.0.9 and all nine copied plugins, including Extra Tooltips and Earthworks. See `build/tesmio-menu-tooltips/launcher-find.log`. |
+| In-game button and map launch | Pending | Open Random Map Settings with the test runtime, select the Advanced Map Generator button, close it with Escape, and open it again. Select **Don't build anything** in the stock settings and generate a disposable map. Check the test runtime log for title detection, menu drawing, panel opening, and the map handoff. |

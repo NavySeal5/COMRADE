@@ -45,6 +45,7 @@ constexpr char mousePressSymbol[] = "?GetMouseLeftPressAOff@C3D_INPUT@@QEAA_NXZ"
 constexpr std::size_t displayRva = 0x153D0;
 constexpr std::size_t displaySlot = 7;
 constexpr int settingsTitleId = 39568;
+constexpr std::size_t importCallSize = 6;
 constexpr std::size_t swapLoadOffset = 0x1F;
 constexpr std::size_t settingsOpenCheckOffset = 0x84;
 constexpr unsigned char settingsMenuPrologue[] = {
@@ -112,7 +113,7 @@ struct MapStart {
 };
 
 const TsmHost* host = nullptr;
-TextFunction originalText = nullptr;
+TextFunction* textImport = nullptr;
 MenuFunction originalMenu = nullptr;
 PanelCollision originalCollision = nullptr;
 MousePress* mousePressImport = nullptr;
@@ -261,14 +262,13 @@ void DrawPanelHeading()
 
 wchar_t* ObserveText(void* language, int id)
 {
-    if (enabled && id == settingsTitleId &&
-        _ReturnAddress() == host->exeBase + menuTargets->settingsTitleRva + sizeof(menuTargets->settingsTitleCall)) {
+    if (enabled && id == settingsTitleId) {
         settingsDrawn = true;
         if (!loggedSettings.exchange(true)) {
             host->log("advanced-map-generator observed the Random Map Settings title.");
         }
     }
-    return originalText(language, id);
+    return (*textImport)(language, id);
 }
 
 bool MapIconCollision(void* panel, const void* point, float width, float height)
@@ -289,19 +289,19 @@ bool MapIconPress(void* input)
     return (*mousePressImport)(input);
 }
 
-bool HookMapIconPress()
+template<typename Function>
+bool HookImportCall(unsigned char* call, const char* symbol, Function detour, Function*& sharedImport)
 {
-    auto* call = host->exeBase + menuTargets->iconPressRva;
-    auto* next = call + sizeof(menuTargets->iconPressCall);
+    auto* next = call + importCallSize;
     std::int32_t importOffset = 0;
-    std::memcpy(&importOffset, menuTargets->iconPressCall + 2, sizeof(importOffset));
-    auto* slot = host->findIatSlot(host->exeModule, engineName, mousePressSymbol);
-    if (reinterpret_cast<unsigned char*>(slot) != next + importOffset || !*slot) {
+    std::memcpy(&importOffset, call + 2, sizeof(importOffset));
+    auto** slot = host->findIatSlot(host->exeModule, engineName, symbol);
+    if (!slot || reinterpret_cast<unsigned char*>(slot) != next + importOffset || !*slot) {
         return false;
     }
 
-    // Give this stock call its own slot. Other calls keep the shared import.
-    auto* target = host->allocNear(call, sizeof(MousePress));
+    // Use a separate slot for the checked call. Forward through the shared import.
+    auto* target = host->allocNear(call, sizeof(detour));
     if (!target) return false;
     const auto distance = reinterpret_cast<std::intptr_t>(target) - reinterpret_cast<std::intptr_t>(next);
     if (distance < (std::numeric_limits<std::int32_t>::min)() ||
@@ -310,17 +310,16 @@ bool HookMapIconPress()
     }
 
     DWORD protection = 0;
-    if (!VirtualProtect(call, sizeof(menuTargets->iconPressCall), PAGE_EXECUTE_READWRITE, &protection)) {
+    if (!VirtualProtect(call, importCallSize, PAGE_EXECUTE_READWRITE, &protection)) {
         return false;
     }
-    mousePressImport = reinterpret_cast<MousePress*>(slot);
-    const MousePress detour = MapIconPress;
+    sharedImport = reinterpret_cast<Function*>(slot);
     std::memcpy(target, &detour, sizeof(detour));
     const auto offset = static_cast<std::int32_t>(distance);
     std::memcpy(call + 2, &offset, sizeof(offset));
     DWORD ignored = 0;
-    VirtualProtect(call, sizeof(menuTargets->iconPressCall), protection, &ignored);
-    FlushInstructionCache(GetCurrentProcess(), call, sizeof(menuTargets->iconPressCall));
+    VirtualProtect(call, importCallSize, protection, &ignored);
+    FlushInstructionCache(GetCurrentProcess(), call, importCallSize);
     return true;
 }
 
@@ -603,7 +602,7 @@ void Install(const TsmHost& services, GameVersion version)
     host = &services;
     menuTargets = version == GameVersion::V1_2_0_9 ? &menu1209 : &menu11113;
     const auto& target = *menuTargets;
-    const auto* title = host->exeBase + target.settingsTitleRva;
+    auto* title = host->exeBase + target.settingsTitleRva;
     auto* menu = host->exeBase + target.settingsMenuRva;
     auto* engine = static_cast<unsigned char*>(host->engineModule);
     if (!engine || engine != reinterpret_cast<unsigned char*>(GetModuleHandleA(engineName)) ||
@@ -614,8 +613,7 @@ void Install(const TsmHost& services, GameVersion version)
         std::memcmp(host->exeBase + target.iconPressRva, target.iconPressCall, sizeof(target.iconPressCall)) != 0 ||
         std::memcmp(host->exeBase + target.queueStartRva, target.queueStart, sizeof(target.queueStart)) != 0 ||
         !host->readablePtr(host->exeBase + target.startQueuedRva, 1) ||
-        !MatchesImport(host->exeModule, engineName, iconCollisionSymbol) ||
-        !MatchesImport(host->exeModule, engineName, textSymbol)) {
+        !MatchesImport(host->exeModule, engineName, iconCollisionSymbol)) {
         host->log("advanced-map-generator menu target check failed. Stock settings are available.");
         return;
     }
@@ -632,11 +630,11 @@ void Install(const TsmHost& services, GameVersion version)
         host->log("advanced-map-generator display target check failed. Stock settings are available.");
         return;
     }
-    enabled = host->patchIat(host->exeModule, engineName, textSymbol, reinterpret_cast<void*>(ObserveText),
-                            reinterpret_cast<void**>(&originalText), "Advanced Map Generator menu") &&
+    enabled = HookImportCall(title + sizeof(target.settingsTitleCall) - importCallSize,
+                             textSymbol, ObserveText, textImport) &&
               host->patchIat(host->exeModule, engineName, iconCollisionSymbol, reinterpret_cast<void*>(MapIconCollision),
                             reinterpret_cast<void**>(&originalCollision), "Advanced Map Generator icon selection") &&
-              HookMapIconPress() &&
+              HookImportCall(host->exeBase + target.iconPressRva, mousePressSymbol, MapIconPress, mousePressImport) &&
               host->installInlineHook(menu, reinterpret_cast<void*>(RunStockMenu),
                                       reinterpret_cast<void**>(&originalMenu), settingsMenuPrologue,
                                       sizeof(settingsMenuPrologue), "Advanced Map Generator map settings") &&
